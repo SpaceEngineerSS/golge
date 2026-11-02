@@ -24,7 +24,13 @@ from golge.campaign.coverage import (
     multi_year_pairs,
 )
 from golge.campaign.fetch import fetch_star
-from golge.campaign.select import SectorDates, attach_dr3_matches, candidate_pool, select
+from golge.campaign.select import (
+    SectorDates,
+    attach_dr3_matches,
+    candidate_pool,
+    select,
+    tag_novelty,
+)
 from golge.campaign.store import campaign_dir, record_run
 from golge.catalog.gaia import gaia_from_config, match_dr2_to_dr3
 from golge.catalog.known import known_dir, read_table, sync_all
@@ -319,6 +325,32 @@ def tglc_lists() -> None:
         )
     pd.DataFrame.from_records(records).to_parquet(root / "tglc_target_lists.parquet", index=False)
     typer.echo(f"checked {len(records)} star-sector pairs in {len(by_sector)} sectors")
+
+
+@app.command("novelty")
+def novelty() -> None:
+    """Tag selected stars with the ADR 0001 novelty axes, after golge tglc-lists."""
+    selection = load_config("selection")
+    root = campaign_dir(selection["sample"]["name"])
+    record_run(root, "novelty")
+    axes = ["faint", "km_dwarf", "new_baseline", "outside_prior_samples"]
+    evaluated = pd.read_parquet(root / "selection.parquet")
+    stale = [c for c in [*axes, "sectors_tglc_all"] if c in evaluated.columns]
+    evaluated = evaluated.drop(columns=stale)
+    chosen = add_tglc_target_lists(
+        evaluated[evaluated["selected"]], pd.read_parquet(root / "tglc_target_lists.parquet")
+    )
+    dates = SectorDates.from_config(
+        load_config("tess_sectors"), selection["baseline"]["non_regular_sectors"]
+    )
+    tagged = tag_novelty(chosen, dates, selection)
+    columns = ["tic_id", "sectors_tglc_all", *axes]
+    evaluated = evaluated.merge(tagged[columns], on="tic_id", how="left")
+    evaluated.to_parquet(root / "selection.parquet", index=False)
+    counts = {axis: int(tagged[axis].sum()) for axis in axes}
+    on_any = int(tagged[axes].any(axis=1).sum())
+    typer.echo(f"novelty axes over {len(tagged)} selected stars: {counts}; on any: {on_any}")
+    typer.echo(tagged.groupby("tmag_bin")[axes].sum().to_string())
 
 
 @app.command("coverage")

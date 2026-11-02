@@ -89,8 +89,9 @@ class StarFacts:
     ----------
     tmag, teff_k, lumclass
         TIC magnitude, effective temperature and luminosity class.
-    observed
-        Sectors whose FFIs cover the star.
+    lc_sectors
+        Sectors with a light curve from any product (QLP, TESS-SPOC, or TGLC
+        including its target lists).
     tess_spoc_sectors
         Sectors with a TESS-SPOC light curve (the product Hawthorn et al. searched).
     in_hawthorn
@@ -100,7 +101,7 @@ class StarFacts:
     tmag: float
     teff_k: float | None
     lumclass: str | None
-    observed: Sequence[int]
+    lc_sectors: Sequence[int]
     tess_spoc_sectors: Sequence[int]
     in_hawthorn: bool
 
@@ -137,8 +138,10 @@ def novelty_tags(
     return {
         "faint": novelty["faint_tmag_min"] <= star.tmag <= novelty["faint_tmag_max"],
         "km_dwarf": bool(km),
+        # A cross-year pair of sectors that both have a light curve, at least
+        # one of them outside the sectors Hawthorn et al. used (ADR 0001).
         "new_baseline": has_new_baseline(
-            star.observed, used, dates, float(selection["baseline"]["min_days"])
+            star.lc_sectors, used, dates, float(selection["baseline"]["min_days"])
         ),
         "outside_prior_samples": not star.in_hawthorn
         and not set(star.tess_spoc_sectors) & set(novelty["hawthorn_sectors"]),
@@ -180,7 +183,11 @@ def evaluate_star(
     dates: SectorDates,
     hawthorn_tics: set[int],
 ) -> dict[str, Any]:
-    """Run the FFI-only test, the baseline test and the novelty tags for one star."""
+    """Run the FFI-only test and the baseline test, and record light-curve sectors.
+
+    Novelty tags are added later by :func:`tag_novelty`, once the TGLC target
+    lists have been checked, because axis 3 depends on light-curve availability.
+    """
     tic_id = int(row["ID"])
     queried = datetime.now(UTC)
     short = mast.short_cadence_sectors(
@@ -216,15 +223,6 @@ def evaluate_star(
     per_product = mast.product_sectors(mast.product_observations(tic_id))
     for product, sectors in per_product.items():
         record[f"sectors_{product.lower().replace('-', '_')}"] = sectors
-    facts = StarFacts(
-        tmag=record["tmag"],
-        teff_k=record["teff_k"],
-        lumclass=record["lumclass"],
-        observed=observed,
-        tess_spoc_sectors=per_product["TESS-SPOC"],
-        in_hawthorn=record["in_hawthorn"],
-    )
-    record.update(novelty_tags(facts, dates, selection))
     record["selected"] = True
     return record
 
@@ -308,3 +306,45 @@ def attach_dr3_matches(evaluated: pd.DataFrame, matches: pd.DataFrame) -> pd.Dat
     for column in ("gaia_dr2_id", "gaia_dr3_id", "gaia_match_candidates"):
         renamed[column] = id_column(renamed[column]).array
     return left.merge(renamed, on="gaia_dr2_id", how="left")
+
+
+LC_COLUMNS = ("sectors_qlp", "sectors_tess_spoc", "sectors_tglc_all")
+
+
+def tag_novelty(
+    selected: pd.DataFrame, dates: SectorDates, selection: Mapping[str, Any]
+) -> pd.DataFrame:
+    """Add the four ADR 0001 novelty-axis columns to selected stars.
+
+    Parameters
+    ----------
+    selected
+        Selected stars with ``sectors_qlp``, ``sectors_tess_spoc`` and
+        ``sectors_tglc_all`` (see ``golge.campaign.coverage.add_tglc_target_lists``).
+    dates
+        Sector dates.
+    selection
+        Parsed ``configs/selection.toml``.
+    """
+    out = selected.copy()
+    tags: dict[str, list[bool]] = {
+        "faint": [],
+        "km_dwarf": [],
+        "new_baseline": [],
+        "outside_prior_samples": [],
+    }
+    for row in out.to_dict("records"):
+        lc = sorted({int(s) for column in LC_COLUMNS for s in row[column]})
+        facts = StarFacts(
+            tmag=float(row["tmag"]),
+            teff_k=None if pd.isna(row["teff_k"]) else float(row["teff_k"]),
+            lumclass=None if pd.isna(row["lumclass"]) else str(row["lumclass"]),
+            lc_sectors=lc,
+            tess_spoc_sectors=[int(s) for s in row["sectors_tess_spoc"]],
+            in_hawthorn=bool(row["in_hawthorn"]),
+        )
+        for key, value in novelty_tags(facts, dates, selection).items():
+            tags[key].append(value)
+    for key, values in tags.items():
+        out[key] = values
+    return out

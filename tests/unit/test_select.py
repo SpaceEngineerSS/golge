@@ -46,7 +46,7 @@ def _facts(**overrides: object) -> StarFacts:
         "tmag": 14.0,
         "teff_k": 4200.0,
         "lumclass": "DWARF",
-        "observed": [1, 2, 60],
+        "lc_sectors": [1, 2, 60],
         "tess_spoc_sectors": [],
         "in_hawthorn": False,
     }
@@ -99,3 +99,15 @@ def test_dr3_ids_keep_all_nineteen_digits() -> None:
     assert int(merged.loc[1, "gaia_dr3_id"]) == 5411827812816596993
     assert int(merged.loc[2, "gaia_dr3_id"]) == 4680248784693077505
     assert pd.isna(merged.loc[3, "gaia_dr3_id"])
+
+
+def test_new_baseline_needs_light_curves_in_both_sectors() -> None:
+    selection = load_config("selection")
+    # Sectors 1 and 27 are both in the configured Hawthorn set; 60 is outside it.
+    dates = SectorDates(
+        start={1: date(2019, 1, 1), 27: date(2021, 1, 1), 60: date(2023, 1, 1)},
+        stop={1: date(2019, 1, 29), 27: date(2021, 1, 29), 60: date(2023, 1, 29)},
+    )
+    assert novelty_tags(_facts(lc_sectors=[1, 60]), dates, selection)["new_baseline"]
+    assert not novelty_tags(_facts(lc_sectors=[60]), dates, selection)["new_baseline"]
+    assert not novelty_tags(_facts(lc_sectors=[1, 27]), dates, selection)["new_baseline"]
