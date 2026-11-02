@@ -51,6 +51,56 @@ def _normalise(
 
 
 # astropy ships no type information, so FITS table data is typed as Any.
+def p2p_scatter(flux: np.ndarray, usable: np.ndarray, mad_to_sigma: float) -> float:
+    """Return the point-to-point scatter of a light curve (Han & Brandt 2023, Eq. 5).
+
+    Parameters
+    ----------
+    flux
+        Fluxes in time order.
+    usable
+        Cadences to use; differences are taken between consecutive usable ones.
+    mad_to_sigma
+        Gaussian ratio of standard deviation to median absolute deviation.
+
+    Returns
+    -------
+    float
+        ``mad_to_sigma / sqrt(2) * median(|D|)``, or NaN with fewer than two
+        usable cadences.
+    """
+    values = flux[usable]
+    if values.size < 2:  # noqa: PLR2004
+        return float("nan")
+    return float(mad_to_sigma / np.sqrt(2.0) * np.median(np.abs(np.diff(values))))
+
+
+def fill_missing_errors(
+    flux: np.ndarray, flux_err: np.ndarray, quality: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Replace non-finite uncertainties with the segment's point-to-point scatter.
+
+    Returns the filled uncertainties and, per cadence, how each was obtained:
+    ``"product"``, ``"p2p_mad"`` or ``"unavailable"``.
+    """
+    cfg = load_config("products")["uncertainty"]
+    if cfg["missing_method"] != "p2p_mad":
+        msg = f"unknown uncertainty method {cfg['missing_method']!r}"
+        raise ValueError(msg)
+    method = np.full(flux.shape, "product", dtype=object)
+    missing = ~np.isfinite(flux_err)
+    if not np.any(missing):
+        return flux_err, method
+    sigma = p2p_scatter(flux, np.isfinite(flux) & (quality == 0), float(cfg["mad_to_sigma"]))
+    filled = flux_err.copy()
+    if np.isfinite(sigma):
+        filled[missing] = sigma
+        method[missing] = "p2p_mad"
+    else:
+        method[missing] = "unavailable"
+    return filled, method
+
+
 def _first_column(data: Any, names: list[str]) -> tuple[np.ndarray, str]:  # noqa: ANN401
     for name in names:
         if name in data.columns.names:
@@ -79,11 +129,13 @@ def _build(
     flux_norm, err_norm, reference = _normalise(
         parsed.flux[keep], parsed.flux_err[keep], parsed.quality[keep]
     )
+    err_filled, err_method = fill_missing_errors(flux_norm, err_norm, parsed.quality[keep])
     return Segment(
         tic_id=int(header["TICID"]),
         time_btjd=parsed.time[keep],
         flux_norm=flux_norm,
-        flux_err=err_norm,
+        flux_err=err_filled,
+        flux_err_method=err_method,
         quality=parsed.quality[keep].astype(np.uint32),
         sector=int(header["SECTOR"]),
         camera=int(header["CAMERA"]),

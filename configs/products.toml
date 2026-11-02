@@ -7,6 +7,25 @@
 # flux and no quality bit set.
 statistic = "median"
 
+[uncertainty]
+# Where a product gives no finite uncertainty for a cadence, the segment's
+# point-to-point scatter is used instead:
+#   sigma = factor / sqrt(2) * median(|D|),
+# with D the differences between adjacent fluxes. Han & Brandt (2023, AJ 165,
+# 71), Section V "Light Curve Comparison", Equation 5, define this precision
+# with the factor rounded to 1.48, "the ratio of the median absolute deviation
+# and the standard deviation for Gaussian errors"; 1.4826 is that ratio unrounded.
+# D is taken over adjacent cadences that have a finite flux and no quality bit set.
+# Each cadence's flux_err_method records "product", "p2p_mad", or
+# "unavailable" when fewer than two such cadences exist.
+# Note: tglc's own documentation says its header error keywords are "header
+# scatter statistics", not "independently propagated per-cadence measurement
+# uncertainties"; TGLC values labelled "product" are therefore scatter
+# statistics as well (https://github.com/TeHanHunter/TESS_Gaia_Light_Curve,
+# docs/usage.rst, read 2026-11-03).
+missing_method = "p2p_mad"
+mad_to_sigma = 1.4826
+
 [qlp]
 mast_provenance = "QLP"
 # SAP_FLUX is the normalised, undetrended best-aperture flux

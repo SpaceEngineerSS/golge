@@ -6,9 +6,10 @@ from typing import Any
 
 import numpy as np
 import pytest
+from astropy.io import fits
 
 from golge.data.mast import product_from_filename
-from golge.data.readers import READERS, FileProvenance
+from golge.data.readers import READERS, FileProvenance, fill_missing_errors, p2p_scatter
 from golge.data.schema import POINT_SCHEMA, SEGMENT_SCHEMA, Segment
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -66,3 +67,46 @@ def test_tglc_quality_carries_both_flag_columns() -> None:
 def test_unknown_file_name_is_rejected() -> None:
     with pytest.raises(ValueError, match="unrecognised"):
         product_from_filename("tess2018206045859-s0001-0000000261136679-0120-s_lc.fits")
+
+
+def test_p2p_scatter_recovers_gaussian_sigma() -> None:
+    # Synthetic white noise for this test only.
+    rng = np.random.default_rng(7)
+    flux = 1.0 + rng.normal(0.0, 0.002, 20000)
+    sigma = p2p_scatter(flux, np.ones(flux.size, dtype=bool), 1.4826)
+    assert sigma == pytest.approx(0.002, rel=0.03)
+
+
+def test_fill_missing_errors_labels_each_cadence() -> None:
+    flux = np.array([1.0, 1.01, 0.99, 1.0, 1.02])
+    err = np.array([0.01, np.nan, 0.01, np.nan, 0.01])
+    filled, method = fill_missing_errors(flux, err, np.zeros(5, dtype=np.int64))
+    assert method.tolist() == ["product", "p2p_mad", "product", "p2p_mad", "product"]
+    assert np.all(np.isfinite(filled))
+    assert filled[0] == 0.01
+
+
+def test_fill_missing_errors_without_usable_cadences() -> None:
+    _, method = fill_missing_errors(
+        np.array([1.0]), np.array([np.nan]), np.zeros(1, dtype=np.int64)
+    )
+    assert method.tolist() == ["unavailable"]
+
+
+def test_tglc_with_missing_header_error_uses_p2p(tmp_path: Path) -> None:
+    entry = MANIFEST["tglc_lc"]
+    copy = tmp_path / entry["file"]
+    with fits.open(FIXTURES / entry["file"]) as hdul:
+        # Real TGLC files store a missing error as the string "NaN".
+        hdul[1].header["APER_ERR"] = "NaN"
+        hdul.writeto(copy)
+    provenance = FileProvenance(copy, "test", "unused", datetime.now(UTC))
+    segment = READERS["TGLC"](provenance)
+    assert set(segment.flux_err_method.tolist()) == {"p2p_mad"}
+    assert np.all(np.isfinite(segment.flux_err))
+    assert segment.summary().to_pylist()[0]["rows_err_p2p_mad"] == len(segment.time_btjd)
+
+
+def test_fixture_with_header_error_keeps_product() -> None:
+    _, segment = _segment("tglc_lc")
+    assert set(segment.flux_err_method.tolist()) == {"product"}

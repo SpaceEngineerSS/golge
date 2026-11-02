@@ -14,6 +14,7 @@ POINT_SCHEMA = pa.schema(
         ("time_btjd", pa.float64()),
         ("flux_norm", pa.float64()),
         ("flux_err", pa.float64()),
+        ("flux_err_method", pa.string()),
         ("quality", pa.uint32()),
         ("sector", pa.int16()),
         ("camera", pa.int8()),
@@ -46,6 +47,9 @@ SEGMENT_SCHEMA = pa.schema(
         ("rows_unflagged", pa.int32()),
         ("normalisation_flux", pa.float64()),
         ("flux_err_source", pa.string()),
+        ("rows_err_product", pa.int32()),
+        ("rows_err_p2p_mad", pa.int32()),
+        ("rows_err_unavailable", pa.int32()),
         ("notes", pa.string()),
     ]
 )
@@ -62,6 +66,9 @@ class Segment:
     time_btjd, flux_norm, flux_err, quality
         Cadence arrays: BTJD time, flux divided by the segment normalisation,
         its uncertainty on the same scale, and the product quality bits.
+    flux_err_method
+        Per cadence: ``"product"``, ``"p2p_mad"`` or ``"unavailable"``
+        (``configs/products.toml``, ``[uncertainty]``).
     sector, camera, ccd, cadence_s
         Observation context.
     source_product, product_version, photometry_method
@@ -82,6 +89,7 @@ class Segment:
     time_btjd: np.ndarray
     flux_norm: np.ndarray
     flux_err: np.ndarray
+    flux_err_method: np.ndarray
     quality: np.ndarray
     sector: int
     camera: int
@@ -117,6 +125,7 @@ class Segment:
             "time_btjd": self.time_btjd,
             "flux_norm": self.flux_norm,
             "flux_err": self.flux_err,
+            "flux_err_method": self.flux_err_method.astype(str).tolist(),
             "quality": self.quality.astype(np.uint32),
         }
         return pa.Table.from_pydict({**constant, **arrays}, schema=POINT_SCHEMA)
@@ -141,6 +150,9 @@ class Segment:
             "rows_unflagged": [int(np.sum(self.quality == 0))],
             "normalisation_flux": [self.normalisation_flux],
             "flux_err_source": [self.flux_err_source],
+            "rows_err_product": [int(np.sum(self.flux_err_method == "product"))],
+            "rows_err_p2p_mad": [int(np.sum(self.flux_err_method == "p2p_mad"))],
+            "rows_err_unavailable": [int(np.sum(self.flux_err_method == "unavailable"))],
             "notes": ["; ".join(self.notes)],
         }
         return pa.Table.from_pydict(row, schema=SEGMENT_SCHEMA)
