@@ -5,3 +5,7 @@
 # minutes on Windows. A warm call took about 10 s on the development workstation
 # (Windows 11, 2026-11-02).
 ping_timeout_s = 600
+
+[http]
+# Per-request limit for plain HTTP downloads (catalog files, archives).
+timeout_s = 300

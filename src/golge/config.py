@@ -7,6 +7,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from golge.paths import find_repo_roots
+
 
 def load_toml(path: Path) -> dict[str, Any]:
     """Load one TOML file.
@@ -89,3 +91,41 @@ def config_hash(paths: Iterable[Path]) -> str:
             raise ValueError(msg)
         content[path.name] = load_toml(path)
     return hash_mapping(content)
+
+
+def configs_dir() -> Path:
+    """Return the repository's ``configs`` directory.
+
+    Returns
+    -------
+    Path
+        The ``configs`` directory of the repository that contains this
+        package or the current directory.
+
+    Raises
+    ------
+    FileNotFoundError
+        If no repository with a ``configs`` directory is found.
+    """
+    for root in find_repo_roots([Path(__file__).parent, Path.cwd()]):
+        candidate = root / "configs"
+        if candidate.is_dir():
+            return candidate
+    msg = "no repository configs directory found"
+    raise FileNotFoundError(msg)
+
+
+def load_config(name: str) -> dict[str, Any]:
+    """Load ``configs/<name>.toml`` from the repository.
+
+    Parameters
+    ----------
+    name
+        File stem, for example ``"endpoints"``.
+
+    Returns
+    -------
+    dict
+        Parsed content.
+    """
+    return load_toml(configs_dir() / f"{name}.toml")

@@ -1,0 +1,50 @@
+# Every network endpoint used by the pipeline. Each URL was taken from the
+# documentation page named in `doc` on the date in `checked`; none is written
+# from memory. Code reads URLs only through golge.endpoints.
+
+[exofop]
+doc = "https://exofop.ipac.caltech.edu/tess/view_toi.php"
+checked = "2026-11-02"
+toi_csv = "https://exofop.ipac.caltech.edu/tess/download_toi.php?sort=toi&output=csv"
+ctoi_csv = "https://exofop.ipac.caltech.edu/tess/download_ctoi.php?sort=ctoi&output=csv"
+
+[nasa_exoplanet_archive]
+doc = "https://exoplanetarchive.ipac.caltech.edu/docs/TAP/usingTAP.html"
+checked = "2026-11-02"
+tap_sync = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
+
+[gaia_esa]
+doc = "https://www.cosmos.esa.int/web/gaia-users/archive/programmatic-access"
+checked = "2026-11-02"
+tap = "https://gea.esac.esa.int/tap-server/tap"
+
+# ARI Heidelberg is listed as a Gaia partner data centre on
+# https://www.cosmos.esa.int/web/gaia/data-access (checked 2026-11-02).
+[gaia_ari]
+doc = "https://gaia.ari.uni-heidelberg.de/tap.html"
+checked = "2026-11-02"
+tap = "https://gaia.ari.uni-heidelberg.de/tap"
+
+[tess_ebs]
+doc = "https://archive.stsci.edu/hlsp/tess-ebs"
+checked = "2026-11-02"
+catalog_csv = "https://archive.stsci.edu/hlsps/tess-ebs/hlsp_tess-ebs_tess_lcf-ffi_s0001-s0026_tess_v1.0_cat.csv"
+
+[hawthorn2024]
+doc = "https://arxiv.org/abs/2310.17268v2"
+checked = "2026-11-02"
+# The MNRAS supplementary material was not reachable (HTTP 403 on the article
+# page, 2026-11-02); the tables are parsed from the arXiv LaTeX source instead.
+arxiv_source = "https://arxiv.org/e-print/2310.17268v2"
+
+[mast]
+doc = "https://mast.stsci.edu/api/v0/"
+checked = "2026-11-02"
+# MAST is queried through astroquery.mast, which owns its service URLs; this
+# entry records the base for error messages and provenance.
+download = "https://mast.stsci.edu/api/v0.1/Download/file"
+
+[heasarc]
+doc = "https://heasarc.gsfc.nasa.gov/docs/tess/sector.html"
+checked = "2026-11-02"
+sector_table = "https://heasarc.gsfc.nasa.gov/docs/tess/sector.html"

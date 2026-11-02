@@ -33,6 +33,7 @@ dependencies = [
     "platformdirs>=4.14",
     "pyarrow>=26.0",
     "pyvo>=1.9",
+    "requests>=2.32",
     "scipy>=1.18",
     # batman 2.5.3 imports distutils at import time; setuptools provides it on Python 3.12 (ADR 0002).
     "setuptools>=84",
@@ -56,6 +57,7 @@ dev = [
     "pre-commit>=4.7",
     "pytest>=9.2",
     "ruff>=0.17.3",
+    "types-requests>=2.32",
 ]
 
 [tool.hatch.build.targets.wheel]
