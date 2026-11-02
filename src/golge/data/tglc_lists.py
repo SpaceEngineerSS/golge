@@ -2,11 +2,13 @@
 
 TGLC light curves for Sectors 12-55 exist but are not indexed by the MAST API
 (configs/endpoints.toml, ``[tglc]``). Each sector's target list is a CSV of
-``GAIADR3_ID,TIC_ID,RA,DEC`` rows sorted by Gaia DR3 ID, between 0.4 and
-1.2 GB in size. Instead of downloading a list, a star's Gaia DR3 ID is found
-by binary search with HTTP range requests. The sort order is checked at every
-probe; if it is ever violated the search stops with an error, because the
-method depends on it.
+``GAIADR3_ID,TIC_ID,RA,DEC`` rows between 0.4 and 1.2 GB in size. The rows are
+sorted by the Gaia DR3 ID as decimal text, not as a number: in the Sector 17
+list "2247423486827984896" is followed by "304229167984803200" (checked
+2026-11-02). Instead of downloading a list, a star's ID is found by binary
+search over that text order with HTTP range requests. The order is checked
+before and during every search; if it is violated the search stops with an
+error, because the method depends on it.
 """
 
 import logging
@@ -58,12 +60,12 @@ def http_range_reader(timeout_s: float, retry: RetryPolicy) -> RangeReader:
     return read
 
 
-def _first_id_after(chunk: bytes, *, at_file_start: bool) -> tuple[int | None, list[int]]:
-    """Return the first complete row's ID in a chunk and all complete row IDs."""
+def _first_id_after(chunk: bytes, *, at_file_start: bool) -> tuple[bytes | None, list[bytes]]:
+    """Return the first complete row's ID text in a chunk and all complete row IDs."""
     lines = chunk.split(b"\n")
     # The first piece is a partial line unless the chunk starts the file.
     complete = lines[:-1] if at_file_start else lines[1:-1]
-    ids = [int(line.split(b",", 1)[0]) for line in complete if line and not line.startswith(b"#")]
+    ids = [line.split(b",", 1)[0] for line in complete if line and not line.startswith(b"#")]
     return (ids[0] if ids else None), ids
 
 
@@ -88,8 +90,9 @@ def contains(url: str, size: int, gaia_id: int, read: RangeReader, chunk_bytes: 
     UnsortedListError
         If two probes show IDs out of order.
     """
+    key = str(gaia_id).encode("ascii")
     low, high = 0, size
-    seen: list[tuple[int, int]] = []
+    seen: list[tuple[int, bytes]] = []
     while high - low > chunk_bytes:
         middle = (low + high) // 2
         first, _ = _first_id_after(
@@ -100,26 +103,26 @@ def contains(url: str, size: int, gaia_id: int, read: RangeReader, chunk_bytes: 
             continue
         for position, value in seen:
             if (position < middle and value > first) or (position > middle and value < first):
-                msg = f"{url} is not sorted by Gaia DR3 ID near byte {middle}"
+                msg = f"{url} is not sorted by Gaia DR3 ID text near byte {middle}"
                 raise UnsortedListError(msg)
         seen.append((middle, first))
-        if first == gaia_id:
+        if first == key:
             return True
-        if first < gaia_id:
+        if first < key:
             low = middle
         else:
             high = middle
     _, ids = _first_id_after(read(url, low, min(high + chunk_bytes, size)), at_file_start=low == 0)
     if ids != sorted(ids):
-        msg = f"{url} is not sorted by Gaia DR3 ID between bytes {low} and {high}"
+        msg = f"{url} is not sorted by Gaia DR3 ID text between bytes {low} and {high}"
         raise UnsortedListError(msg)
-    return gaia_id in ids
+    return key in ids
 
 
 def check_sorted(
     url: str, size: int, read: RangeReader, probes: int = 16, chunk_bytes: int = 4096
 ) -> None:
-    """Sample evenly spaced offsets and require their Gaia DR3 IDs to increase.
+    """Sample evenly spaced offsets and require their ID texts to increase.
 
     Binary search alone cannot reveal a list made of several sorted runs, so
     this check runs once per list before any search.
@@ -129,7 +132,7 @@ def check_sorted(
     UnsortedListError
         If the sampled IDs are not strictly increasing.
     """
-    previous: int | None = None
+    previous: bytes | None = None
     for index in range(probes):
         offset = size * index // probes
         chunk = read(url, offset, min(offset + chunk_bytes, size))
@@ -138,7 +141,8 @@ def check_sorted(
             continue
         if previous is not None and first <= previous:
             msg = (
-                f"{url} is not sorted by Gaia DR3 ID: {first} follows {previous} near byte {offset}"
+                f"{url} is not sorted by Gaia DR3 ID text: {first.decode()} follows "
+                f"{previous.decode()} near byte {offset}"
             )
             raise UnsortedListError(msg)
         previous = first
