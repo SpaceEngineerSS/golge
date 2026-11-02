@@ -113,7 +113,7 @@ Verification as of 2026-11-02. Each entry names the record that was opened.
 - HEASARC TESS Science Support Center, TESS Observations (sector table), https://heasarc.gsfc.nasa.gov/docs/tess/sector.html. Verified: HEASARC page.
 - Huang, C. X., Vanderburg, A., Pál, A., et al. 2020a, RNAAS, 4, 204, doi:10.3847/2515-5172/abca2e. Photometry of 10 Million Stars from the First Two Years of TESS Full Frame Images: Part I. Verified: Crossref DOI record.
 - Huang, C. X., Vanderburg, A., Pál, A., et al. 2020b, RNAAS, 4, 206, doi:10.3847/2515-5172/abca2d. Photometry of 10 Million Stars from the First Two Years of TESS Full Frame Images: Part II. Verified: Crossref DOI record.
-- Kunimoto, M., Bryson, S., Jaffee, D., et al. 2025, AJ, 170, 280, doi:10.3847/1538-3881/ae070a. LEO-Vetter: Fully Automated Flux- and Pixel-level Vetting of TESS Planet Candidates to Support Occurrence Rates. Verified via Crossref DOI record; ADS check pending (author).
+- Kunimoto, M., Bryson, S., Jaffee, D., et al. 2025, AJ, 170, 280, doi:10.3847/1538-3881/ae070a. LEO-Vetter: Fully Automated Flux- and Pixel-level Vetting of TESS Planet Candidates to Support Occurrence Rates. Verified: Crossref DOI record.
 - Lindegren, L. 2018, Re-normalising the astrometric chi-square in Gaia DR2, Gaia technical note GAIA-C3-TN-LU-LL-124-01, Lund Observatory. Verified: ESA Gaia Public DPAC Documents page and DR2 known-issues page.
 - Lindegren, L., Klioner, S. A., Hernández, J., et al. 2021, A&A, 649, A2, doi:10.1051/0004-6361/202039709. Gaia Early Data Release 3: The astrometric solution. Verified: Crossref DOI record.
 - MIT TESS Science Office, Observation Sector 106, https://tess.mit.edu/observations/sector-106/. Verified: MIT TESS page.
