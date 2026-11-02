@@ -1,0 +1,56 @@
+# Quality bit definitions per light-curve product, each from the product's own
+# documentation. Which bits are masked is decided in Phase 2 (masking stage);
+# this file only records what each bit means. Values are 2**(bit - 1).
+
+[tess_spoc]
+source = "TESS Science Data Products Description Document, EXP-TESS-ARC-ICD-0014 Rev F, Table 32 (linked from https://archive.stsci.edu/hlsp/tess-spoc)"
+column = "QUALITY"
+bits = [
+    { bit = 1, value = 1, name = "attitude_tweak", ffi = true },
+    { bit = 2, value = 2, name = "safe_mode", ffi = false },
+    { bit = 3, value = 4, name = "coarse_point", ffi = true },
+    { bit = 4, value = 8, name = "earth_point", ffi = false },
+    { bit = 5, value = 16, name = "argabrightening", ffi = true },
+    { bit = 6, value = 32, name = "reaction_wheel_desaturation", ffi = true },
+    { bit = 7, value = 64, name = "cosmic_ray_in_aperture", ffi = false },
+    { bit = 8, value = 128, name = "manual_exclude", ffi = false },
+    { bit = 9, value = 256, name = "discontinuity", ffi = false },
+    { bit = 10, value = 512, name = "impulsive_outlier", ffi = false },
+    { bit = 11, value = 1024, name = "collateral_cosmic_ray", ffi = true },
+    { bit = 12, value = 2048, name = "straylight_predicted", ffi = true },
+    { bit = 13, value = 4096, name = "scattered_light_exclude", ffi = false },
+    { bit = 14, value = 8192, name = "planet_search_exclude", ffi = false },
+    { bit = 15, value = 16384, name = "bad_calibration_exclude", ffi = true },
+    { bit = 16, value = 32768, name = "insufficient_targets_for_error_correction", ffi = false },
+]
+
+[qlp]
+source = "QLP data product description, hlsp_qlp_tess_ffi_all_tess_v1_data-prod-desc.pdf, Section 2.3.3 (https://archive.stsci.edu/hlsp/qlp)"
+column = "QUALITY"
+# The QLP document gives bit 13 the value "4195" in the text and "4196" in the
+# table; bit 13 is 2**12 = 4096, which is used here.
+bits = [
+    { bit = 1, value = 1, name = "attitude_tweak" },
+    { bit = 3, value = 4, name = "coarse_point" },
+    { bit = 4, value = 8, name = "earth_point" },
+    { bit = 5, value = 16, name = "argabrightening" },
+    { bit = 6, value = 32, name = "reaction_wheel_desaturation" },
+    { bit = 8, value = 128, name = "manual_exclude" },
+    { bit = 11, value = 1024, name = "collateral_cosmic_ray" },
+    { bit = 12, value = 2048, name = "straylight" },
+    { bit = 13, value = 4096, name = "low_precision" },
+]
+
+[tglc]
+source = "Han & Brandt (2023, AJ 165, 71), Appendix A.3 and Table 4"
+# TGLC files carry two flag columns. TESS_flags follows the SPOC FFI
+# convention (bits as in [tess_spoc]); TGLC_flags uses only its first bit,
+# stray light, set where the background is at least 5 sigma from the median.
+# The internal quality column stores TESS_flags in bits 1-16 and TGLC bit 1
+# shifted to bit 17 (value 65536).
+column = "TESS_flags"
+tglc_column = "TGLC_flags"
+tglc_shift = 16
+bits = [
+    { bit = 17, value = 65536, name = "tglc_straylight" },
+]

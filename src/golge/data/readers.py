@@ -1,0 +1,196 @@
+"""Readers for the QLP, TESS-SPOC and TGLC light-curve files.
+
+Each reader returns a :class:`~golge.data.schema.Segment`. Column and keyword
+choices come from ``configs/products.toml`` and ``configs/quality_bitmasks.toml``.
+Cadences without a finite timestamp are dropped; every other cadence is kept,
+with its quality bits, for the masking stage of Phase 2.
+"""
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from astropy.io import fits
+
+from golge.config import load_config
+from golge.data.schema import Segment
+
+SECONDS_PER_DAY = 86400.0
+_VERSION = re.compile(r"_(v\d+)_[a-z]+\.fits$")
+
+
+@dataclass(frozen=True, slots=True)
+class FileProvenance:
+    """Where a light-curve file came from."""
+
+    path: Path
+    source_url: str
+    sha256: str
+    retrieved_utc: datetime
+
+
+def _file_version(name: str) -> str:
+    match = _VERSION.search(name)
+    return match.group(1) if match else "unknown"
+
+
+def _normalise(
+    flux: np.ndarray, flux_err: np.ndarray, quality: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, float]:
+    good = np.isfinite(flux) & (quality == 0)
+    if not np.any(good):
+        good = np.isfinite(flux)
+    if not np.any(good):
+        return flux * np.nan, flux_err * np.nan, float("nan")
+    reference = float(np.median(flux[good]))
+    return flux / reference, flux_err / reference, reference
+
+
+# astropy ships no type information, so FITS table data is typed as Any.
+def _first_column(data: Any, names: list[str]) -> tuple[np.ndarray, str]:  # noqa: ANN401
+    for name in names:
+        if name in data.columns.names:
+            return np.asarray(data[name], dtype=float), name
+    msg = f"none of the columns {names} is present"
+    raise KeyError(msg)
+
+
+@dataclass(frozen=True, slots=True)
+class _Parsed:
+    time: np.ndarray
+    flux: np.ndarray
+    flux_err: np.ndarray
+    quality: np.ndarray
+    cadence_s: float
+    version: str
+    photometry_method: str
+    flux_err_source: str
+    notes: tuple[str, ...] = ()
+
+
+def _build(
+    product: str, provenance: FileProvenance, header: Mapping[str, Any], parsed: _Parsed
+) -> Segment:
+    keep = np.isfinite(parsed.time)
+    flux_norm, err_norm, reference = _normalise(
+        parsed.flux[keep], parsed.flux_err[keep], parsed.quality[keep]
+    )
+    return Segment(
+        tic_id=int(header["TICID"]),
+        time_btjd=parsed.time[keep],
+        flux_norm=flux_norm,
+        flux_err=err_norm,
+        quality=parsed.quality[keep].astype(np.uint32),
+        sector=int(header["SECTOR"]),
+        camera=int(header["CAMERA"]),
+        ccd=int(header["CCD"]),
+        cadence_s=parsed.cadence_s,
+        source_product=product,
+        product_version=parsed.version,
+        photometry_method=parsed.photometry_method,
+        file_name=provenance.path.name,
+        source_url=provenance.source_url,
+        sha256=provenance.sha256,
+        retrieved_utc=provenance.retrieved_utc,
+        rows_in_file=len(parsed.time),
+        normalisation_flux=reference,
+        flux_err_source=parsed.flux_err_source,
+        notes=parsed.notes,
+    )
+
+
+def read_qlp(provenance: FileProvenance) -> Segment:
+    """Read a QLP ``_llc.fits`` file."""
+    cfg = load_config("products")["qlp"]
+    with fits.open(provenance.path) as hdul:
+        header = hdul[0].header
+        data = hdul[1].data
+        sector = int(header["SECTOR"])
+        flux = np.asarray(data[cfg["flux_column"]], dtype=float)
+        flux_err, err_name = _first_column(data, list(cfg["flux_err_columns"]))
+        quality = np.asarray(data["QUALITY"], dtype=np.int64)
+        cadence_s = float(hdul[1].header[cfg["cadence_key"]]) * SECONDS_PER_DAY
+        time = np.asarray(data["TIME"], dtype=float)
+        method = "TGLC" if sector >= int(cfg["tglc_photometry_from_sector"]) else "FIPHOT"
+        notes = (
+            ("QLP timing notice for this sector (configs/products.toml)",)
+            if sector in cfg["timing_notice_sectors"]
+            else ()
+        )
+        parsed = _Parsed(
+            time=time,
+            flux=flux,
+            flux_err=flux_err,
+            quality=quality,
+            cadence_s=cadence_s,
+            version=_file_version(provenance.path.name),
+            photometry_method=method,
+            flux_err_source=err_name,
+            notes=notes,
+        )
+        return _build("QLP", provenance, header, parsed)
+
+
+def read_tess_spoc(provenance: FileProvenance) -> Segment:
+    """Read a TESS-SPOC ``_lc.fits`` file."""
+    cfg = load_config("products")["tess_spoc"]
+    with fits.open(provenance.path) as hdul:
+        header = hdul[0].header
+        data = hdul[1].data
+        flux = np.asarray(data[cfg["flux_column"]], dtype=float)
+        flux_err, err_name = _first_column(data, list(cfg["flux_err_columns"]))
+        version = (
+            f"{_file_version(provenance.path.name)};{header.get('PROCVER', 'unknown')};"
+            f"DR{header.get('DATA_REL', 'unknown')}"
+        )
+        parsed = _Parsed(
+            time=np.asarray(data["TIME"], dtype=float),
+            flux=flux,
+            flux_err=flux_err,
+            quality=np.asarray(data["QUALITY"], dtype=np.int64),
+            cadence_s=float(hdul[1].header[cfg["cadence_key"]]) * SECONDS_PER_DAY,
+            version=version,
+            photometry_method="SPOC PDCSAP",
+            flux_err_source=err_name,
+        )
+        return _build("TESS-SPOC", provenance, header, parsed)
+
+
+def read_tglc(provenance: FileProvenance) -> Segment:
+    """Read a TGLC ``_llc.fits`` file."""
+    cfg = load_config("products")["tglc"]
+    bits = load_config("quality_bitmasks")["tglc"]
+    with fits.open(provenance.path) as hdul:
+        header = hdul[0].header
+        table_header = hdul[1].header
+        data = hdul[1].data
+        flux = np.asarray(data[cfg["flux_column"]], dtype=float)
+        error_value = float(table_header.get(cfg["flux_err_header"], np.nan))
+        flux_err = np.full(flux.shape, error_value)
+        tess_flags = np.asarray(data[bits["column"]], dtype=np.int64) & 0xFFFF
+        tglc_flags = np.asarray(data[bits["tglc_column"]], dtype=np.int64) & 0x1
+        quality = tess_flags | (tglc_flags << int(bits["tglc_shift"]))
+        notes = () if np.isfinite(error_value) else (f"{cfg['flux_err_header']} is not finite",)
+        parsed = _Parsed(
+            time=np.asarray(data["time"], dtype=float),
+            flux=flux,
+            flux_err=flux_err,
+            quality=quality,
+            cadence_s=float(table_header[cfg["cadence_key"]]),
+            version=_file_version(provenance.path.name),
+            photometry_method="TGLC aperture",
+            flux_err_source=f"header {cfg['flux_err_header']}",
+            notes=notes,
+        )
+        return _build("TGLC", provenance, header, parsed)
+
+
+READERS: dict[str, Callable[[FileProvenance], Segment]] = {
+    "QLP": read_qlp,
+    "TESS-SPOC": read_tess_spoc,
+    "TGLC": read_tglc,
+}

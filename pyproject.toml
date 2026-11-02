@@ -98,7 +98,7 @@ warn_unreachable = true
 
 # Libraries without type information. Listed explicitly; nothing is ignored globally.
 [[tool.mypy.overrides]]
-module = ["astropy.*", "astroquery.*", "pyvo.*"]
+module = ["astropy.*", "astroquery.*", "pyarrow.*", "pyvo.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

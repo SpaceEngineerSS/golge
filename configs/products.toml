@@ -1,0 +1,51 @@
+# How each HLSP light-curve product is read into the internal schema. Fluxes
+# that the product has already detrended are not used: Phase 2 applies one
+# documented detrending (Hippke et al. 2019) to every product.
+
+[normalisation]
+# Each segment's flux is divided by its median over cadences with a finite
+# flux and no quality bit set.
+statistic = "median"
+
+[qlp]
+mast_provenance = "QLP"
+# SAP_FLUX is the normalised, undetrended best-aperture flux
+# (QLP data product description, Section 2.3.2).
+flux_column = "SAP_FLUX"
+# QLP provides an uncertainty only for the detrended flux. The name changed
+# between releases (KSPSAP_FLUX_ERR in the product description, DET_FLUX_ERR
+# in later files); either is accepted. Detrending divides by a smooth trend
+# near 1, so its per-point uncertainty is used for SAP_FLUX as well.
+flux_err_columns = ["KSPSAP_FLUX_ERR", "DET_FLUX_ERR"]
+cadence_key = "TIMEDEL"
+# QLP switched from FIPHOT to TGLC photometry in Sector 94
+# (Petitpas et al. 2026, arXiv:2603.22236).
+tglc_photometry_from_sector = 94
+# Timing notices on https://archive.stsci.edu/hlsp/qlp (read 2026-11-02):
+# barycentric correction errors in Sectors 74-79 (up to about 3 minutes; the
+# page reports them corrected) and in Sectors 99-104 (the page says MAST is
+# still redelivering corrected files). Segments from these sectors carry a note
+# so the file version can be checked before any timing-critical use.
+timing_notice_sectors = [74, 75, 76, 77, 78, 79, 99, 100, 101, 102, 103, 104]
+
+[tess_spoc]
+mast_provenance = "TESS-SPOC"
+# PDCSAP_FLUX removes instrumental systematics with cotrending basis vectors
+# but is not a detrending of stellar variability (TESS SDPDD Rev F).
+flux_column = "PDCSAP_FLUX"
+flux_err_columns = ["PDCSAP_FLUX_ERR"]
+cadence_key = "TIMEDEL"
+
+[tglc]
+mast_provenance = "TGLC"
+# Han & Brandt (2023): "aperture photometry has an edge in most conditions".
+# aperture_flux is used rather than cal_aper_flux, which is already detrended
+# with a 1-day wotan window (header WOTAN_WL) and could distort transits longer
+# than about a third of a day (Hippke et al. 2019 window guidance).
+flux_column = "aperture_flux"
+# TGLC gives one flux uncertainty per file, as a header keyword, in the flux
+# unit of the column (e-/s).
+flux_err_header = "APER_ERR"
+# TIMEDEL in TGLC files does not match the FFI cadence (2111 s against an
+# XPTIME of 1800 s in a Sector 4 file), so the exposure keyword is used.
+cadence_key = "XPTIME"

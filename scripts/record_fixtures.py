@@ -5,62 +5,65 @@ Writes into ``tests/fixtures/`` and rewrites ``tests/fixtures/MANIFEST.toml``.
 """
 
 import hashlib
-import shutil
-import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
 from astropy.io import fits
 from astroquery.mast import Observations
 
+from golge.endpoints import endpoint
+from golge.net import get
+
 FIXTURE_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+HTTP_TIMEOUT_S = 120
 
-# One TESS-SPOC FFI light curve from Sector 1 (30-min cadence), chosen because
-# the file is small; any TESS-SPOC file would serve the lightkurve read check.
-TESS_SPOC_TARGET = "261136679"
-TESS_SPOC_SECTOR = 1
+# One small light curve per product, chosen for file size; any file of the
+# product would serve the reader tests. (manifest key, provenance, TIC, sector)
+TARGETS = (
+    ("tess_spoc_lc", "TESS-SPOC", 261136679, 1),
+    ("qlp_lc", "QLP", 261136679, 13),
+    ("tglc_lc", "TGLC", 319258934, 4),
+)
 
 
-def _record_tess_spoc() -> dict[str, object]:
+def _record(provenance: str, tic_id: int, sector: int) -> dict[str, object]:
     observations = Observations.query_criteria(
-        provenance_name="TESS-SPOC",
-        target_name=TESS_SPOC_TARGET,
-        sequence_number=TESS_SPOC_SECTOR,
+        provenance_name=provenance, target_name=str(tic_id), sequence_number=sector
     )
     if len(observations) != 1:
-        msg = f"expected one TESS-SPOC observation, found {len(observations)}"
+        msg = f"expected one {provenance} observation, found {len(observations)}"
         raise RuntimeError(msg)
     products = Observations.get_product_list(observations)
-    light_curves = products[
-        [str(name).endswith("_lc.fits") for name in products["productFilename"]]
-    ]
-    if len(light_curves) != 1:
-        msg = f"expected one light-curve file, found {len(light_curves)}"
+    names = [str(n) for n in products["productFilename"]]
+    rows = [i for i, n in enumerate(names) if n.endswith(("_lc.fits", "_llc.fits"))]
+    if len(rows) != 1:
+        msg = f"expected one light-curve file, found {len(rows)}"
         raise RuntimeError(msg)
-    product = light_curves[0]
+    product = products[rows[0]]
     data_uri = str(product["dataURI"])
-    with tempfile.TemporaryDirectory() as tmp:
-        manifest = Observations.download_products(light_curves, download_dir=tmp, cache=False)
-        downloaded = Path(str(manifest["Local Path"][0]))
-        target = FIXTURE_DIR / downloaded.name
-        shutil.copyfile(downloaded, target)
-    payload = target.read_bytes()
+    base = endpoint("mast", "download")
+    retrieved = datetime.now(UTC)
+    payload = get(
+        base, params={"uri": data_uri}, timeout_s=HTTP_TIMEOUT_S, attempts=3, retry_pause_s=15
+    )
+    target = FIXTURE_DIR / str(product["productFilename"])
+    target.write_bytes(payload)
     with fits.open(target) as hdul:
         header = hdul[0].header
-        rows = len(hdul[1].data)
+        n_rows = len(hdul[1].data)
         tic = int(header["TICID"])
-        sector = int(header["SECTOR"])
+        file_sector = int(header["SECTOR"])
     return {
         "file": target.name,
-        "product": "TESS-SPOC",
-        "source_url": f"https://mast.stsci.edu/api/v0.1/Download/file?uri={data_uri}",
+        "product": provenance,
+        "source_url": f"{base}?uri={data_uri}",
         "data_uri": data_uri,
-        "retrieved_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "retrieved_utc": retrieved.isoformat(timespec="seconds"),
         "sha256": hashlib.sha256(payload).hexdigest(),
         "size_bytes": len(payload),
         "tic_id": tic,
-        "sector": sector,
-        "rows": rows,
+        "sector": file_sector,
+        "rows": n_rows,
     }
 
 
@@ -73,7 +76,7 @@ def _toml_value(value: object) -> str:
 def main() -> None:
     """Download every fixture and write the manifest."""
     FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
-    entries = {"tess_spoc_lc": _record_tess_spoc()}
+    entries = {key: _record(provenance, tic, sector) for key, provenance, tic, sector in TARGETS}
     lines = [
         "# Real-data test fixtures. Written by scripts/record_fixtures.py; do not edit by hand.",
         "",
