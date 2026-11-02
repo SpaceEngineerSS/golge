@@ -54,6 +54,10 @@ def _query_once(url: str, adql: str) -> Table:
         return pyvo.dal.TAPService(url).run_sync(adql).to_table()
     except pyvo.dal.DALServiceError as exc:
         raise EndpointError(url, getattr(exc, "code", None), str(exc)) from exc
+    except pyvo.dal.DALFormatError as exc:
+        # Seen from the ESA archive on 2026-11-02 between HTTP 503 responses;
+        # treated as transient (no status), so the call is retried.
+        raise EndpointError(url, None, f"response was not a VOTable: {exc}") from exc
     except pyvo.dal.DALQueryError as exc:
         # A rejected query is not transient; status 400 stops the retries.
         raise EndpointError(url, 400, f"query rejected: {exc}") from exc
