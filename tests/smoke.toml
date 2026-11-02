@@ -1,0 +1,40 @@
+# Inputs and tolerances for scripts/smoke_numpy2.py. The light curve built from
+# these values is synthetic and is labelled as such wherever it appears. The
+# values only need to give each library an unambiguous, quick problem; they are
+# not survey settings.
+
+[synthetic]
+seed = 20261102
+baseline_days = 27.0
+cadence_minutes = 10.0
+noise_ppm = 300.0
+period_days = 3.7
+t0_btjd = 2001.3
+rp_rs = 0.08
+a_rs = 12.0
+inclination_deg = 89.0
+limb_darkening_u = [0.4, 0.2]
+duration_days = 0.12
+trend_amplitude = 0.005
+trend_period_days = 9.0
+
+[wotan]
+window_days = 0.5
+max_residual_trend_ppm = 300.0
+
+[tls]
+period_min_days = 2.0
+period_max_days = 6.0
+period_tolerance_days = 0.01
+
+[dynesty]
+true_mean = 0.3
+true_sigma = 0.1
+prior_half_width = 2.0
+nlive = 100
+dlogz = 0.5
+mean_tolerance = 0.03
+
+[juliet]
+nlive = 100
+period_tolerance_days = 0.01
