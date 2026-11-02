@@ -10,26 +10,38 @@ TESS has observed most of the sky more than once, often in cycles years apart. A
 
 This niche is not empty:
 
-- Hawthorn et al. (2024) already searched Year 1 / Year 3 duotransits in SPOC FFI light curves for hosts with 8 < Tmag < 14. They report 85 candidates, of which 60 were new. Yield predictions for single and duo transits in the extended mission exist (Rodel et al. 2024).
+- Hawthorn et al. (2024) already searched for duotransits in SPOC FFI light curves of the Southern Ecliptic Hemisphere, using Sectors 1-13 (Cycle 1) and Sectors 27-38 (Cycle 3). They state that Cycle 5 observations were not included in that work. They report 85 candidates with host brightness 8 < Tmag < 14, of which 60 were new.
+- Rodel et al. (2024) predict single-transit and duo-transit yields for the Year 1 and Year 3 SPOC FFI light curves.
 - The QLP and SPOC teams also search FFI light curves and issue TOIs from them.
 
-Facts checked on 2026-11-02 that shape this decision:
+The following facts were checked on 2026-11-02. Each has an entry in the reference list.
 
-- **QLP photometry.** QLP light curves from Sector 94 onward use TGLC photometry, replacing the earlier FIPHOT method (MIT TESS Science Office 2026, QLP Data Release Notes 004). For those sectors QLP and TGLC are not independent measurements.
-- **Gaia DR4.** It is scheduled for 2 December 2026 (ESA Gaia news, announced 7 May 2026). The TIC v8.2 is built on Gaia DR2 (Stassun et al. 2019; Paegert et al. 2021).
-- **TESS mission status.** TESS is in its third extended mission (planned September 2025 to September 2028). Cycle 9 observations run from September 2026 to September 2027, so baselines including Cycles 5 to 8 exist for much of the sky.
+- **QLP photometry.** Petitpas et al. (2026) state that QLP replaced its FIPHOT photometry with the TGLC method, implemented as of Sector 94. For those sectors QLP and TGLC are not independent measurements. The same note gives the QLP light-curve generation limit as T = 13.5.
+- **Gaia DR4.** The Gaia ESA Archive is scheduled to close on 25 November 2026 and to reopen on 2 December 2026 with Gaia DR4 (ESA Gaia news, 8 October 2026). The TIC v8.2 is built on Gaia DR2 (Stassun et al. 2019; Paegert et al. 2021).
+- **TESS mission status.** The third extended mission was planned for September 2025 to September 2028, contingent on the outcome of the 2025 Astrophysics Senior Review (TESS Science Support Center 2024).
+  - Observations continued at least through Sector 106, 11 July to 9 August 2026 (MIT TESS Science Office, Sector 106 page).
+  - The HEASARC sector table lists Cycle 8 beginning with Sector 97 on 15 September 2025, and Cycle 9 beginning with Sector 108 on 7 September 2026.
+  - The project's science does not depend on the mission continuing: all data it uses are already archived.
 - **Dependency conflict.** On Python 3.12, `triceratops` 1.1.0 requires numpy < 2 and scipy < 1.14, while the rest of the stack supports numpy 2.
 
 ## Decision
 
-### Contribution
+### Search sample
 
-GÖLGE targets the part of the single and duo-transit niche that earlier searches did not cover:
+The search sample is FFI-only stars with 10 <= Tmag <= 16 that have a multi-year baseline. Every target must be FFI-only.
 
-1. hosts with 13.5 <= Tmag <= 16;
-2. K and M dwarfs;
-3. baselines that include Cycles 5 to 8;
-4. stars outside prior search samples, as recorded by the literature catalogs listed in `configs/literature_catalogs.toml`.
+### Novelty axes
+
+A target is reported as new territory only if it falls on at least one of these axes:
+
+1. host brightness 13.5 <= Tmag <= 16;
+2. K or M dwarf host;
+3. a baseline that Hawthorn et al. (2024) did not use. That search covered only Southern Ecliptic Hemisphere Sectors 1-13 and 27-38. So any event pair involving other sectors qualifies:
+   - northern-hemisphere and ecliptic fields;
+   - southern fields observed in Cycle 5 or later, including Cycle 8, which starts with Sector 97 on 15 September 2025 (HEASARC sector table).
+
+   Hawthorn et al. state that they are searching Cycle 5 data for third transits of their own candidates. For those candidates, Cycle 5 is therefore not counted as new ground.
+4. a star outside prior search samples, as recorded by the literature catalogs listed in `configs/literature_catalogs.toml`.
 
 Published single and duo candidate lists, starting with Hawthorn et al. (2024), join the novelty cross-match from Phase 2 on. That way the search is scored against them early, not first compared at the dossier stage.
 
@@ -46,7 +58,7 @@ A target is FFI-only if MAST reports no 2-min or 20-s target data for it in any 
 
 ### Vocabulary
 
-The stages are signal, TCE, candidate and vetted candidate. Our detections are never called planets. Outputs of the anomaly module are anomalies.
+The stages are signal, TCE, candidate and vetted candidate. None of our detections is labelled a planet. Outputs of the anomaly module are anomalies.
 
 ### Validation gate
 
@@ -81,7 +93,7 @@ TRICERATOPS runs in its own isolated environment and is invoked as a subprocess.
 
 ## Consequences
 
-- The candidate yield per star is expected to be low. Faint hosts limit sensitivity to large companions, and completeness maps from injection-recovery are needed to interpret any result.
+- Faint hosts restrict sensitivity mainly to large companions, roughly Neptune-sized and larger around FGK hosts. M dwarfs partly offset this through their small radii. Completeness maps from injection-recovery are needed to interpret any result.
 - A literature catalog loader is required in Phase 2, earlier than the rest of the novelty tooling.
 - Single and duo events need vetting and fitting methods that do not assume a known period:
   - FPPs are computed for each surviving alias.
@@ -92,18 +104,22 @@ TRICERATOPS runs in its own isolated environment and is invoked as a subprocess.
 
 ## References
 
-Each entry shows its verification status as of 2026-11-02.
+Verification as of 2026-11-02. Each entry names the record that was opened.
 
-- Hawthorn, F., et al. 2024, MNRAS, 528, 1841. Duotransit candidates from TESS Year 1 and Year 3. Verified: publisher page.
-- Kunimoto, M., et al. 2025, AJ, 170, 280, doi:10.3847/1538-3881/ae070a. LEO-Vetter. Verified via Crossref DOI record; ADS check pending (author).
-- MIT TESS Science Office 2026, QLP Data Release Notes 004: TESS-Gaia Light Curve Photometry Implementation, arXiv:2603.22236. Verified: arXiv.
-- Paegert et al. 2021, arXiv:2108.04778. TESS Input Catalog versions 8.1 and 8.2. Verified: arXiv and ADS abstract.
-- Huang, C. X., et al. 2020, RNAAS, 4, 204, and 4, 206. QLP photometry, parts I and II. Verified: ADS.
-- Caldwell, D. A., et al. 2020, RNAAS, 4, 201. TESS-SPOC FFI target products. Verified: ADS.
-- Han, T., & Brandt, T. D. 2023, AJ, 165, 71. TGLC. Verified: ADS.
-- Osborn, H. P., et al. 2016, MNRAS, 457, 2273. Single-transit period estimation. Verified: institutional repository.
-- Lindegren, L. 2018, Gaia technical note GAIA-C3-TN-LU-LL-124. RUWE. Landing page verified; exact document number UNVERIFIED.
-- Rodel et al. 2024, arXiv:2402.07800. Single and duo-transit yield predictions. arXiv listing seen; author list and journal UNVERIFIED.
-- Stassun, K. G., et al. 2019, AJ, 158, 138. UNVERIFIED.
-- Lindegren, L., et al. 2021, A&A, 649, A2. UNVERIFIED.
-- ESA Gaia mission news, Gaia DR4 release date announcement, 7 May 2026. Verified: ESA news page.
+- Caldwell, D. A., Tenenbaum, P., Twicken, J. D., et al. 2020, RNAAS, 4, 201, doi:10.3847/2515-5172/abc9b3. TESS Science Processing Operations Center FFI Target List Products. Verified: Crossref DOI record.
+- ESA Gaia news, "Advance warning: Gaia ESA Archive downtime", 8 October 2026, https://www.cosmos.esa.int/web/gaia/news-2026. Verified: ESA Gaia news page.
+- Han, T., & Brandt, T. D. 2023, AJ, 165, 71, doi:10.3847/1538-3881/acaaa7. TESS-Gaia Light Curve: A PSF-based TESS FFI Light-curve Product. Verified: Crossref DOI record.
+- Hawthorn, F., Gill, S., Bayliss, D., Osborn, H. P., et al. 2024, MNRAS, 528, 1841, doi:10.1093/mnras/stad3783. TESS duotransit candidates from the Southern Ecliptic Hemisphere. Verified: Crossref DOI record (23 authors) and arXiv:2310.17268v2 full text.
+- HEASARC TESS Science Support Center, TESS Observations (sector table), https://heasarc.gsfc.nasa.gov/docs/tess/sector.html. Verified: HEASARC page.
+- Huang, C. X., Vanderburg, A., Pál, A., et al. 2020a, RNAAS, 4, 204, doi:10.3847/2515-5172/abca2e. Photometry of 10 Million Stars from the First Two Years of TESS Full Frame Images: Part I. Verified: Crossref DOI record.
+- Huang, C. X., Vanderburg, A., Pál, A., et al. 2020b, RNAAS, 4, 206, doi:10.3847/2515-5172/abca2d. Photometry of 10 Million Stars from the First Two Years of TESS Full Frame Images: Part II. Verified: Crossref DOI record.
+- Kunimoto, M., Bryson, S., Jaffee, D., et al. 2025, AJ, 170, 280, doi:10.3847/1538-3881/ae070a. LEO-Vetter: Fully Automated Flux- and Pixel-level Vetting of TESS Planet Candidates to Support Occurrence Rates. Verified via Crossref DOI record; ADS check pending (author).
+- Lindegren, L. 2018, Re-normalising the astrometric chi-square in Gaia DR2, Gaia technical note GAIA-C3-TN-LU-LL-124-01, Lund Observatory. Verified: ESA Gaia Public DPAC Documents page and DR2 known-issues page.
+- Lindegren, L., Klioner, S. A., Hernández, J., et al. 2021, A&A, 649, A2, doi:10.1051/0004-6361/202039709. Gaia Early Data Release 3: The astrometric solution. Verified: Crossref DOI record.
+- MIT TESS Science Office, Observation Sector 106, https://tess.mit.edu/observations/sector-106/. Verified: MIT TESS page.
+- Osborn, H. P., Armstrong, D. J., Brown, D. J. A., et al. 2016, MNRAS, 457, 2273, doi:10.1093/mnras/stw137. Single transit candidates from K2: detection and period estimation. Verified: Crossref DOI record.
+- Paegert, M., Stassun, K. G., Collins, K. A., et al. 2021, arXiv:2108.04778. TESS Input Catalog versions 8.1 and 8.2: Phantoms in the 8.0 Catalog and How to Handle Them. Verified: arXiv record.
+- Petitpas, G., Haviland, J., Han, T., et al. 2026, arXiv:2603.22236. QLP Data Release Notes 004: TESS-Gaia Light Curve Photometry Implementation. Verified: arXiv record and full text.
+- Rodel, T., Bayliss, D., Gill, S., & Hawthorn, F. 2024, MNRAS, 529, 715, doi:10.1093/mnras/stae474. TIaRA TESS 1: estimating exoplanet yields from Years 1 and 3 SPOC light curves. Verified: Crossref DOI record and arXiv:2402.07800 abstract.
+- Stassun, K. G., Oelkers, R. J., Paegert, M., et al. 2019, AJ, 158, 138, doi:10.3847/1538-3881/ab3467. The Revised TESS Input Catalog and Candidate Target List. Verified: Crossref DOI record.
+- TESS Science Support Center 2024, Guide for TESS Extended Mission Planning, https://heasarc.gsfc.nasa.gov/docs/tess/docs/Guide-to-TESS-for-EM-planning.pdf. Verified: HEASARC PDF (created 2024-04-29).

@@ -1,6 +1,6 @@
 # GÖLGE conventions
 
-These rules bind every change to this repository. When a rule conflicts with convenience, the rule wins. Only the author changes this file, in a dedicated commit.
+These rules bind every change to this repository. When a rule conflicts with convenience, the rule wins. This file changes only on the author's explicit instruction, in a dedicated commit.
 
 ## Identity
 
@@ -12,15 +12,17 @@ These rules bind every change to this repository. When a rule conflicts with con
 
 ## Scope
 
-- Search TESS FFI light curves of FFI-only stars for long-period (P > 20 d) single transits and cross-year duo-transits. Priority hosts are K and M dwarfs and stars with Tmag 13.5 to 16.
+- Search TESS FFI light curves for long-period (P > 20 d) single transits and cross-year duo-transits.
+- The search sample is FFI-only stars with 10 <= Tmag <= 16 and a multi-year baseline. Every target must be FFI-only.
 - An FFI-only star has never had a 2-min or 20-s target in any sector. Check this at selection time and record the query date.
+- The novelty axes are: Tmag 13.5 to 16; K and M dwarfs; baselines that Hawthorn et al. (2024) did not use; stars outside prior search samples. Report a target as new territory only if it falls on at least one novelty axis.
 - Never duplicate SPOC 2-min searches. No radial-velocity work. No full-sky brute-force searches. Campaigns cover 10k to 50k stars on one workstation.
 - Scope decisions live in `docs/decisions/0001-scope.md`.
 
 ## Vocabulary
 
 - Detection stages, in order: signal, TCE, candidate, vetted candidate. Use exactly these terms.
-- Never call one of our detections a planet: not in identifiers, strings, UI, figures or documents. The word is allowed only for objects confirmed in the literature, with a citation.
+- Never label one of our detections a planet. Generic scientific usage (planet occurrence, transiting planet search) and proper names or titles of others' work are allowed.
 - Outputs of the anomaly module are anomalies, never candidates.
 - Never claim confirmation or statistical validation of our detections. Report FPP and NFPP as metrics.
 
@@ -43,7 +45,7 @@ These rules bind every change to this repository. When a rule conflicts with con
 ## Configuration
 
 - Every threshold and tunable parameter lives in a versioned TOML file under `configs/`, annotated with its source paper or a written rationale.
-- No numbers with scientific meaning in code. Take physical constants from astropy.
+- No tunable or empirical numbers in code; they live in `configs/`. Definitional constants (for example the BTJD zero point 2457000, or unit conversions) are named module-level constants with a source comment. Physical constants come from astropy.
 - Every run records the hash of the configuration it used.
 
 ## Data access and storage
@@ -53,7 +55,7 @@ These rules bind every change to this repository. When a rule conflicts with con
 - A failed request raises an error that names the URL and the HTTP status.
 - All catalog access goes through the versioned `CatalogRelease` adapter. Switching a catalog release is a configuration change, not a code change.
 - Verify date-dependent facts (release dates, mission status, package versions) when you use them, and record the date checked.
-- Verify every citation against NASA ADS or the publisher before it enters code, config or documents. Tag anything unverified as UNVERIFIED. Never invent a reference.
+- Verify every citation against at least one authoritative record: the Crossref DOI record, the publisher page, arXiv, or NASA ADS. Record which one was used. Tag anything unverified as UNVERIFIED. Never invent a reference.
 - Downloaded data and caches live in `GOLGE_DATA_DIR`, or in the platform user cache directory when it is unset.
 - Refuse a data path inside the repository. Warn when a data path is under Desktop or a OneDrive-synced folder.
 - Never commit data products, FITS files or caches.
@@ -64,6 +66,7 @@ These rules bind every change to this repository. When a rule conflicts with con
 - Results are stored in Parquet and queried with DuckDB. The command line uses typer.
 - Campaigns are resumable and run in a process pool, with one log per target. Workers are top-level picklable functions, so they run under the spawn start method.
 - Web atlas: SvelteKit with TypeScript and the static adapter, deployed to GitHub Pages. No server and no paid services. It reads exported static data only.
+- TRICERATOPS runs in a separate uv environment under `envs/triceratops/`, called through a subprocess bridge with a versioned file schema. No other package gets its own environment without an ADR.
 
 ## Code
 
@@ -73,6 +76,7 @@ These rules bind every change to this repository. When a rule conflicts with con
 - Run ruff with the strict ruleset and ruff-format, and mypy --strict on `src/`. Both must be clean before every commit.
 - Test with pytest, and use hypothesis where a property matters.
 - Unit tests never touch the network; they use recorded fixtures. Mark network tests and skip them by default.
+- CI runs lint, type checks and unit tests on ubuntu-latest and windows-latest.
 - Library code logs through the standard `logging` module and never prints.
 - Keep modules small and focused. No speculative abstraction, no dead code, no unused parameters.
 - At module boundaries, physical quantities are astropy Quantities or carry a unit suffix: `period_days`, `depth_ppm`, `duration_hours`.
@@ -88,7 +92,9 @@ These rules bind every change to this repository. When a rule conflicts with con
 - Make small commits with imperative-mood messages, written like a careful engineer's.
 - Commits carry only the author's identity; no attribution trailers of any kind.
 - Never change the configured git identity.
-- Commit only on the author's instruction.
+- Never push to any remote unless the author instructs it in that session.
+- Never rewrite published history: no force-push, rebase or amend of pushed commits.
+- Within an approved phase, commit in small steps; the phase report lists the commits.
 
 ## Design language
 
@@ -118,6 +124,8 @@ These rules apply to the web atlas, the documentation site and every figure. Bui
 - Use motion only where it explains something. Always respect `prefers-reduced-motion`.
 - Accessibility: WCAG AA contrast, full keyboard navigation, and alt text derived from the data.
 - Figures use the project matplotlib style and only our own real data. No stock images and no default library look.
+- Fonts are self-hosted from the repository with their licences included; only licences that permit redistribution (for example SIL OFL) are allowed. No third-party font CDNs.
+- Third-party imagery in the atlas (sky survey cutouts) carries the acknowledgment its provider requires.
 - The interface is bilingual, in English and Turkish.
 
 ## Working protocol
