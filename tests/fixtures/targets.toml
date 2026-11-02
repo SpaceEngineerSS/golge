@@ -1,0 +1,24 @@
+# Smoke-test targets chosen by archive query. Written by
+# scripts/record_targets.py; do not edit by hand.
+chosen_utc = "2026-11-02T20:06:56+00:00"
+
+[confirmed_host]
+tic_id = 137966491
+label = "HD 278555 b"
+source_table = "nea_pscomppars"
+source_retrieved_utc = "2026-11-02T19:40:21+00:00"
+query = "disc_facility == 'Transiting Exoplanet Survey Satellite (TESS)' and 10 <= sy_tmag <= 13.5 and pl_orbper > 20; first by pl_name"
+
+[toi]
+tic_id = 382463648
+label = "TOI-296.01"
+source_table = "exofop_toi"
+source_retrieved_utc = "2026-11-02T19:39:52+00:00"
+query = "TFOPWG Disposition == 'PC' and 12 <= TESS Mag <= 13.5 and Period (days) > 20; first by TOI"
+
+[faint_ffi_only]
+tic_id = 36325845
+label = "Tmag 15.96"
+source_table = "campaign pilot selection"
+source_retrieved_utc = "2026-11-02T19:49:45+00:00"
+query = "campaign pilot: selected and tmag_bin == 4 (15.5 <= Tmag <= 16); first by tic_id"
