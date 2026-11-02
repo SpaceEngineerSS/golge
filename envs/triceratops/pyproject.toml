@@ -1,0 +1,14 @@
+[project]
+name = "golge-triceratops-env"
+version = "0.1.0"
+description = "Isolated environment for TRICERATOPS, called through a subprocess bridge (ADR 0001)."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "triceratops==1.1.0",
+    # Kept below 3 to match the main environment's pandas line.
+    "pandas>=2.3,<3",
+    "pyarrow>=26.0",
+]
+
+[tool.uv]
+package = false

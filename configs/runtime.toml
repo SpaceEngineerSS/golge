@@ -1,0 +1,7 @@
+# Operational settings that do not affect scientific results.
+
+[triceratops_bridge]
+# The first call after a fresh sync imports numba and pytransit and can take
+# minutes on Windows. A warm call took about 10 s on the development workstation
+# (Windows 11, 2026-11-02).
+ping_timeout_s = 600
