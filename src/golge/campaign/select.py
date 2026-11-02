@@ -173,7 +173,11 @@ def candidate_pool(tic: TICv82, selection: Mapping[str, Any]) -> pd.DataFrame:
     pool["tmag_bin"] = [tmag_bin(float(t), edges) for t in pool["Tmag"]]
     rng = np.random.default_rng(int(sample["seed"]))
     shuffled: pd.DataFrame = pool.iloc[rng.permutation(len(pool))].reset_index(drop=True)
-    return shuffled
+    # Applied after shuffling, so excluding a class never reorders the rest.
+    lumclass = shuffled["lumclass"].astype("string")
+    excluded = lumclass.isin(tic_filter["exclude_lumclass"]).fillna(value=False)
+    kept: pd.DataFrame = shuffled[~excluded].reset_index(drop=True)
+    return kept
 
 
 def evaluate_star(
@@ -209,11 +213,17 @@ def evaluate_star(
         "baseline_days": 0.0,
         "multi_year": False,
         "in_hawthorn": tic_id in hawthorn_tics,
+        "flag": selection["tic_filter"]["flag_missing_lumclass"]
+        if pd.isna(row["lumclass"])
+        else "",
+        "observed_ccds": [],
         "selected": False,
     }
     if short:
         return record
-    observed = mast.observed_sectors(record["ra_deg"], record["dec_deg"])
+    ccds = mast.observed_ccds(record["ra_deg"], record["dec_deg"])
+    observed = sorted({sector for sector, _, _ in ccds})
+    record["observed_ccds"] = [list(entry) for entry in ccds]
     baseline = baseline_days(observed, dates)
     record["observed_sectors"] = observed
     record["baseline_days"] = baseline

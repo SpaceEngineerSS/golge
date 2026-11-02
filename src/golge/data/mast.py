@@ -60,13 +60,16 @@ def short_cadence_sectors(tic_id: int, exptimes_s: Sequence[float]) -> list[int]
     return sorted({int(s) for s in np.asarray(observations["sequence_number"])[short]})
 
 
-def observed_sectors(ra_deg: float, dec_deg: float) -> list[int]:
-    """Return the sectors whose FFIs cover a position, according to TESScut."""
+def observed_ccds(ra_deg: float, dec_deg: float) -> list[tuple[int, int, int]]:
+    """Return (sector, camera, ccd) for every FFI that covers a position, according to TESScut."""
     table = _call(
         f"TESScut sector query at ({ra_deg:.5f}, {dec_deg:.5f})",
         lambda: Tesscut.get_sectors(coordinates=SkyCoord(ra_deg, dec_deg, unit="deg")),
     )
-    return sorted({int(s) for s in table["sector"]}) if len(table) else []
+    if len(table) == 0:
+        return []
+    rows = zip(table["sector"], table["camera"], table["ccd"], strict=True)
+    return sorted({(int(s), int(cam), int(ccd)) for s, cam, ccd in rows})
 
 
 def product_observations(tic_id: int) -> Table:

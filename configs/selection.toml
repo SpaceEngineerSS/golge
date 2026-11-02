@@ -30,6 +30,15 @@ obj_type = "STAR"
 # TIC v8.2 dispositions that mark an entry as not a usable star
 # (Paegert et al. 2021, arXiv:2108.04778).
 exclude_dispositions = ["ARTIFACT", "DUPLICATE", "SPLIT"]
+# TIC luminosity classes left out of the search sample (ADR 0001, "Search
+# sample"). Giants have expected transit durations above a day, which forces a
+# detrending window too wide to remove stellar variability, and their large
+# radii make companion transits very shallow. The exclusion is applied after
+# the pool is shuffled, so the order of the remaining stars does not change.
+exclude_lumclass = ["GIANT"]
+# Stars without a TIC luminosity class stay in the sample, flagged for the
+# Gaia radius check in Phase 5.
+flag_missing_lumclass = "p5_gaia_radius_check"
 
 [ffi_only]
 # A star is FFI-only if MAST lists no TESS mission (obs_collection "TESS")
