@@ -304,7 +304,7 @@ def attach_dr3_matches(evaluated: pd.DataFrame, matches: pd.DataFrame) -> pd.Dat
         }
     )
     left = evaluated.copy()
-    left["gaia_dr2_id"] = id_column(left["gaia_dr2_id"]).to_numpy()
+    left["gaia_dr2_id"] = id_column(left["gaia_dr2_id"]).array
     for column in ("gaia_dr2_id", "gaia_dr3_id", "gaia_match_candidates"):
-        renamed[column] = id_column(renamed[column]).to_numpy()
+        renamed[column] = id_column(renamed[column]).array
     return left.merge(renamed, on="gaia_dr2_id", how="left")
