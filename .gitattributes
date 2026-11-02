@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+*.fits binary
+*.fits.gz binary
+*.fz binary
+*.parquet binary
+*.h5 binary
+*.npz binary
+*.png binary
+*.pdf binary

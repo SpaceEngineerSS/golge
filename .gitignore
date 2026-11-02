@@ -1,0 +1,53 @@
+# Python environments and tool caches
+.venv/
+venv/
+envs/*/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+
+# Data products and caches never live in the repository
+/data/
+/cache/
+*.fits
+*.fits.gz
+*.fz
+*.h5
+*.hdf5
+*.npz
+*.parquet
+*.duckdb
+*.duckdb.wal
+!tests/fixtures/**
+
+# Web atlas build outputs
+web/node_modules/
+web/build/
+web/.svelte-kit/
+
+# LaTeX build products
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.pdf
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
