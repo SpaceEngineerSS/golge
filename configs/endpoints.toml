@@ -44,6 +44,17 @@ checked = "2026-11-02"
 # entry records the base for error messages and provenance.
 download = "https://mast.stsci.edu/api/v0.1/Download/file"
 
+# TGLC Sectors 12-55 are not indexed by the MAST API ("not yet available via
+# the MAST Portal, API, or astroquery", https://archive.stsci.edu/hlsp/tglc,
+# read 2026-11-02). Their per-sector target lists, linked from that page, are
+# the official record of which stars have a light curve.
+[tglc]
+doc = "https://archive.stsci.edu/hlsp/tglc"
+checked = "2026-11-02"
+target_list = "https://archive.stsci.edu/hlsps/tglc/target_lists/s{sector:04d}.csv"
+api_indexed_sectors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+target_list_sectors = [12, 55]
+
 [heasarc]
 doc = "https://heasarc.gsfc.nasa.gov/docs/tess/sector.html"
 checked = "2026-11-02"
