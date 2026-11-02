@@ -541,6 +541,9 @@ def far_command() -> None:
 @app.command("benchmark")
 def benchmark_command() -> None:
     """Search the Hawthorn et al. 2024 candidates and long-period TOIs, and score recovery."""
+    from astropy import units as u  # noqa: PLC0415
+    from astropy.coordinates import SkyCoord  # noqa: PLC0415
+
     from golge.campaign.benchmark import (  # noqa: PLC0415
         hawthorn_targets,
         score_hawthorn,
@@ -575,7 +578,13 @@ def benchmark_command() -> None:
         if source is not None:
             ra_dec = (float(source["ra_deg"]), float(source["dec_deg"]))
         else:
-            ra_dec = (float(str(toi_rows.loc[tic, "RA"])), float(str(toi_rows.loc[tic, "Dec"])))
+            # ExoFOP gives sexagesimal RA (hours) and Dec (degrees).
+            coord = SkyCoord(
+                str(toi_rows.loc[tic, "RA"]),
+                str(toi_rows.loc[tic, "Dec"]),
+                unit=(u.hourangle, u.deg),
+            )
+            ra_dec = (float(coord.ra.deg), float(coord.dec.deg))
         ccds = mast.observed_ccds(*ra_dec)
         fetch_star(tic, root / "lightcurves")
         rows.append(
