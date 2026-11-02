@@ -82,7 +82,7 @@ def main() -> None:
         lines.append(f"[{key}]")
         lines.extend(f"{name} = {_toml_value(value)}" for name, value in entry.items())
         lines.append("")
-    (FIXTURE_DIR / "MANIFEST.toml").write_text("\n".join(lines), encoding="utf-8")
+    (FIXTURE_DIR / "MANIFEST.toml").write_text("\n".join(lines), encoding="utf-8", newline="\n")
     for key, entry in entries.items():
         print(f"{key}: {entry['file']} ({entry['size_bytes']} bytes, {entry['rows']} rows)")
 
