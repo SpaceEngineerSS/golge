@@ -536,3 +536,89 @@ def far_command() -> None:
         chosen_threshold = choose_threshold(curve, target)
         typer.echo(f"{name}: threshold {chosen_threshold} at target {target}; sha256 {digest}")
     typer.echo(f"stars per variant: {n_stars}")
+
+
+@app.command("benchmark")
+def benchmark_command() -> None:
+    """Search the Hawthorn et al. 2024 candidates and long-period TOIs, and score recovery."""
+    from golge.campaign.benchmark import (  # noqa: PLC0415
+        hawthorn_targets,
+        score_hawthorn,
+        score_toi,
+        toi_candidates,
+        toi_query_text,
+    )
+    from golge.data import mast  # noqa: PLC0415
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+
+    root = campaign_dir("benchmark")
+    record_run(root, "benchmark")
+    cfg = load_config("search")["benchmark"]
+    hawthorn = hawthorn_targets(read_table("hawthorn2024"))
+    exptimes = [float(x) for x in load_config("selection")["ffi_only"]["short_cadence_exptimes_s"]]
+    tois: list[dict[str, object]] = []
+    for row in toi_candidates(read_table("exofop_toi"), cfg).to_dict("records"):
+        if len(tois) >= int(cfg["n_tois"]):
+            break
+        if not mast.short_cadence_sectors(int(row["tic_id"]), exptimes):
+            tois.append({str(k): v for k, v in row.items()})
+    toi_frame = pd.DataFrame(tois)
+    tics = sorted(set(hawthorn["tic_id"].astype(int)) | set(toi_frame["tic_id"].astype(int)))
+    typer.echo(f"{len(hawthorn)} Hawthorn targets, {len(toi_frame)} TOIs; {toi_query_text(cfg)}")
+    pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
+    hawthorn_rows = read_table("hawthorn2024").set_index("tic_id")
+    toi_rows = read_table("exofop_toi").drop_duplicates("TIC ID").set_index("TIC ID")
+    rows = []
+    for tic in tics:
+        started = time.monotonic()
+        source = hawthorn_rows.loc[tic] if tic in hawthorn_rows.index else None
+        if source is not None:
+            ra_dec = (float(source["ra_deg"]), float(source["dec_deg"]))
+        else:
+            ra_dec = (float(str(toi_rows.loc[tic, "RA"])), float(str(toi_rows.loc[tic, "Dec"])))
+        ccds = mast.observed_ccds(*ra_dec)
+        fetch_star(tic, root / "lightcurves")
+        rows.append(
+            {
+                "tic_id": tic,
+                "observed_sectors": sorted({s for s, _, _ in ccds}),
+                "observed_ccds": [list(c) for c in ccds],
+                "selected": True,
+            }
+        )
+        time.sleep(max(0.0, pause - (time.monotonic() - started)))
+    selection = pd.DataFrame(rows)
+    selection.to_parquet(root / "selection.parquet", index=False)
+    jobs = search_jobs(root, selection, ["observed"])
+    run_jobs(
+        search_star,
+        jobs,
+        root / "manifest.duckdb",
+        int(load_config("runtime")["campaign"]["workers"]),
+    )
+    results = []
+    for raw in hawthorn.to_dict("records"):
+        target = {str(k): v for k, v in raw.items()}
+        tces = _tces(root, int(target["tic_id"]))
+        results.append({**target, **score_hawthorn(target, tces, cfg)})
+    for raw in toi_frame.to_dict("records"):
+        target = {str(k): v for k, v in raw.items()}
+        tces = _tces(root, int(target["tic_id"]))
+        data_time = _data_time(root, int(target["tic_id"]))
+        results.append({**target, "source": "toi", **score_toi(target, tces, data_time, cfg)})
+    frame = pd.DataFrame(results)
+    frame["toi_query"] = toi_query_text(cfg)
+    frame.to_parquet(root / "benchmark_results.parquet", index=False)
+    typer.echo(frame.drop(columns=["toi_query"]).to_string(index=False))
+
+
+def _tces(root: Path, tic: int) -> pd.DataFrame:
+    path = root / "search" / "observed" / f"tic{tic}_tces.parquet"
+    return pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=["kind", "t0_btjd"])
+
+
+def _data_time(root: Path, tic: int) -> np.ndarray:
+    path = root / "lightcurves" / f"tic{tic}_points.parquet"
+    if not path.is_file():
+        return np.zeros(0)
+    return pd.read_parquet(path, columns=["time_btjd"])["time_btjd"].to_numpy(dtype=float)

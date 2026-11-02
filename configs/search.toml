@@ -62,3 +62,16 @@ prune_n_sigma = 3.0
 target_per_star = 0.01
 variants = ["inverted", "orbit_shift"]
 seed = 20261103
+
+[benchmark]
+# Scoring only; the formal validation gate is Phase 3. A published transit
+# time is matched within this many days: about the half-width of a 10 h
+# transit, the longest Hawthorn et al. (2024) list (2-10 h).
+tc_tolerance_days = 0.2
+period_rel_tolerance = 0.01
+# Long-period TOIs from FFIs: the rule is recorded with the results.
+toi_min_period_days = 20.0
+toi_tmag_min = 10.0
+toi_tmag_max = 13.5
+toi_dispositions = ["PC", "CP", "KP"]
+n_tois = 10
