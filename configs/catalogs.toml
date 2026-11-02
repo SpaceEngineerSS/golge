@@ -1,0 +1,26 @@
+# Catalog releases and the archive that serves them. Switching Gaia DR3 to DR4,
+# or the ESA archive to a partner data centre, is a change here only.
+
+[gaia]
+release = "DR3"
+# Key into configs/endpoints.toml. "gaia_ari" is the documented fallback while
+# the ESA archive is closed (25 November to 2 December 2026, ESA Gaia news
+# 8 October 2026); Phase 1b compared both services (docs/reports/p1b-gaia-archives.md).
+endpoint = "gaia_esa"
+# Columns read from gaiadr3.gaia_source for every matched star.
+source_columns = [
+    "source_id", "ra", "dec", "parallax", "parallax_error", "pmra", "pmdec",
+    "phot_g_mean_mag", "bp_rp", "ruwe",
+]
+# Number of identifiers per ADQL IN clause. Operational: keeps each query
+# short enough for both archives; does not affect results.
+ids_per_query = 400
+
+[tic]
+release = "8.2"
+# Columns kept from the MAST TIC v8.2 service.
+columns = [
+    "ID", "ra", "dec", "Tmag", "e_Tmag", "Teff", "e_Teff", "lumclass", "objType",
+    "disposition", "GAIA", "rad", "e_rad", "mass", "e_mass",
+]
+ids_per_query = 400
