@@ -30,6 +30,11 @@ The following facts were checked on 2026-11-02. Each has an entry in the referen
 
 The search sample is FFI-only stars with 10 <= Tmag <= 16 that have a multi-year baseline. Every target must be FFI-only.
 
+Stars with TIC luminosity class GIANT are excluded (decided 2026-11-03). Their expected transit durations exceed a day, which forces a detrending window too wide to remove stellar variability, and their large radii make companion transits very shallow.
+- The exclusion removed 19 of the 100 Phase 1b pilot stars: 8, 4, 3, 3 and 1 in the Tmag bins [10, 12), [12, 13.5), [13.5, 14.5), [14.5, 15.5) and [15.5, 16].
+- Replacements come from the same shuffled TIC pool under the same rules, so the pilot again holds 20 stars per bin.
+- Stars with no TIC luminosity class stay in the sample, flagged `p5_gaia_radius_check` for the Gaia radius check in Phase 5.
+
 ### Novelty axes
 
 A target is reported as new territory only if it falls on at least one of these axes:
