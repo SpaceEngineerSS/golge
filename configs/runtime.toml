@@ -14,3 +14,9 @@ timeout_s = 300
 # mid-stream on 2026-11-02; other statuses fail immediately.
 attempts = 3
 retry_pause_s = 15
+
+[tglc_lists]
+# Concurrent range requests per sector when checking TGLC target lists.
+# Operational: eight keeps the load on archive.stsci.edu modest; results do
+# not depend on it.
+workers = 8

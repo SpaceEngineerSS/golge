@@ -6,7 +6,9 @@ import io
 import os
 import platform
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
+from itertools import repeat
 from pathlib import Path
 from typing import Annotated
 
@@ -290,6 +292,7 @@ def tglc_lists() -> None:
     first, last = load_config("endpoints")["tglc"]["target_list_sectors"]
     http = load_config("runtime")["http"]
     read = http_range_reader(float(http["timeout_s"]), RetryPolicy.from_config(http))
+    workers = int(load_config("runtime")["tglc_lists"]["workers"])
     by_sector: dict[int, list[tuple[int, int]]] = {}
     for tic, gaia_id, sectors in zip(
         chosen["tic_id"], chosen["gaia_dr3_id"], chosen["observed_sectors"], strict=True
@@ -300,23 +303,25 @@ def tglc_lists() -> None:
     records: list[dict[str, object]] = []
     for sector in sorted(by_sector):
         url = target_list_url(sector)
-        found = 0
         size = content_length(url, float(http["timeout_s"]))
         check_sorted(url, size, read)
         checked = pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds")
-        for tic, gaia_id in by_sector[sector]:
-            listed = contains(url, size, gaia_id, read)
-            found += int(listed)
-            records.append(
-                {
-                    "tic_id": tic,
-                    "gaia_dr3_id": gaia_id,
-                    "sector": sector,
-                    "listed": listed,
-                    "source_url": url,
-                    "checked_utc": checked,
-                }
-            )
+        stars = by_sector[sector]
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            ids = [gaia_id for _, gaia_id in stars]
+            flags = list(pool.map(contains, repeat(url), repeat(size), ids, repeat(read)))
+        found = sum(flags)
+        records.extend(
+            {
+                "tic_id": tic,
+                "gaia_dr3_id": gaia_id,
+                "sector": sector,
+                "listed": listed,
+                "source_url": url,
+                "checked_utc": checked,
+            }
+            for (tic, gaia_id), listed in zip(stars, flags, strict=True)
+        )
         typer.echo(
             f"sector {sector}: {found} of {len(by_sector[sector])} stars listed ({size} bytes)"
         )
