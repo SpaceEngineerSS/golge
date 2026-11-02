@@ -1,17 +1,21 @@
 """Command-line interface."""
 
 import contextlib
+import hashlib
 import importlib
 import io
+import json
 import os
 import platform
 import shutil
+import time
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from itertools import repeat
 from pathlib import Path
 from typing import Annotated
 
+import numpy as np
 import pandas as pd
 import typer
 
@@ -24,6 +28,8 @@ from golge.campaign.coverage import (
     multi_year_pairs,
 )
 from golge.campaign.fetch import fetch_star
+from golge.campaign.jobs import search_jobs, tglc_bulk_urls
+from golge.campaign.runner import run_jobs
 from golge.campaign.select import (
     SectorDates,
     attach_dr3_matches,
@@ -252,9 +258,18 @@ def fetch(
         typer.echo("give a TIC ID or --campaign")
         raise typer.Exit(code=2)
     record_run(root, "fetch --campaign" if campaign else f"fetch {tic_id}")
+    extra: dict[int, list[tuple[str, str]]] = {}
+    lists_path = root / "tglc_target_lists.parquet"
+    if campaign and lists_path.is_file():
+        chosen_rows = chosen[chosen["selected"]]
+        extra = tglc_bulk_urls(chosen_rows, pd.read_parquet(lists_path))
+        typer.echo(f"TGLC Sectors 12-55: {sum(len(v) for v in extra.values())} files in scripts")
+    pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
     results = []
     for tic in tic_ids:
-        result = fetch_star(tic, root / "lightcurves")
+        started = time.monotonic()
+        result = fetch_star(tic, root / "lightcurves", extra.get(tic, []))
+        time.sleep(max(0.0, pause - (time.monotonic() - started)))
         results.append(result)
         typer.echo(
             f"TIC {tic}: {result.segments} segments, {result.points} points, "
@@ -383,3 +398,141 @@ def coverage() -> None:
     typer.echo(
         f"wrote {root / 'coverage_by_bin.parquet'} and {root / 'coverage_by_sector.parquet'}"
     )
+
+
+def _selected(root: Path) -> pd.DataFrame:
+    evaluated = pd.read_parquet(root / "selection.parquet")
+    return evaluated[evaluated["selected"]]
+
+
+@app.command("detrend")
+def detrend_command(
+    *,
+    benchmark: Annotated[bool, typer.Option(help="Run the window benchmark per product.")] = False,
+) -> None:
+    """Run the detrending window benchmark on the pilot light curves."""
+    if not benchmark:
+        typer.echo("detrending runs inside golge search; use --benchmark for the window benchmark")
+        raise typer.Exit(code=2)
+    from golge.detrend.benchmark import retained_depths, summarise  # noqa: PLC0415
+
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    record_run(root, "detrend --benchmark")
+    cfg = load_config("detrend")
+    bench = cfg["benchmark"]
+    rng = np.random.default_rng(int(bench["seed"]))
+    segments: list[pd.DataFrame] = []
+    for tic in _selected(root)["tic_id"]:
+        path = root / "lightcurves" / f"tic{int(tic)}_points.parquet"
+        if path.is_file():
+            points = pd.read_parquet(path)
+            segments.extend(g for _, g in points.groupby(["source_product", "sector"]))
+    rows: list[dict[str, object]] = []
+    for product in ("TESS-SPOC", "QLP", "TGLC"):
+        candidates = [s for s in segments if s["source_product"].iloc[0] == product]
+        order = rng.permutation(len(candidates))[: int(bench["segments_per_product"])]
+        for index in order:
+            found = retained_depths(candidates[index], bench, cfg["masks"], rng)
+            rows.extend({**row, "product": product} for row in found)
+        typer.echo(f"{product}: {len(order)} segments")
+    frame = pd.DataFrame(rows)
+    frame["synthetic"] = True
+    summary, chosen = summarise(frame, float(bench["min_retained"]))
+    frame.to_parquet(root / "window_benchmark_rows.parquet", index=False)
+    summary.to_parquet(root / "window_benchmark.parquet", index=False)
+    digest = hashlib.sha256((root / "window_benchmark.parquet").read_bytes()).hexdigest()
+    typer.echo(summary.to_string(index=False))
+    typer.echo(f"chosen k per product: {chosen}; window_benchmark.parquet sha256 {digest}")
+
+
+def _search_jobs(
+    root: Path, variants: list[str], tic_id: int | None = None
+) -> list[dict[str, object]]:
+    chosen = _selected(root)
+    if tic_id is not None:
+        chosen = chosen[chosen["tic_id"] == tic_id]
+    return search_jobs(root, chosen, variants)
+
+
+@app.command("search")
+def search_command(
+    tic_id: Annotated[int, typer.Argument(help="TIC ID of a selected star.")],
+    *,
+    variant: Annotated[str, typer.Option(help="observed, inverted or orbit_shift.")] = "observed",
+) -> None:
+    """Search one star of the configured campaign."""
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    jobs = _search_jobs(root, [variant], tic_id)
+    if not jobs:
+        typer.echo(f"TIC {tic_id} has no fetched light curve in the campaign")
+        raise typer.Exit(code=1)
+    record_run(root, f"search {tic_id} --variant {variant}")
+    typer.echo(json.dumps(search_star(jobs[0]), indent=2))
+
+
+@app.command("search-campaign")
+def search_campaign(
+    *,
+    variant: Annotated[list[str] | None, typer.Option(help="Variants; default observed.")] = None,
+) -> None:
+    """Search every selected star with fetched light curves, in parallel and resumably."""
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    variants = variant or ["observed"]
+    record_run(root, f"search-campaign --variant {' '.join(variants)}")
+    jobs = _search_jobs(root, variants)
+    workers = int(load_config("runtime")["campaign"]["workers"])
+    outcomes = run_jobs(search_star, jobs, root / "manifest.duckdb", workers)
+    failed = [o for o in outcomes if o["status"] != "done"]
+    typer.echo(f"{len(jobs)} jobs, {len(outcomes)} run now, {len(failed)} failed")
+    for outcome in failed[:5]:
+        typer.echo(
+            f"  TIC {outcome['tic_id']} {outcome['variant']}: {outcome['error'].splitlines()[-1]}"
+        )
+
+
+def _gather(root: Path, variants: list[str], suffix: str) -> pd.DataFrame:
+    frames = []
+    for variant in variants:
+        for path in sorted((root / "search" / variant).glob(f"tic*_{suffix}.parquet")):
+            frame = pd.read_parquet(path)
+            frame["variant"] = variant
+            frame["tic_id"] = int(path.name.split("_")[0][3:])
+            frames.append(frame)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["variant"])
+
+
+@app.command("far")
+def far_command() -> None:
+    """Search the null variants of every pilot star and write the false-alarm curves."""
+    from golge.search.far import choose_threshold, far_curve  # noqa: PLC0415
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    cfg = load_config("search")
+    variants = list(cfg["far"]["variants"])
+    record_run(root, "far")
+    jobs = _search_jobs(root, variants)
+    run_jobs(
+        search_star,
+        jobs,
+        root / "manifest.duckdb",
+        int(load_config("runtime")["campaign"]["workers"]),
+    )
+    n_stars = {v: len(list((root / "search" / v).glob("tic*_summary.json"))) for v in variants}
+    target = float(cfg["far"]["target_per_star"])
+    single_curve = far_curve(
+        _gather(root, variants, "events"), "snr", np.round(np.arange(5.0, 20.01, 0.1), 2), n_stars
+    )
+    periodic_curve = far_curve(
+        _gather(root, variants, "periodic"), "sde", np.round(np.arange(5.0, 30.01, 0.1), 2), n_stars
+    )
+    for name, curve in (("far_single", single_curve), ("far_periodic", periodic_curve)):
+        curve.to_parquet(root / f"{name}.parquet", index=False)
+        digest = hashlib.sha256((root / f"{name}.parquet").read_bytes()).hexdigest()
+        chosen_threshold = choose_threshold(curve, target)
+        typer.echo(f"{name}: threshold {chosen_threshold} at target {target}; sha256 {digest}")
+    typer.echo(f"stars per variant: {n_stars}")

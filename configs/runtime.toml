@@ -20,3 +20,11 @@ retry_pause_s = 15
 # Operational: eight keeps the load on archive.stsci.edu modest; results do
 # not depend on it.
 workers = 8
+
+[campaign]
+# Worker processes for the search (16 cores on the development workstation;
+# four are left for the system and MAST downloads). Operational only.
+workers = 12
+# Minimum pause between stars when fetching from MAST, to keep the request
+# rate modest. Operational only.
+mast_min_interval_s = 1.0

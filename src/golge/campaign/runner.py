@@ -1,0 +1,135 @@
+"""Parallel, resumable execution of per-star jobs with a DuckDB manifest.
+
+Workers run in a spawn-based process pool, so every worker is a top-level
+function. The manifest records one row per (tic_id, step, variant) with its
+status, timing, error and configuration hash; a job already done under the
+same configuration hash is skipped, so an interrupted campaign resumes where
+it stopped. Each job logs to its own file under ``logs/``.
+"""
+
+import logging
+import multiprocessing
+import time
+import traceback
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import duckdb
+
+_LOG = logging.getLogger(__name__)
+
+_SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS manifest ("
+    "tic_id BIGINT, step VARCHAR, variant VARCHAR, status VARCHAR, started VARCHAR, "
+    "finished VARCHAR, seconds DOUBLE, error VARCHAR, config_hash VARCHAR)"
+)
+
+
+def _connect(path: Path) -> duckdb.DuckDBPyConnection:
+    connection = duckdb.connect(str(path))
+    connection.execute(_SCHEMA)
+    return connection
+
+
+def done_jobs(path: Path, step: str, config_hash: str) -> set[tuple[int, str]]:
+    """Return (tic_id, variant) pairs already completed under a configuration hash."""
+    with _connect(path) as connection:
+        rows = connection.execute(
+            "SELECT tic_id, variant FROM manifest "
+            "WHERE step = ? AND status = 'done' AND config_hash = ?",
+            [step, config_hash],
+        ).fetchall()
+    return {(int(tic), str(variant)) for tic, variant in rows}
+
+
+def _record(path: Path, row: Mapping[str, Any]) -> None:
+    with _connect(path) as connection:
+        connection.execute(
+            "DELETE FROM manifest WHERE tic_id = ? AND step = ? AND variant = ?",
+            [row["tic_id"], row["step"], row["variant"]],
+        )
+        connection.execute(
+            "INSERT INTO manifest VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                row["tic_id"],
+                row["step"],
+                row["variant"],
+                row["status"],
+                row["started"],
+                row["finished"],
+                row["seconds"],
+                row["error"],
+                row["config_hash"],
+            ],
+        )
+
+
+def run_logged(
+    worker: Callable[[Mapping[str, Any]], dict[str, Any]], job: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Run one job with a per-target log file; return its outcome, never raise."""
+    log_path = Path(job["log_dir"]) / f"tic{job['tic_id']}_{job['step']}_{job['variant']}.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    handler = logging.FileHandler(log_path, mode="w", encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    root = logging.getLogger()
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+    started = datetime.now(UTC).isoformat(timespec="seconds")
+    clock = time.perf_counter()
+    try:
+        summary = worker(job)
+    except Exception:
+        error = traceback.format_exc()
+        logging.getLogger(__name__).exception("job failed")
+        status, summary = "failed", {}
+    else:
+        status, error = "done", ""
+    finally:
+        root.removeHandler(handler)
+        handler.close()
+    return {
+        "tic_id": int(job["tic_id"]),
+        "step": str(job["step"]),
+        "variant": str(job["variant"]),
+        "status": status,
+        "started": started,
+        "finished": datetime.now(UTC).isoformat(timespec="seconds"),
+        "seconds": time.perf_counter() - clock,
+        "error": error,
+        "config_hash": str(job["config_hash"]),
+        "summary": summary,
+    }
+
+
+def run_jobs(
+    worker: Callable[[Mapping[str, Any]], dict[str, Any]],
+    jobs: Sequence[Mapping[str, Any]],
+    manifest: Path,
+    workers: int,
+) -> list[dict[str, Any]]:
+    """Run jobs in a spawn process pool, skipping those already done; return outcomes.
+
+    Every job needs ``tic_id``, ``step``, ``variant``, ``config_hash`` and
+    ``log_dir``. Outcomes are written to the manifest as each job finishes.
+    """
+    if not jobs:
+        return []
+    step, digest = str(jobs[0]["step"]), str(jobs[0]["config_hash"])
+    skip = done_jobs(manifest, step, digest)
+    pending = [j for j in jobs if (int(j["tic_id"]), str(j["variant"])) not in skip]
+    _LOG.info(
+        "%d jobs, %d already done, %d to run", len(jobs), len(jobs) - len(pending), len(pending)
+    )
+    outcomes: list[dict[str, Any]] = []
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+        futures = [pool.submit(run_logged, worker, job) for job in pending]
+        for future in as_completed(futures):
+            outcome = future.result()
+            _record(manifest, outcome)
+            outcomes.append(outcome)
+    return outcomes
