@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "GÖLGE"
+type: software
+version: "0.1.0.dev0"
+license: BSD-3-Clause
+authors:
+  - family-names: "Gümüş"
+    given-names: "Mehmet"
+    email: "spacegumus@gmail.com"
+url: "https://github.com/SpaceEngineerSS"
+# repository-code: add when the public remote exists

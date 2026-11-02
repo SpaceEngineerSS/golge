@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "golge"
+version = "0.1.0.dev0"
+description = "Search of TESS full-frame-image light curves for long-period single and duo transits."
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [{ name = "Mehmet Gümüş", email = "spacegumus@gmail.com" }]
+requires-python = ">=3.12,<3.13"
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
+dependencies = [
+    "astropy>=8.0",
+    "astroquery>=0.4.11",
+    "batman-package>=2.5.3",
+    "duckdb>=2.0",
+    "dynesty>=3.1",
+    "juliet>=2.2.10",
+    "leo-vetter>=1.2",
+    "lightkurve>=2.6",
+    "matplotlib>=3.11",
+    "numpy>=2.5",
+    # lightkurve 2.6 requires pandas<3; stated here so the cap is visible.
+    "pandas>=2.3,<3",
+    "platformdirs>=4.14",
+    "pyarrow>=26.0",
+    "pyvo>=1.9",
+    "scipy>=1.18",
+    # batman 2.5.3 imports distutils at import time; setuptools provides it on Python 3.12 (ADR 0002).
+    "setuptools>=84",
+    "transitleastsquares>=2.0.4",
+    "typer>=0.27",
+    # radvel 1.6.7, required by juliet, imports curses at import time; Windows needs this (ADR 0002).
+    "windows-curses>=2.4.2; sys_platform == 'win32'",
+    "wotan>=2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/SpaceEngineerSS"
+
+[project.scripts]
+golge = "golge.cli:app"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.170",
+    "mypy>=2.4",
+    "pre-commit>=4.7",
+    "pytest>=9.2",
+    "ruff>=0.17.3",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/golge"]
