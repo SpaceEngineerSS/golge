@@ -18,7 +18,7 @@ import pandas as pd
 from golge.catalog.hawthorn import candidate_table, read_source_tables
 from golge.config import load_config
 from golge.endpoints import endpoint
-from golge.net import get
+from golge.net import RetryPolicy, get
 from golge.paths import data_dir
 
 _LOG = logging.getLogger(__name__)
@@ -43,11 +43,7 @@ def known_dir() -> Path:
 def _fetch(url: str, params: dict[str, str] | None = None) -> bytes:
     http = load_config("runtime")["http"]
     return get(
-        url,
-        timeout_s=float(http["timeout_s"]),
-        params=params,
-        attempts=int(http["attempts"]),
-        retry_pause_s=float(http["retry_pause_s"]),
+        url, timeout_s=float(http["timeout_s"]), params=params, retry=RetryPolicy.from_config(http)
     )
 
 

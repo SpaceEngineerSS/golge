@@ -12,7 +12,7 @@ from astropy.io import fits
 from astroquery.mast import Observations
 
 from golge.endpoints import endpoint
-from golge.net import get
+from golge.net import RetryPolicy, get
 
 FIXTURE_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 HTTP_TIMEOUT_S = 120
@@ -44,7 +44,7 @@ def _record(provenance: str, tic_id: int, sector: int) -> dict[str, object]:
     base = endpoint("mast", "download")
     retrieved = datetime.now(UTC)
     payload = get(
-        base, params={"uri": data_uri}, timeout_s=HTTP_TIMEOUT_S, attempts=3, retry_pause_s=15
+        base, params={"uri": data_uri}, timeout_s=HTTP_TIMEOUT_S, retry=RetryPolicy(3, 15)
     )
     target = FIXTURE_DIR / str(product["productFilename"])
     target.write_bytes(payload)

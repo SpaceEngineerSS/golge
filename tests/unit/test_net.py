@@ -4,7 +4,7 @@ import pytest
 import requests
 
 from golge.endpoints import endpoint
-from golge.net import EndpointError, get
+from golge.net import EndpointError, RetryPolicy, get
 
 
 class _FakeResponse:
@@ -57,7 +57,7 @@ def test_undeclared_endpoint_raises() -> None:
 def test_retries_transient_failures(monkeypatch: pytest.MonkeyPatch) -> None:
     responses = iter([_FakeResponse(503, reason="Busy"), _FakeResponse(200, b"ok")])
     monkeypatch.setattr(requests, "get", lambda *_a, **_k: next(responses))
-    assert get("https://example.invalid/data", timeout_s=5, attempts=2) == b"ok"
+    assert get("https://example.invalid/data", timeout_s=5, retry=RetryPolicy(2, 0.0)) == b"ok"
 
 
 def test_client_errors_are_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -69,5 +69,5 @@ def test_client_errors_are_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(requests, "get", not_found)
     with pytest.raises(EndpointError, match="HTTP 404"):
-        get("https://example.invalid/data", timeout_s=5, attempts=3)
+        get("https://example.invalid/data", timeout_s=5, retry=RetryPolicy(3, 0.0))
     assert len(calls) == 1
