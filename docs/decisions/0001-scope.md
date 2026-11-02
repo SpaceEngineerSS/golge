@@ -10,7 +10,7 @@ TESS has observed most of the sky more than once, often in cycles years apart. A
 
 This niche is not empty:
 
-- Hawthorn et al. (2024) already searched for duotransits in SPOC FFI light curves of the Southern Ecliptic Hemisphere, using Sectors 1-13 (Cycle 1) and Sectors 27-38 (Cycle 3). They state that Cycle 5 observations were not included in that work. They report 85 candidates with host brightness 8 < Tmag < 14, of which 60 were new.
+- Hawthorn et al. (2024) already searched for duotransits in SPOC FFI light curves of the Southern Ecliptic Hemisphere. The sectors they used are taken here to be Sectors 1-13, 27-39 and 42 (see "Sectors used by Hawthorn et al." below). They state that Cycle 5 observations were not included in that work. They report 85 candidates with host brightness 8 < Tmag < 14, of which 60 were new.
 - Rodel et al. (2024) predict single-transit and duo-transit yields for the Year 1 and Year 3 SPOC FFI light curves.
 - The QLP and SPOC teams also search FFI light curves and issue TOIs from them.
 
@@ -36,7 +36,7 @@ A target is reported as new territory only if it falls on at least one of these 
 
 1. host brightness 13.5 <= Tmag <= 16;
 2. K or M dwarf host;
-3. a baseline that Hawthorn et al. (2024) did not use. That search covered only Southern Ecliptic Hemisphere Sectors 1-13 and 27-38. So any event pair involving other sectors qualifies:
+3. a baseline that Hawthorn et al. (2024) did not use. That search used Sectors 1-13, 27-39 and 42. A star qualifies if it has light curves in both sectors of at least one pair at least a year apart, with at least one of the two sectors outside that set. Such pairs come from:
    - northern-hemisphere and ecliptic fields;
    - southern fields observed in Cycle 5 or later, including Cycle 8, which starts with Sector 97 on 15 September 2025 (HEASARC sector table).
 
@@ -44,6 +44,16 @@ A target is reported as new territory only if it falls on at least one of these 
 4. a star outside prior search samples, as recorded by the literature catalogs listed in `configs/literature_catalogs.toml`.
 
 Published single and duo candidate lists, starting with Hawthorn et al. (2024), join the novelty cross-match from Phase 2 on. That way the search is scored against them early, not first compared at the dossier stage.
+
+### Sectors used by Hawthorn et al.
+
+The paper gives three different accounts of which Cycle 3 sectors it used:
+
+- Section 2, "TESS observations": "We use Sector 1-13 data from Cycle 1, and Sector 27-38 data from Cycle 3".
+- Section 4.1, "85 Duotransit Planet Candidates": the candidates come from "the SPOC FFI lightcurves for the Southern Ecliptic TESS fields (Sectors 1-13, 27-34)".
+- Appendix A, Table A2, "The transit event properties of our duotransit candidates", lists second transits in Sector 39 for candidates 45, 66, 70, 75 and 77, and in Sector 42 for candidate 38.
+
+Sector 42 belongs to Cycle 4 (HEASARC sector table), so the tables show data beyond what either sentence states. GÖLGE treats the union, Sectors 1-13, 27-39 and 42, as used by Hawthorn et al. A narrower set would count some of their baselines as new ground. The set lives in `configs/selection.toml` (`[novelty].hawthorn_sectors`).
 
 ### Target definition
 
