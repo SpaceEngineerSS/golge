@@ -1,8 +1,11 @@
+from pathlib import Path
+
+import numpy as np
 import pytest
 from astropy.table import Table
 
 from golge.catalog import gaia as gaia_module
-from golge.catalog.gaia import GaiaDR3, best_dr3_match, gaia_from_config
+from golge.catalog.gaia import GaiaDR3, best_dr3_match, gaia_from_config, normalise_neighbours
 
 
 def test_best_match_picks_smallest_distance_and_counts_candidates() -> None:
@@ -48,3 +51,36 @@ def test_queries_are_chunked(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_config_selects_endpoint() -> None:
     assert gaia_from_config().tap_url.startswith("https://gea.esac.esa.int")
     assert gaia_from_config("gaia_ari").tap_url.startswith("https://gaia.ari.uni-heidelberg.de")
+
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "gaia"
+
+
+def _fixture(name: str) -> Table:
+    return Table.read(FIXTURES / f"{name}.ecsv", format="ascii.ecsv")
+
+
+def test_archives_give_the_same_best_matches() -> None:
+    esa = best_dr3_match(normalise_neighbours(_fixture("gaia_esa_dr2_neighbourhood")))
+    ari = best_dr3_match(normalise_neighbours(_fixture("gaia_ari_dr2_neighbourhood")))
+    assert len(esa) == 100
+    assert list(esa["dr3_source_id"]) == list(ari["dr3_source_id"])
+    assert int(np.sum(np.asarray(esa["n_candidates"]) > 1)) == 5
+
+
+def test_normalised_neighbour_flags_agree() -> None:
+    esa = normalise_neighbours(_fixture("gaia_esa_dr2_neighbourhood"))
+    ari = normalise_neighbours(_fixture("gaia_ari_dr2_neighbourhood"))
+    esa.sort(["dr2_source_id", "dr3_source_id"])
+    ari.sort(["dr2_source_id", "dr3_source_id"])
+    assert esa["proper_motion_propagation"].dtype == bool
+    assert list(esa["proper_motion_propagation"]) == list(ari["proper_motion_propagation"])
+
+
+def test_gaia_source_values_agree_between_archives() -> None:
+    esa = _fixture("gaia_esa_gaia_source")
+    ari = _fixture("gaia_ari_gaia_source")
+    esa.sort("source_id")
+    ari.sort("source_id")
+    for column in ("ra", "dec", "parallax", "parallax_error", "pmra", "pmdec", "ruwe"):
+        np.testing.assert_array_equal(np.asarray(esa[column]), np.asarray(ari[column]))

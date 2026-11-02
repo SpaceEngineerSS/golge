@@ -73,9 +73,23 @@ class GaiaDR3:
 
     def dr2_neighbours(self, dr2_ids: Sequence[int]) -> Table:
         """Return all ``dr2_neighbourhood`` rows for DR2 source identifiers."""
-        return self.query_in(
+        rows = self.query_in(
             NEIGHBOUR_COLUMNS, "gaiadr3.dr2_neighbourhood", "dr2_source_id", dr2_ids
         )
+        return normalise_neighbours(rows)
+
+
+def normalise_neighbours(rows: Table) -> Table:
+    """Give ``proper_motion_propagation`` one type whichever archive answered.
+
+    The ESA archive serves it as a boolean, ARI Heidelberg as a 0/1 smallint
+    (compared in Phase 1b, docs/reports/p1b-gaia-archives.md).
+    """
+    if "proper_motion_propagation" in rows.colnames:
+        rows["proper_motion_propagation"] = np.asarray(rows["proper_motion_propagation"]).astype(
+            bool
+        )
+    return rows
 
 
 def best_dr3_match(neighbours: Table) -> Table:
@@ -133,3 +147,8 @@ def gaia_from_config(endpoint_key: str | None = None) -> GaiaDR3:
         source_columns=tuple(cfg["source_columns"]),
         ids_per_query=int(cfg["ids_per_query"]),
     )
+
+
+def match_dr2_to_dr3(catalog: GaiaDR3, dr2_ids: Sequence[int]) -> Table:
+    """Return the best DR3 counterpart for each DR2 identifier (see :func:`best_dr3_match`)."""
+    return best_dr3_match(catalog.dr2_neighbours(dr2_ids))

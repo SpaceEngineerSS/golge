@@ -1,0 +1,14 @@
+# Gaia archive fixtures. Written by scripts/compare_gaia_archives.py;
+# do not edit by hand.
+
+[gaia_esa]
+tap_url = "https://gea.esac.esa.int/tap-server/tap"
+retrieved_utc = "2026-11-02T19:50:35+00:00"
+dr2_ids_queried = 100
+files = ["gaia_esa_dr2_neighbourhood.ecsv", "gaia_esa_gaia_source.ecsv", "gaia_esa_tap_columns.ecsv"]
+
+[gaia_ari]
+tap_url = "https://gaia.ari.uni-heidelberg.de/tap"
+retrieved_utc = "2026-11-02T19:52:13+00:00"
+dr2_ids_queried = 100
+files = ["gaia_ari_dr2_neighbourhood.ecsv", "gaia_ari_gaia_source.ecsv", "gaia_ari_tap_columns.ecsv"]
