@@ -1,0 +1,65 @@
+# Target selection for campaigns (ADR 0001, "Search sample" and "Novelty axes").
+
+[sample]
+name = "pilot"
+tmag_min = 10.0
+tmag_max = 16.0
+# Bin edges used for selection quotas and for the coverage report.
+tmag_bins = [10.0, 12.0, 13.5, 14.5, 15.5, 16.0]
+# Phase 1b pilot: 100 stars, 20 per Tmag bin.
+per_bin = 20
+# Upper limit on stars tested per bin, so a sparse bin cannot stall the run.
+max_tested_per_bin = 120
+seed = 20261102
+field_radius_deg = 0.2
+# Pilot fields. Chosen to sample both ecliptic poles, both hemispheres at
+# mid ecliptic latitude, and the ecliptic plane; they are not a survey design.
+fields = [
+    { ra = 90.0, dec = -66.56 },
+    { ra = 270.0, dec = 66.56 },
+    { ra = 60.0, dec = -30.0 },
+    { ra = 150.0, dec = -45.0 },
+    { ra = 330.0, dec = -40.0 },
+    { ra = 200.0, dec = 40.0 },
+    { ra = 20.0, dec = 50.0 },
+    { ra = 120.0, dec = 20.0 },
+]
+
+[tic_filter]
+obj_type = "STAR"
+# TIC v8.2 dispositions that mark an entry as not a usable star
+# (Paegert et al. 2021, arXiv:2108.04778).
+exclude_dispositions = ["ARTIFACT", "DUPLICATE", "SPLIT"]
+
+[ffi_only]
+# A star is FFI-only if MAST lists no TESS mission (obs_collection "TESS")
+# time-series product at these exposure times: 2-min and 20-s target data.
+short_cadence_exptimes_s = [20.0, 120.0]
+
+[baseline]
+# Minimum separation between the midpoints of the first and last observed
+# sectors. One year guarantees two sectors in different TESS years, the
+# shortest separation that makes a cross-year duo-transit possible.
+min_days = 365.25
+# Entries in the HEASARC sector table that are not regular sectors
+# (1751: 3I/ATLAS observations, 2026 Jan 15-22).
+non_regular_sectors = [1751]
+
+[novelty]
+faint_tmag_min = 13.5
+faint_tmag_max = 16.0
+# K and M dwarfs: TIC luminosity class DWARF and Teff below the G9V/K0V
+# midpoint, (5380 + 5270) / 2 = 5325 K, from Pecaut & Mamajek (2013, ApJS 208, 9)
+# as maintained in the "Modern Mean Dwarf Stellar Color and Effective
+# Temperature Sequence", version 2022.04.16.
+km_dwarf_teff_max_k = 5325.0
+km_dwarf_lumclass = "DWARF"
+# Sectors Hawthorn et al. (2024) used: the paper states Sectors 1-13 and 27-38,
+# but its candidate tables include events in Sectors 39 and 42, so those count
+# as used as well.
+hawthorn_sectors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 42]
+# Hawthorn et al. state they search Cycle 5 for third transits of their own
+# candidates, so for those stars Cycle 5 does not count as new ground (ADR 0001).
+cycle5_sectors = [56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]
+# Their sample was SPOC FFI light curves, i.e. the TESS-SPOC HLSP.
+hawthorn_product = "TESS-SPOC"

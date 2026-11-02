@@ -10,10 +10,16 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
 
+import pandas as pd
 import typer
 
 from golge import __version__
-from golge.config import config_files, config_hash, load_toml
+from golge.campaign.select import SectorDates, candidate_pool, select
+from golge.campaign.store import campaign_dir
+from golge.catalog.gaia import gaia_from_config, match_dr2_to_dr3
+from golge.catalog.known import read_table, sync_all
+from golge.catalog.tic import tic_from_config
+from golge.config import config_files, config_hash, load_config, load_toml
 from golge.log import configure
 from golge.paths import (
     DataDirError,
@@ -135,3 +141,72 @@ def _report_bridge(repo: Path | None, *, enabled: bool) -> int:
         f"numpy {result.numpy_version}, python {result.python_version})"
     )
     return 0
+
+
+@app.command("sync-known")
+def sync_known() -> None:
+    """Download the known-object tables into the data directory."""
+    for result in sync_all():
+        retrieved = result.retrieved_utc.isoformat(timespec="seconds")
+        typer.echo(
+            f"{result.name}: {result.rows} rows, retrieved {retrieved} from {result.source_url}"
+        )
+
+
+@app.command("select")
+def select_targets() -> None:
+    """Build the campaign sample defined in configs/selection.toml."""
+    selection = load_config("selection")
+    dates = SectorDates.from_config(
+        load_config("tess_sectors"), selection["baseline"]["non_regular_sectors"]
+    )
+    hawthorn_tics = {int(t) for t in read_table("hawthorn2024")["tic_id"]}
+    pool = candidate_pool(tic_from_config(), selection)
+    typer.echo(f"TIC pool: {len(pool)} stars in {len(selection['sample']['fields'])} fields")
+    evaluated = select(pool, selection=selection, dates=dates, hawthorn_tics=hawthorn_tics)
+    out = campaign_dir(selection["sample"]["name"]) / "selection.parquet"
+    evaluated.to_parquet(out, index=False)
+    typer.echo(
+        f"tested {len(evaluated)}, FFI-only {int(evaluated['ffi_only'].sum())}, "
+        f"multi-year {int(evaluated['multi_year'].sum())}, "
+        f"selected {int(evaluated['selected'].sum())}; wrote {out}"
+    )
+
+
+@app.command("match-gaia")
+def match_gaia(
+    endpoint_key: Annotated[
+        str | None,
+        typer.Option(
+            "--endpoint", help="Key in configs/endpoints.toml; default from catalogs.toml."
+        ),
+    ] = None,
+) -> None:
+    """Add the Gaia DR3 counterpart of every selected star to the campaign selection."""
+    selection = load_config("selection")
+    path = campaign_dir(selection["sample"]["name"]) / "selection.parquet"
+    evaluated = pd.read_parquet(path)
+    stale = [
+        c for c in evaluated.columns if c.startswith(("gaia_dr3", "gaia_match", "gaia_endpoint"))
+    ]
+    evaluated = evaluated.drop(columns=stale)
+    chosen = evaluated[evaluated["selected"]]
+    dr2_ids = [int(i) for i in chosen["gaia_dr2_id"].dropna()]
+    gaia = gaia_from_config(endpoint_key)
+    matches = match_dr2_to_dr3(gaia, dr2_ids).to_pandas()
+    matches = matches.rename(
+        columns={
+            "dr2_source_id": "gaia_dr2_id",
+            "dr3_source_id": "gaia_dr3_id",
+            "angular_distance": "gaia_match_distance_mas",
+            "magnitude_difference": "gaia_match_dmag",
+            "n_candidates": "gaia_match_candidates",
+        }
+    )
+    evaluated = evaluated.merge(matches, on="gaia_dr2_id", how="left")
+    evaluated["gaia_endpoint"] = gaia.provenance_url
+    evaluated.to_parquet(path, index=False)
+    typer.echo(
+        f"{len(dr2_ids)} selected stars with a DR2 ID, "
+        f"{int(evaluated['gaia_dr3_id'].notna().sum())} matched in DR3 via {gaia.provenance_url}"
+    )

@@ -1,0 +1,264 @@
+"""Target selection: FFI-only test, multi-year baseline and novelty-axis tags.
+
+Implements the search sample and novelty axes of ADR 0001; every threshold is
+read from ``configs/selection.toml``.
+"""
+
+import logging
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from itertools import combinations, pairwise
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from golge.catalog.tic import TICv82
+from golge.data import mast
+
+_LOG = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class SectorDates:
+    """Start and stop dates of the regular TESS sectors."""
+
+    start: Mapping[int, date]
+    stop: Mapping[int, date]
+
+    @classmethod
+    def from_config(cls, config: Mapping[str, Any], non_regular: Iterable[int]) -> "SectorDates":
+        """Build from the parsed ``configs/tess_sectors.toml``, dropping non-regular entries."""
+        skip = set(non_regular)
+        start: dict[int, date] = {}
+        stop: dict[int, date] = {}
+        for key, entry in config["sector"].items():
+            number = int(key)
+            if number in skip:
+                continue
+            start[number] = date.fromisoformat(entry["start"])
+            stop[number] = date.fromisoformat(entry["stop"])
+        return cls(start, stop)
+
+    def midpoint_days(self, sector: int) -> float:
+        """Return the sector midpoint as days since the start of Sector 1."""
+        origin = self.start[min(self.start)]
+        half = (self.stop[sector] - self.start[sector]).days / 2
+        return (self.start[sector] - origin).days + half
+
+
+def tmag_bin(tmag: float, edges: Sequence[float]) -> int | None:
+    """Return the index of the half-open bin ``[edge_i, edge_i+1)`` holding tmag.
+
+    The last bin is closed on the right. Values outside all bins give None.
+    """
+    for index, (low, high) in enumerate(pairwise(edges)):
+        last = index == len(edges) - 2
+        if low <= tmag < high or (last and tmag == high):
+            return index
+    return None
+
+
+def baseline_days(sectors: Iterable[int], dates: SectorDates) -> float:
+    """Return the separation of the first and last sector midpoints, in days."""
+    regular = [s for s in sectors if s in dates.start]
+    if len(regular) < 2:  # noqa: PLR2004
+        return 0.0
+    return dates.midpoint_days(max(regular)) - dates.midpoint_days(min(regular))
+
+
+def has_new_baseline(
+    sectors: Iterable[int], used: set[int], dates: SectorDates, min_days: float
+) -> bool:
+    """Return whether some sector pair spans ``min_days`` without both being in ``used``."""
+    regular = sorted(s for s in sectors if s in dates.start)
+    for first, second in combinations(regular, 2):
+        if first in used and second in used:
+            continue
+        if dates.midpoint_days(second) - dates.midpoint_days(first) >= min_days:
+            return True
+    return False
+
+
+@dataclass(frozen=True, slots=True)
+class StarFacts:
+    """What the novelty tags need to know about one star.
+
+    Parameters
+    ----------
+    tmag, teff_k, lumclass
+        TIC magnitude, effective temperature and luminosity class.
+    observed
+        Sectors whose FFIs cover the star.
+    tess_spoc_sectors
+        Sectors with a TESS-SPOC light curve (the product Hawthorn et al. searched).
+    in_hawthorn
+        Whether the star is one of the Hawthorn et al. (2024) candidates.
+    """
+
+    tmag: float
+    teff_k: float | None
+    lumclass: str | None
+    observed: Sequence[int]
+    tess_spoc_sectors: Sequence[int]
+    in_hawthorn: bool
+
+
+def novelty_tags(
+    star: StarFacts, dates: SectorDates, selection: Mapping[str, Any]
+) -> dict[str, bool]:
+    """Return the four ADR 0001 novelty axes for one star.
+
+    Parameters
+    ----------
+    star
+        Facts about the star.
+    dates
+        Sector dates.
+    selection
+        Parsed ``configs/selection.toml``.
+
+    Returns
+    -------
+    dict
+        ``faint``, ``km_dwarf``, ``new_baseline`` and ``outside_prior_samples``.
+    """
+    novelty = selection["novelty"]
+    used = set(novelty["hawthorn_sectors"])
+    if star.in_hawthorn:
+        used |= set(novelty["cycle5_sectors"])
+    km = (
+        star.teff_k is not None
+        and np.isfinite(star.teff_k)
+        and star.teff_k < novelty["km_dwarf_teff_max_k"]
+        and star.lumclass == novelty["km_dwarf_lumclass"]
+    )
+    return {
+        "faint": novelty["faint_tmag_min"] <= star.tmag <= novelty["faint_tmag_max"],
+        "km_dwarf": bool(km),
+        "new_baseline": has_new_baseline(
+            star.observed, used, dates, float(selection["baseline"]["min_days"])
+        ),
+        "outside_prior_samples": not star.in_hawthorn
+        and not set(star.tess_spoc_sectors) & set(novelty["hawthorn_sectors"]),
+    }
+
+
+def candidate_pool(tic: TICv82, selection: Mapping[str, Any]) -> pd.DataFrame:
+    """Query the TIC around the configured fields and return a shuffled, filtered pool."""
+    sample = selection["sample"]
+    tic_filter = selection["tic_filter"]
+    frames = []
+    for field in sample["fields"]:
+        rows = tic.region(
+            float(field["ra"]), float(field["dec"]), float(sample["field_radius_deg"])
+        )
+        frame = rows.to_pandas()
+        frame["field_ra"] = float(field["ra"])
+        frame["field_dec"] = float(field["dec"])
+        frames.append(frame)
+    pool = pd.concat(frames, ignore_index=True).drop_duplicates(subset="ID")
+    disposition = pool["disposition"].astype("string").fillna("")
+    keep = (
+        (pool["objType"].astype("string") == tic_filter["obj_type"])
+        & ~disposition.isin(tic_filter["exclude_dispositions"])
+        & pool["Tmag"].between(float(sample["tmag_min"]), float(sample["tmag_max"]))
+    )
+    pool = pool[keep].copy()
+    edges = [float(e) for e in sample["tmag_bins"]]
+    pool["tmag_bin"] = [tmag_bin(float(t), edges) for t in pool["Tmag"]]
+    rng = np.random.default_rng(int(sample["seed"]))
+    shuffled: pd.DataFrame = pool.iloc[rng.permutation(len(pool))].reset_index(drop=True)
+    return shuffled
+
+
+def evaluate_star(
+    row: Mapping[str, Any],
+    *,
+    selection: Mapping[str, Any],
+    dates: SectorDates,
+    hawthorn_tics: set[int],
+) -> dict[str, Any]:
+    """Run the FFI-only test, the baseline test and the novelty tags for one star."""
+    tic_id = int(row["ID"])
+    queried = datetime.now(UTC)
+    short = mast.short_cadence_sectors(
+        tic_id, [float(x) for x in selection["ffi_only"]["short_cadence_exptimes_s"]]
+    )
+    record: dict[str, Any] = {
+        "tic_id": tic_id,
+        "ra_deg": float(row["ra"]),
+        "dec_deg": float(row["dec"]),
+        "tmag": float(row["Tmag"]),
+        "teff_k": None if pd.isna(row["Teff"]) else float(row["Teff"]),
+        "lumclass": None if pd.isna(row["lumclass"]) else str(row["lumclass"]),
+        "gaia_dr2_id": None if pd.isna(row["GAIA"]) else int(row["GAIA"]),
+        "tmag_bin": int(row["tmag_bin"]),
+        "queried_utc": queried.isoformat(timespec="seconds"),
+        "short_cadence_sectors": short,
+        "ffi_only": not short,
+        "observed_sectors": [],
+        "baseline_days": 0.0,
+        "multi_year": False,
+        "in_hawthorn": tic_id in hawthorn_tics,
+        "selected": False,
+    }
+    if short:
+        return record
+    observed = mast.observed_sectors(record["ra_deg"], record["dec_deg"])
+    baseline = baseline_days(observed, dates)
+    record["observed_sectors"] = observed
+    record["baseline_days"] = baseline
+    record["multi_year"] = baseline >= float(selection["baseline"]["min_days"])
+    if not record["multi_year"]:
+        return record
+    per_product = mast.product_sectors(mast.product_observations(tic_id))
+    for product, sectors in per_product.items():
+        record[f"sectors_{product.lower().replace('-', '_')}"] = sectors
+    facts = StarFacts(
+        tmag=record["tmag"],
+        teff_k=record["teff_k"],
+        lumclass=record["lumclass"],
+        observed=observed,
+        tess_spoc_sectors=per_product["TESS-SPOC"],
+        in_hawthorn=record["in_hawthorn"],
+    )
+    record.update(novelty_tags(facts, dates, selection))
+    record["selected"] = True
+    return record
+
+
+def select(
+    pool: pd.DataFrame,
+    *,
+    selection: Mapping[str, Any],
+    dates: SectorDates,
+    hawthorn_tics: set[int],
+) -> pd.DataFrame:
+    """Evaluate pool stars bin by bin until each bin holds ``per_bin`` selected stars.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per evaluated star, selected or not, so the report can count
+        how many were queried and why each was rejected.
+    """
+    sample = selection["sample"]
+    per_bin = int(sample["per_bin"])
+    cap = int(sample["max_tested_per_bin"])
+    records = []
+    for bin_index in range(len(sample["tmag_bins"]) - 1):
+        chosen = tested = 0
+        for raw in pool[pool["tmag_bin"] == bin_index].to_dict("records"):
+            row = {str(key): value for key, value in raw.items()}
+            if chosen >= per_bin or tested >= cap:
+                break
+            record = evaluate_star(
+                row, selection=selection, dates=dates, hawthorn_tics=hawthorn_tics
+            )
+            records.append(record)
+            tested += 1
+            chosen += int(record["selected"])
+        _LOG.info("Tmag bin %d: %d selected of %d tested", bin_index, chosen, tested)
+    return pd.DataFrame.from_records(records)
