@@ -52,3 +52,22 @@ def test_declared_endpoint_is_returned() -> None:
 def test_undeclared_endpoint_raises() -> None:
     with pytest.raises(KeyError, match=r"nowhere\.url"):
         endpoint("nowhere", "url")
+
+
+def test_retries_transient_failures(monkeypatch: pytest.MonkeyPatch) -> None:
+    responses = iter([_FakeResponse(503, reason="Busy"), _FakeResponse(200, b"ok")])
+    monkeypatch.setattr(requests, "get", lambda *_a, **_k: next(responses))
+    assert get("https://example.invalid/data", timeout_s=5, attempts=2) == b"ok"
+
+
+def test_client_errors_are_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+
+    def not_found(*_args: object, **_kwargs: object) -> _FakeResponse:
+        calls.append(1)
+        return _FakeResponse(404, reason="Not Found")
+
+    monkeypatch.setattr(requests, "get", not_found)
+    with pytest.raises(EndpointError, match="HTTP 404"):
+        get("https://example.invalid/data", timeout_s=5, attempts=3)
+    assert len(calls) == 1

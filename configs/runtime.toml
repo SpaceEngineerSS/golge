@@ -9,3 +9,8 @@ ping_timeout_s = 600
 [http]
 # Per-request limit for plain HTTP downloads (catalog files, archives).
 timeout_s = 300
+# Attempts for a request that fails with a dropped connection, HTTP 429 or a
+# 5xx status, and the pause between them. ExoFOP dropped one TOI download
+# mid-stream on 2026-11-02; other statuses fail immediately.
+attempts = 3
+retry_pause_s = 15
