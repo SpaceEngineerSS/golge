@@ -1,0 +1,78 @@
+"""Fetch every HLSP light curve of a star and write it in the internal schema."""
+
+import logging
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from golge.data import mast
+from golge.data.cache import fetch_mast_file
+from golge.data.readers import READERS
+from golge.data.schema import POINT_SCHEMA, SEGMENT_SCHEMA
+
+_LOG = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class FetchResult:
+    """Outcome of fetching one star."""
+
+    tic_id: int
+    segments: int
+    points: int
+    products: tuple[str, ...]
+    failures: tuple[str, ...]
+    fetch_s: float
+    normalise_s: float
+
+
+def fetch_star(tic_id: int, out_dir: Path) -> FetchResult:
+    """Download, read and normalise all QLP, TESS-SPOC and TGLC light curves of a star.
+
+    Writes ``tic<id>_points.parquet`` and ``tic<id>_segments.parquet`` into
+    ``out_dir``. Files that cannot be read are listed in ``failures`` instead
+    of stopping the star.
+    """
+    start = time.perf_counter()
+    observations = mast.product_observations(tic_id)
+    products = mast.light_curve_products(observations) if len(observations) else []
+    downloaded = []
+    for row in products:
+        product = mast.product_from_filename(str(row["productFilename"]))
+        cached = fetch_mast_file(product, str(row["dataURI"]), str(row["productFilename"]))
+        downloaded.append((product, cached))
+    fetched = time.perf_counter()
+
+    points, summaries, failures = [], [], []
+    for product, cached in downloaded:
+        reader = READERS.get(product)
+        if reader is None:
+            failures.append(f"{cached.path.name}: no reader for product {product!r}")
+            continue
+        try:
+            segment = reader(cached)
+        except (KeyError, ValueError, OSError) as exc:
+            failures.append(f"{cached.path.name}: {type(exc).__name__}: {exc}")
+            continue
+        points.append(segment.points())
+        summaries.append(segment.summary())
+    point_table = pa.concat_tables(points) if points else POINT_SCHEMA.empty_table()
+    segment_table = pa.concat_tables(summaries) if summaries else SEGMENT_SCHEMA.empty_table()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pq.write_table(point_table, out_dir / f"tic{tic_id}_points.parquet")
+    pq.write_table(segment_table, out_dir / f"tic{tic_id}_segments.parquet")
+    done = time.perf_counter()
+    for failure in failures:
+        _LOG.warning("TIC %d: %s", tic_id, failure)
+    return FetchResult(
+        tic_id=tic_id,
+        segments=segment_table.num_rows,
+        points=point_table.num_rows,
+        products=tuple(sorted({p for p, _ in downloaded})),
+        failures=tuple(failures),
+        fetch_s=fetched - start,
+        normalise_s=done - fetched,
+    )
