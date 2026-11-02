@@ -1,3 +1,5 @@
+from datetime import date
+
 import pandas as pd
 import pytest
 
@@ -6,7 +8,9 @@ from golge.campaign.coverage import (
     coverage_by_bin,
     coverage_by_sector,
     default_columns,
+    multi_year_pairs,
 )
+from golge.campaign.select import SectorDates
 
 EDGES = [10.0, 12.0, 16.0]
 
@@ -49,3 +53,14 @@ def test_target_lists_extend_tglc() -> None:
     )
     merged = add_tglc_target_lists(_selected(), lists)
     assert merged["sectors_tglc_all"].tolist() == [[30], [1], [20]]
+
+
+def test_multi_year_pairs_need_two_sectors_a_year_apart() -> None:
+    dates = SectorDates(
+        start={1: date(2018, 7, 25), 20: date(2019, 12, 24), 30: date(2020, 9, 22)},
+        stop={1: date(2018, 8, 22), 20: date(2020, 1, 21), 30: date(2020, 10, 21)},
+    )
+    table = multi_year_pairs(_selected(), EDGES, default_columns(), dates, 365.25)
+    table = table.set_index(["product", "tmag_bin"])
+    assert table.loc[("QLP", "[10, 12)"), "n_multi_year_pair"] == 1
+    assert table.loc[("TGLC", "[10, 12)"), "n_multi_year_pair"] == 0

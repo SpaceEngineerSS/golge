@@ -6,6 +6,7 @@ from itertools import pairwise
 import numpy as np
 import pandas as pd
 
+from golge.campaign.select import SectorDates, baseline_days
 from golge.data.mast import PRODUCTS
 
 
@@ -124,5 +125,36 @@ def coverage_by_sector(
                     "fraction_with_lc": covered[sector] / observed[sector],
                 }
                 for sector in sorted(observed)
+            )
+    return pd.DataFrame.from_records(records)
+
+
+def multi_year_pairs(
+    selected: pd.DataFrame,
+    edges: Sequence[float],
+    columns: Mapping[str, str],
+    dates: SectorDates,
+    min_days: float,
+) -> pd.DataFrame:
+    """Return, per product and Tmag bin, the fraction of stars with a cross-year pair.
+
+    A star has a cross-year pair for a product when two of its light-curve
+    sectors from that product are at least ``min_days`` apart (midpoints), the
+    minimum for a cross-year duo-transit (``configs/selection.toml``).
+    """
+    labels = _bin_labels(edges)
+    records = []
+    for product, column in columns.items():
+        for index, label in enumerate(labels):
+            group = selected[selected["tmag_bin"] == index]
+            hits = sum(baseline_days([int(x) for x in s], dates) >= min_days for s in group[column])
+            records.append(
+                {
+                    "product": product,
+                    "tmag_bin": label,
+                    "n_stars": len(group),
+                    "n_multi_year_pair": int(hits),
+                    "fraction_multi_year_pair": hits / len(group) if len(group) else np.nan,
+                }
             )
     return pd.DataFrame.from_records(records)

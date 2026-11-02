@@ -21,6 +21,7 @@ from golge.campaign.coverage import (
     coverage_by_bin,
     coverage_by_sector,
     default_columns,
+    multi_year_pairs,
 )
 from golge.campaign.fetch import fetch_star
 from golge.campaign.select import SectorDates, attach_dr3_matches, candidate_pool, select
@@ -336,9 +337,17 @@ def coverage() -> None:
     edges = [float(e) for e in selection["sample"]["tmag_bins"]]
     by_bin = coverage_by_bin(chosen, edges, columns)
     by_sector = coverage_by_sector(chosen, edges, columns)
+    dates = SectorDates.from_config(
+        load_config("tess_sectors"), selection["baseline"]["non_regular_sectors"]
+    )
+    pairs = multi_year_pairs(
+        chosen, edges, columns, dates, float(selection["baseline"]["min_days"])
+    )
     by_bin.to_parquet(root / "coverage_by_bin.parquet", index=False)
     by_sector.to_parquet(root / "coverage_by_sector.parquet", index=False)
+    pairs.to_parquet(root / "coverage_multi_year_pairs.parquet", index=False)
     typer.echo(by_bin.to_string(index=False))
+    typer.echo(pairs.to_string(index=False))
     typer.echo(
         f"wrote {root / 'coverage_by_bin.parquet'} and {root / 'coverage_by_sector.parquet'}"
     )
