@@ -74,6 +74,7 @@ These rules bind every change to this repository. When a rule conflicts with con
 - Prefer established, maintained libraries. Justify any reimplementation in an ADR.
 - Record in an ADR any dependency that is unmaintained or incompatible with the target Python.
 - Run ruff with the strict ruleset and ruff-format, and mypy --strict on `src/`. Both must be clean before every commit.
+- Gate every commit on the real exit codes of ruff, mypy and pytest; never pipe test output through commands that hide the exit status.
 - Test with pytest, and use hypothesis where a property matters.
 - Unit tests never touch the network; they use recorded fixtures. Mark network tests and skip them by default.
 - CI runs lint, type checks and unit tests on ubuntu-latest and windows-latest.
