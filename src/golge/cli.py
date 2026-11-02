@@ -14,13 +14,28 @@ import pandas as pd
 import typer
 
 from golge import __version__
+from golge.campaign.coverage import (
+    add_tglc_target_lists,
+    coverage_by_bin,
+    coverage_by_sector,
+    default_columns,
+)
+from golge.campaign.fetch import fetch_star
 from golge.campaign.select import SectorDates, candidate_pool, select
 from golge.campaign.store import campaign_dir
 from golge.catalog.gaia import gaia_from_config, match_dr2_to_dr3
 from golge.catalog.known import read_table, sync_all
 from golge.catalog.tic import tic_from_config
 from golge.config import config_files, config_hash, load_config, load_toml
+from golge.data.tglc_lists import (
+    check_sorted,
+    contains,
+    content_length,
+    http_range_reader,
+    target_list_url,
+)
 from golge.log import configure
+from golge.net import RetryPolicy
 from golge.paths import (
     DataDirError,
     data_dir,
@@ -209,4 +224,117 @@ def match_gaia(
     typer.echo(
         f"{len(dr2_ids)} selected stars with a DR2 ID, "
         f"{int(evaluated['gaia_dr3_id'].notna().sum())} matched in DR3 via {gaia.provenance_url}"
+    )
+
+
+@app.command("fetch")
+def fetch(
+    tic_id: Annotated[int | None, typer.Argument(help="TIC ID; omit with --campaign.")] = None,
+    *,
+    campaign: Annotated[
+        bool, typer.Option(help="Fetch every selected star of the configured campaign.")
+    ] = False,
+) -> None:
+    """Download and normalise the QLP, TESS-SPOC and TGLC light curves of stars."""
+    name = load_config("selection")["sample"]["name"]
+    root = campaign_dir(name)
+    if campaign:
+        chosen = pd.read_parquet(root / "selection.parquet")
+        tic_ids = [int(t) for t in chosen.loc[chosen["selected"], "tic_id"]]
+    elif tic_id is not None:
+        tic_ids = [tic_id]
+    else:
+        typer.echo("give a TIC ID or --campaign")
+        raise typer.Exit(code=2)
+    results = []
+    for tic in tic_ids:
+        result = fetch_star(tic, root / "lightcurves")
+        results.append(result)
+        typer.echo(
+            f"TIC {tic}: {result.segments} segments, {result.points} points, "
+            f"products {','.join(result.products) or 'none'}, fetch {result.fetch_s:.1f} s, "
+            f"normalise {result.normalise_s:.1f} s, failures {len(result.failures)}"
+        )
+    log = pd.DataFrame(
+        [
+            {
+                "tic_id": r.tic_id,
+                "segments": r.segments,
+                "points": r.points,
+                "products": ",".join(r.products),
+                "failures": "; ".join(r.failures),
+                "fetch_s": r.fetch_s,
+                "normalise_s": r.normalise_s,
+            }
+            for r in results
+        ]
+    )
+    if campaign:
+        log.to_parquet(root / "fetch_log.parquet", index=False)
+
+
+@app.command("tglc-lists")
+def tglc_lists() -> None:
+    """Check the official TGLC target lists for selected stars in Sectors 12-55."""
+    selection = load_config("selection")
+    root = campaign_dir(selection["sample"]["name"])
+    evaluated = pd.read_parquet(root / "selection.parquet")
+    chosen = evaluated[evaluated["selected"] & evaluated["gaia_dr3_id"].notna()]
+    first, last = load_config("endpoints")["tglc"]["target_list_sectors"]
+    http = load_config("runtime")["http"]
+    read = http_range_reader(float(http["timeout_s"]), RetryPolicy.from_config(http))
+    by_sector: dict[int, list[tuple[int, int]]] = {}
+    for tic, gaia_id, sectors in zip(
+        chosen["tic_id"], chosen["gaia_dr3_id"], chosen["observed_sectors"], strict=True
+    ):
+        for sector in sectors:
+            if first <= int(sector) <= last:
+                by_sector.setdefault(int(sector), []).append((int(tic), int(gaia_id)))
+    records: list[dict[str, object]] = []
+    for sector in sorted(by_sector):
+        url = target_list_url(sector)
+        found = 0
+        size = content_length(url, float(http["timeout_s"]))
+        check_sorted(url, size, read)
+        checked = pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds")
+        for tic, gaia_id in by_sector[sector]:
+            listed = contains(url, size, gaia_id, read)
+            found += int(listed)
+            records.append(
+                {
+                    "tic_id": tic,
+                    "gaia_dr3_id": gaia_id,
+                    "sector": sector,
+                    "listed": listed,
+                    "source_url": url,
+                    "checked_utc": checked,
+                }
+            )
+        typer.echo(
+            f"sector {sector}: {found} of {len(by_sector[sector])} stars listed ({size} bytes)"
+        )
+    pd.DataFrame.from_records(records).to_parquet(root / "tglc_target_lists.parquet", index=False)
+    typer.echo(f"checked {len(records)} star-sector pairs in {len(by_sector)} sectors")
+
+
+@app.command("coverage")
+def coverage() -> None:
+    """Write the light-curve coverage tables of the configured campaign."""
+    selection = load_config("selection")
+    root = campaign_dir(selection["sample"]["name"])
+    evaluated = pd.read_parquet(root / "selection.parquet")
+    chosen = evaluated[evaluated["selected"]]
+    columns = default_columns()
+    lists_path = root / "tglc_target_lists.parquet"
+    if lists_path.is_file():
+        chosen = add_tglc_target_lists(chosen, pd.read_parquet(lists_path))
+        columns["TGLC incl. target lists"] = "sectors_tglc_all"
+    edges = [float(e) for e in selection["sample"]["tmag_bins"]]
+    by_bin = coverage_by_bin(chosen, edges, columns)
+    by_sector = coverage_by_sector(chosen, edges, columns)
+    by_bin.to_parquet(root / "coverage_by_bin.parquet", index=False)
+    by_sector.to_parquet(root / "coverage_by_sector.parquet", index=False)
+    typer.echo(by_bin.to_string(index=False))
+    typer.echo(
+        f"wrote {root / 'coverage_by_bin.parquet'} and {root / 'coverage_by_sector.parquet'}"
     )
