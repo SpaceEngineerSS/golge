@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from golge.data import mast
-from golge.data.cache import fetch_mast_file
+from golge.data.cache import fetch_mast_file, fetch_url
 from golge.data.readers import READERS
 from golge.data.schema import POINT_SCHEMA, SEGMENT_SCHEMA
 
@@ -29,12 +30,23 @@ class FetchResult:
     normalise_s: float
 
 
-def fetch_star(tic_id: int, out_dir: Path) -> FetchResult:
+def fetch_star(
+    tic_id: int, out_dir: Path, extra_urls: Sequence[tuple[str, str]] = ()
+) -> FetchResult:
     """Download, read and normalise all QLP, TESS-SPOC and TGLC light curves of a star.
 
-    Writes ``tic<id>_points.parquet`` and ``tic<id>_segments.parquet`` into
-    ``out_dir``. Files that cannot be read are listed in ``failures`` instead
-    of stopping the star.
+    Parameters
+    ----------
+    tic_id
+        TIC identifier.
+    out_dir
+        Where ``tic<id>_points.parquet`` and ``tic<id>_segments.parquet`` go.
+    extra_urls
+        (product, URL) pairs for files the MAST API does not index, such as
+        TGLC Sectors 12-55 found in the official download scripts.
+
+    Files that cannot be read are listed in ``failures`` instead of stopping
+    the star.
     """
     start = time.perf_counter()
     observations = mast.product_observations(tic_id)
@@ -44,6 +56,8 @@ def fetch_star(tic_id: int, out_dir: Path) -> FetchResult:
         product = mast.product_from_filename(str(row["productFilename"]))
         cached = fetch_mast_file(product, str(row["dataURI"]), str(row["productFilename"]))
         downloaded.append((product, cached))
+    for product, url in extra_urls:
+        downloaded.append((product, fetch_url(product, url)))
     fetched = time.perf_counter()
 
     points, summaries, failures = [], [], []

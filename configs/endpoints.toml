@@ -52,6 +52,9 @@ download = "https://mast.stsci.edu/api/v0.1/Download/file"
 doc = "https://archive.stsci.edu/hlsp/tglc"
 checked = "2026-11-02"
 target_list = "https://archive.stsci.edu/hlsps/tglc/target_lists/s{sector:04d}.csv"
+# Official per-sector bulk download scripts, linked from the same page; each
+# line carries one light curve's archive URL (ADR 0003).
+download_script = "https://archive.stsci.edu/hlsps/tglc/download_scripts/hlsp_tglc_tess_ffi_s{sector:04d}_tess_v1_llc.sh"
 api_indexed_sectors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 target_list_sectors = [12, 55]
 
