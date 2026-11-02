@@ -23,7 +23,7 @@ from golge.campaign.coverage import (
     default_columns,
 )
 from golge.campaign.fetch import fetch_star
-from golge.campaign.select import SectorDates, candidate_pool, select
+from golge.campaign.select import SectorDates, attach_dr3_matches, candidate_pool, select
 from golge.campaign.store import campaign_dir, record_run
 from golge.catalog.gaia import gaia_from_config, match_dr2_to_dr3
 from golge.catalog.known import known_dir, read_table, sync_all
@@ -216,16 +216,7 @@ def match_gaia(
     gaia = gaia_from_config(endpoint_key)
     record_run(path.parent, f"match-gaia --endpoint {endpoint_key or 'configured'}")
     matches = match_dr2_to_dr3(gaia, dr2_ids).to_pandas()
-    matches = matches.rename(
-        columns={
-            "dr2_source_id": "gaia_dr2_id",
-            "dr3_source_id": "gaia_dr3_id",
-            "angular_distance": "gaia_match_distance_mas",
-            "magnitude_difference": "gaia_match_dmag",
-            "n_candidates": "gaia_match_candidates",
-        }
-    )
-    evaluated = evaluated.merge(matches, on="gaia_dr2_id", how="left")
+    evaluated = attach_dr3_matches(evaluated, matches)
     evaluated["gaia_endpoint"] = gaia.provenance_url
     evaluated.to_parquet(path, index=False)
     typer.echo(

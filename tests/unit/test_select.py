@@ -1,10 +1,12 @@
 from datetime import date
 
+import pandas as pd
 import pytest
 
 from golge.campaign.select import (
     SectorDates,
     StarFacts,
+    attach_dr3_matches,
     baseline_days,
     has_new_baseline,
     novelty_tags,
@@ -76,3 +78,24 @@ def test_tess_spoc_in_hawthorn_sectors_means_inside_prior_sample() -> None:
         "outside_prior_samples"
     ]
     assert not novelty_tags(_facts(in_hawthorn=True), DATES, selection)["outside_prior_samples"]
+
+
+def test_dr3_ids_keep_all_nineteen_digits() -> None:
+    # Real Gaia IDs from the pilot; float64 would round both of them.
+    # Built as Int64 directly: a plain list with None would itself become float64.
+    dr2 = pd.array([5411827812816596992, 4680248784693077504, None], dtype="Int64")
+    evaluated = pd.DataFrame({"tic_id": [1, 2, 3], "gaia_dr2_id": dr2})
+    matches = pd.DataFrame(
+        {
+            "dr2_source_id": [5411827812816596992, 4680248784693077504],
+            "dr3_source_id": [5411827812816596993, 4680248784693077505],
+            "angular_distance": [1.5, 2.5],
+            "magnitude_difference": [0.01, 0.02],
+            "n_candidates": [1, 2],
+        }
+    )
+    merged = attach_dr3_matches(evaluated, matches).set_index("tic_id")
+    assert str(merged["gaia_dr3_id"].dtype) == "Int64"
+    assert int(merged.loc[1, "gaia_dr3_id"]) == 5411827812816596993
+    assert int(merged.loc[2, "gaia_dr3_id"]) == 4680248784693077505
+    assert pd.isna(merged.loc[3, "gaia_dr3_id"])

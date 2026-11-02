@@ -261,4 +261,50 @@ def select(
             tested += 1
             chosen += int(record["selected"])
         _LOG.info("Tmag bin %d: %d selected of %d tested", bin_index, chosen, tested)
-    return pd.DataFrame.from_records(records)
+    frame = pd.DataFrame.from_records(records)
+    frame["gaia_dr2_id"] = id_column(frame["gaia_dr2_id"])
+    return frame
+
+
+def id_column(values: Iterable[Any]) -> pd.Series:
+    """Return identifiers as a nullable 64-bit integer column.
+
+    Gaia source IDs have 19 digits; a float64 column keeps only about 16, so
+    IDs must never pass through floating point.
+    """
+    return pd.Series(
+        pd.array([None if v is None or pd.isna(v) else int(v) for v in values], dtype="Int64")
+    )
+
+
+def attach_dr3_matches(evaluated: pd.DataFrame, matches: pd.DataFrame) -> pd.DataFrame:
+    """Join Gaia DR3 matches onto the selection without losing identifier precision.
+
+    Parameters
+    ----------
+    evaluated
+        Selection table with ``gaia_dr2_id``.
+    matches
+        Output of :func:`golge.catalog.gaia.best_dr3_match` as a DataFrame.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``evaluated`` with ``gaia_dr3_id``, ``gaia_match_distance_mas``,
+        ``gaia_match_dmag`` and ``gaia_match_candidates``; identifiers stay
+        exact integers, with missing values where a star has no match.
+    """
+    renamed = matches.rename(
+        columns={
+            "dr2_source_id": "gaia_dr2_id",
+            "dr3_source_id": "gaia_dr3_id",
+            "angular_distance": "gaia_match_distance_mas",
+            "magnitude_difference": "gaia_match_dmag",
+            "n_candidates": "gaia_match_candidates",
+        }
+    )
+    left = evaluated.copy()
+    left["gaia_dr2_id"] = id_column(left["gaia_dr2_id"]).to_numpy()
+    for column in ("gaia_dr2_id", "gaia_dr3_id", "gaia_match_candidates"):
+        renamed[column] = id_column(renamed[column]).to_numpy()
+    return left.merge(renamed, on="gaia_dr2_id", how="left")
