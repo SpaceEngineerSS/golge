@@ -1,0 +1,64 @@
+# Transit search (Phase 2). Thresholds marked "calibrated" are set from the
+# false-alarm curves in docs/reports/p2-far.md and carry the curve file hash.
+
+[stitch]
+# One product per (star, sector), first available in this order (decided
+# 2026-11-03): TESS-SPOC PDCSAP is corrected for systematics, then QLP, then
+# TGLC. Two products are never combined within a sector.
+priority = ["TESS-SPOC", "QLP", "TGLC"]
+# Runs of sectors separated by less than this many days form one season.
+season_gap_days = 60.0
+
+[single]
+# Box matched filter. Durations run from min_hours up to the star's T14_max in
+# steps of step_factor; trial centres are spaced step_fraction * duration.
+min_hours = 1.0
+step_factor = 1.25
+step_fraction = 0.25
+# A trial needs unmasked data over this fraction of its duration.
+min_coverage = 0.7
+# Events of different durations within this many durations of each other
+# are one event.
+merge_durations = 1.0
+# Events are kept above record_snr for the false-alarm curves; detections
+# need snr_threshold (calibrated).
+record_snr = 5.0
+snr_threshold = 7.0
+snr_threshold_curve_sha256 = ""
+
+[periodic]
+# TLS (Hippke & Heller 2019, A&A 623, A39) per season, P_max = span / 2.
+period_min_days = 1.0
+n_transits_min = 2
+bin_minutes = 10.0
+use_threads = 1
+# Seasons spanning less than this are not searched for periodic signals.
+min_span_days = 4.0
+record_sde = 5.0
+sde_threshold = 9.0
+sde_threshold_curve_sha256 = ""
+
+[duo]
+# Events must lie in different seasons, and these limits apply to the
+# consistency of their depth and duration (z-scores).
+depth_z_max = 3.0
+duration_z_max = 3.0
+# Extra fractional depth uncertainty when the two events come from different
+# products, which deblend and dilute differently. Provisional: no pilot star
+# has a transit seen in two products, so this is not yet measured.
+cross_product_depth_frac = 0.1
+
+[aliases]
+# The niche starts at 20 d (ADR 0001).
+p_min_days = 20.0
+# An alias is pruned when a predicted transit falls in light-curve coverage
+# of at least prune_min_coverage of the event duration and the measured depth
+# there is below the event depth by more than prune_n_sigma.
+prune_min_coverage = 0.7
+prune_n_sigma = 3.0
+
+[far]
+# Target: 0.01 false single events per star (decided 2026-11-03).
+target_per_star = 0.01
+variants = ["inverted", "orbit_shift"]
+seed = 20261103

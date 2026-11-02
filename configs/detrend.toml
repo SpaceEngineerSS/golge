@@ -1,0 +1,61 @@
+# Masking and detrending before the search (Phase 2).
+
+[window]
+# Biweight window = k * T14_max, where T14_max is the longest transit duration
+# expected for the star: Seager & Mallen-Ornelas (2003, ApJ 585, 1038) Eq. 3
+# with b = 0, a circular orbit, P = p_max_days and Rp/R* = rp_rs_max.
+# Hippke et al. (2019, AJ 158, 143) Sec. VI find the optimal window "about three
+# times the transit duration"; k below is set from the Phase 2 window
+# benchmark (docs/reports/p2-window-benchmark.md), not from that prior alone.
+k = 3.0
+# Longest period used for T14_max. Durations grow as P^(1/3), so the window for
+# a 1000 d period is only 1.4 times that for 365 d.
+p_max_days = 1000.0
+rp_rs_max = 0.2
+# Circular orbits are assumed here. An eccentric orbit can lengthen a transit by
+# (1 + e sin w) / sqrt(1 - e^2) (Kipping 2010, MNRAS 407, 301); the benchmark
+# reports retained depth up to 1.5 T14_max to show the effect of that margin.
+eccentricity_margin = 1.0
+# Window limits. The cap keeps the window under a quarter of a TESS orbit
+# (about 13.7 d), so each orbit still constrains the trend.
+floor_days = 0.5
+cap_days = 3.0
+
+[fallback]
+# Used when the TIC has no radius or mass; the star is flagged.
+radius_rsun = 1.0
+mass_msun = 1.0
+
+[masks]
+# Quality bits treated as bad, per product. TESS-SPOC and TGLC TESS_flags use
+# the lightkurve DEFAULT_BITMASK 17087 ("all cadences which are definitely
+# useless", lightkurve.utils.TessQualityFlags, after the TESS Science Data
+# Products Description Document). QLP adds its bit 13 (4096, low precision,
+# QLP data product description 2.3.3). TGLC adds its stray-light bit, stored
+# at 65536 (configs/quality_bitmasks.toml).
+bad_bits = { "TESS-SPOC" = 17087, "QLP" = 21183, "TGLC" = 82623 }
+# Momentum dumps (bit value 32) disturb the pointing; this many hours on either
+# side of a flagged dump are also masked.
+dump_bit = 32
+dump_buffer_hours = 0.5
+# A gap longer than this starts a new orbit; this many hours are trimmed after
+# each orbit start and before each orbit end, where thermal settling and
+# scattered light concentrate.
+orbit_gap_days = 0.5
+edge_trim_hours = 6.0
+
+[benchmark]
+# Window benchmark: labelled-synthetic transits injected into real pilot
+# light curves, detrended with window = clip(k * duration), retained depth
+# measured. k is the smallest value whose retained depth is at least
+# min_retained at every duration up to max_duration_hours.
+k_values = [2.0, 3.0, 4.0, 5.0]
+durations_hours = [2.0, 4.0, 6.0, 9.0, 12.0, 16.0, 20.0, 25.0, 30.0]
+injected_depth = 0.005
+segments_per_product = 30
+injections_per_segment = 3
+# A 10% depth loss at the search stage is tolerated: P5 fits model the trend
+# and the transit together and recover the depth.
+min_retained = 0.9
+max_duration_hours = 30.0
+seed = 20261103
