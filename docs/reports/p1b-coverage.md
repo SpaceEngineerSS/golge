@@ -96,3 +96,28 @@ What this means:
 3. One estimator for the missing uncertainties has a citation: the point-to-point scatter, 1.48/sqrt(2) times the median absolute difference between adjacent fluxes. Han & Brandt (2023) use it as their precision metric, and Petitpas et al. (2026) cite it. It would be labelled as estimated in `flux_err_source`. This needs your approval; it is not applied.
 4. The "baseline not used by Hawthorn" axis should be tightened to "a cross-year pair of sectors *with light curves* that are not both in Hawthorn's sectors". As defined now it is satisfied by observability alone and tagged all 100 stars.
 5. The Hawthorn sector set should be corrected in ADR 0001. The paper's text says Sectors 27-38, but its tables contain events in Sectors 39 and 42. `configs/selection.toml` already uses the union.
+
+## Addendum, 2026-11-03: decisions applied
+
+**Uncertainties.** Non-finite product uncertainties are now estimated from the segment's point-to-point scatter, `1.4826 / sqrt(2) * median(|D|)` (Han & Brandt 2023, Section V, Eq. 5; `configs/products.toml`, `[uncertainty]`). Every cadence records `flux_err_method`. In the regenerated pilot light curves:
+
+| Product | product | p2p_mad | unavailable |
+|---|---|---|---|
+| QLP | 2,261,078 | 10,772 | 0 |
+| TESS-SPOC | 249,617 | 53,198 | 0 |
+| TGLC | 8,530 | 45,090 | 0 |
+
+The estimate replaces NaN wherever it occurs. For TGLC that is whole segments: 39 of 46, all from Sectors 5, 6 and 9. For QLP and TESS-SPOC it is individual cadences that the product leaves without an uncertainty.
+
+**Novelty axis 3 tightened.** A star now needs light curves, not just FFI coverage, in both sectors of a pair at least 365.25 d apart, with at least one of the two sectors outside the sectors Hawthorn et al. used (1-13, 27-39, 42; ADR 0001). The axis is computed by `golge novelty` after `golge tglc-lists`. Pilot counts:
+
+| Tmag bin | faint | K/M dwarf | new baseline | outside prior samples |
+|---|---|---|---|---|
+| [10, 12) | 0 | 1 | 16 | 19 |
+| [12, 13.5) | 0 | 1 | 17 | 20 |
+| [13.5, 14.5) | 20 | 5 | 1 | 20 |
+| [14.5, 15.5) | 20 | 6 | 2 | 20 |
+| [15.5, 16] | 20 | 7 | 0 | 20 |
+| all | 60 | 20 | 36 (was 100) | 99 |
+
+Every star is still on at least one axis. With HLSPs alone, faint stars almost never have a new baseline (3 of 60). ADR 0003 records the photometry strategy that follows from this.
