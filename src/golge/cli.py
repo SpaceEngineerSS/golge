@@ -22,9 +22,9 @@ from golge.campaign.coverage import (
 )
 from golge.campaign.fetch import fetch_star
 from golge.campaign.select import SectorDates, candidate_pool, select
-from golge.campaign.store import campaign_dir
+from golge.campaign.store import campaign_dir, record_run
 from golge.catalog.gaia import gaia_from_config, match_dr2_to_dr3
-from golge.catalog.known import read_table, sync_all
+from golge.catalog.known import known_dir, read_table, sync_all
 from golge.catalog.tic import tic_from_config
 from golge.config import config_files, config_hash, load_config, load_toml
 from golge.data.tglc_lists import (
@@ -161,6 +161,8 @@ def _report_bridge(repo: Path | None, *, enabled: bool) -> int:
 @app.command("sync-known")
 def sync_known() -> None:
     """Download the known-object tables into the data directory."""
+    digest = record_run(known_dir(), "sync-known")
+    typer.echo(f"config hash {digest}")
     for result in sync_all():
         retrieved = result.retrieved_utc.isoformat(timespec="seconds")
         typer.echo(
@@ -179,7 +181,9 @@ def select_targets() -> None:
     pool = candidate_pool(tic_from_config(), selection)
     typer.echo(f"TIC pool: {len(pool)} stars in {len(selection['sample']['fields'])} fields")
     evaluated = select(pool, selection=selection, dates=dates, hawthorn_tics=hawthorn_tics)
-    out = campaign_dir(selection["sample"]["name"]) / "selection.parquet"
+    root = campaign_dir(selection["sample"]["name"])
+    evaluated["config_hash"] = record_run(root, "select")
+    out = root / "selection.parquet"
     evaluated.to_parquet(out, index=False)
     typer.echo(
         f"tested {len(evaluated)}, FFI-only {int(evaluated['ffi_only'].sum())}, "
@@ -208,6 +212,7 @@ def match_gaia(
     chosen = evaluated[evaluated["selected"]]
     dr2_ids = [int(i) for i in chosen["gaia_dr2_id"].dropna()]
     gaia = gaia_from_config(endpoint_key)
+    record_run(path.parent, f"match-gaia --endpoint {endpoint_key or 'configured'}")
     matches = match_dr2_to_dr3(gaia, dr2_ids).to_pandas()
     matches = matches.rename(
         columns={
@@ -246,6 +251,7 @@ def fetch(
     else:
         typer.echo("give a TIC ID or --campaign")
         raise typer.Exit(code=2)
+    record_run(root, "fetch --campaign" if campaign else f"fetch {tic_id}")
     results = []
     for tic in tic_ids:
         result = fetch_star(tic, root / "lightcurves")
@@ -280,6 +286,7 @@ def tglc_lists() -> None:
     root = campaign_dir(selection["sample"]["name"])
     evaluated = pd.read_parquet(root / "selection.parquet")
     chosen = evaluated[evaluated["selected"] & evaluated["gaia_dr3_id"].notna()]
+    record_run(root, "tglc-lists")
     first, last = load_config("endpoints")["tglc"]["target_list_sectors"]
     http = load_config("runtime")["http"]
     read = http_range_reader(float(http["timeout_s"]), RetryPolicy.from_config(http))
@@ -324,6 +331,7 @@ def coverage() -> None:
     root = campaign_dir(selection["sample"]["name"])
     evaluated = pd.read_parquet(root / "selection.parquet")
     chosen = evaluated[evaluated["selected"]]
+    record_run(root, "coverage")
     columns = default_columns()
     lists_path = root / "tglc_target_lists.parquet"
     if lists_path.is_file():
