@@ -107,6 +107,12 @@ def enumerate_aliases(
     residual = coverage["flux"][finite] - 1.0
     cadence = coverage["cadence_days"][finite]
     spans = list(unconstrained_spans)
+    # The residual scatter is the same for every alias, so it is computed once.
+    sigma_w = (
+        float(1.4826 * np.median(np.abs(residual - np.median(residual))))
+        if residual.size
+        else float("nan")
+    )
     n_max = int(np.floor(gap / float(cfg["p_min_days"])))
     out: list[Alias] = []
     for n in range(1, n_max + 1):
@@ -123,7 +129,6 @@ def enumerate_aliases(
             in_data = cov >= float(cfg["prune_min_coverage"])
             constrained = int(in_data.sum())
             if constrained:
-                sigma_w = float(1.4826 * np.median(np.abs(residual - np.median(residual))))
                 sigma = sigma_w / np.sqrt(np.maximum(count[in_data], 1))
                 measured = -mean[in_data]
                 pruned = bool(np.any(measured < depth - float(cfg["prune_n_sigma"]) * sigma))

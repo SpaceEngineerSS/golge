@@ -305,6 +305,52 @@ def search_pass(
     return out
 
 
+def local_masked_flux(
+    segment: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+    search_flux: np.ndarray,
+    mask: tuple[float, float],
+    window: float,
+) -> np.ndarray:
+    """Return the masked detrend of one sector, computed only where it differs.
+
+    The biweight trend at a cadence depends only on cadences within half a
+    window of it (wotan time-windowed sliders, edge_cutoff 0). With the event
+    excluded over t0 +/- half_width, the trend therefore changes only within
+    half_width + window / 2 of t0; there it is computed from a slice reaching
+    half a window further, and the search-pass flux, detrended with the same
+    window and cadences, is kept elsewhere. For unaltered flux this equals
+    detrending the whole sector with the exclusion.
+
+    Parameters
+    ----------
+    segment
+        Time, flux, cadences to use and sector of the sector's cadences.
+    search_flux
+        The same cadences detrended with ``window`` and no exclusion.
+    mask
+        Event centre and half-width of the excluded span.
+    window
+        Biweight window in days.
+    """
+    time, flux, ok, sector = segment
+    t0, half_width = mask
+    affected = np.abs(time - t0) <= half_width + window / 2
+    piece = np.abs(time - t0) <= half_width + window
+    out = search_flux.copy()
+    if not piece.any():
+        return out
+    local = detrend(
+        time[piece],
+        flux[piece],
+        ok[piece],
+        sector[piece],
+        window,
+        exclude=np.abs(time[piece] - t0) < half_width,
+    )
+    out[affected] = local[affected[piece]]
+    return out
+
+
 def masked_pass(
     lc: StarLightCurve,
     good: np.ndarray,
@@ -312,12 +358,14 @@ def masked_pass(
     event: single.SingleEvent,
     context: Mapping[str, Any],
 ) -> single.SingleEvent | None:
-    """Re-detrend the event's sector with the event excluded and measure it again.
+    """Re-detrend around the event with the event excluded and measure it again.
 
     ``variant_flat`` holds the search-pass flux at the event's duration before
     and after the variant transform. The variant residuals are put back on the
     search-pass trend, so the same masked detrend applies to the observed and
-    the null variants; for ``observed`` this is the original flux.
+    the null variants; for ``observed`` this is the original flux. The masked
+    detrend is computed locally (``local_masked_flux``); elsewhere in the
+    sector the search-pass flux is kept.
     """
     raw_flat, flat = variant_flat
     members = lc.sector == event.sector
@@ -325,9 +373,13 @@ def masked_pass(
         pseudo = flat[members] * lc.flux[members] / raw_flat[members]
     half_width = 0.5 * float(context["masked_cfg"]["width_factor"]) * event.duration_days
     time = lc.time[members]
-    exclude = np.abs(time - event.t0_btjd) < half_width
     ok = good[members] & np.isfinite(pseudo)
-    flux = detrend(time, pseudo, ok, lc.sector[members], event.window_days, exclude=exclude)
+    flux = local_masked_flux(
+        (time, pseudo, ok, lc.sector[members]),
+        flat[members],
+        (event.t0_btjd, half_width),
+        event.window_days,
+    )
     cadence_days = float(np.median(lc.cadence_s[members])) / SECONDS_PER_DAY
     found = single.refine(
         (time, flux, cadence_days),

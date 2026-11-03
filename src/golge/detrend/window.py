@@ -10,12 +10,19 @@ from astropy import units as u
 SECONDS_PER_DAY = 86400.0
 
 
+# a / R_sun for M = 1 M_sun and P = 1 d, from Kepler's third law with the
+# astropy constants; evaluated once, since unit arithmetic per call dominated
+# the alias weighting (about 36,000 calls per noisy null realization).
+_A_RSUN_1MSUN_1DAY = float(
+    ((const.G * const.M_sun * (1.0 * u.day) ** 2 / (4 * np.pi**2)) ** (1 / 3) / const.R_sun)
+    .decompose()
+    .value
+)
+
+
 def semi_major_axis_rsun(period_days: float, mass_msun: float) -> float:
     """Return the orbital semi-major axis in solar radii, from Kepler's third law."""
-    period = period_days * u.day
-    mass = mass_msun * const.M_sun
-    a = (const.G * mass * period**2 / (4 * np.pi**2)) ** (1 / 3)
-    return float((a / const.R_sun).decompose())
+    return float(_A_RSUN_1MSUN_1DAY * (mass_msun * period_days**2) ** (1.0 / 3.0))
 
 
 def t14_days(

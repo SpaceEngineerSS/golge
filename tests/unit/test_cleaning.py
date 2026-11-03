@@ -5,8 +5,10 @@ import pandas as pd
 import pytest
 
 from golge.config import load_config
+from golge.detrend.biweight import detrend
 from golge.detrend.masks import in_intervals, isolated_outliers
 from golge.search import single
+from golge.search.pipeline import local_masked_flux
 from golge.search.veto import calibrate, flag_bins, intervals_for
 
 RNG = np.random.default_rng(5)
@@ -96,3 +98,21 @@ def test_veto_calibration_returns_a_grid_value() -> None:
     chosen, table = calibrate(_events(12, coincident=None), {30: (0.0, 27.0)}, cfg, 1)
     assert chosen in [float(v) for v in cfg["n_sigma_grid"]]
     assert table["null_flagged_fraction"].is_monotonic_decreasing
+
+
+@pytest.mark.parametrize("t0", [0.3, 5.0, 11.9, 13.2, 25.8])
+def test_local_masked_detrend_equals_the_full_sector_detrend(t0: float) -> None:
+    # Two orbits with a gap, a slow trend, noise and a few bad cadences.
+    time = np.concatenate([np.arange(0, 12, 200 / 86400), np.arange(13, 26, 200 / 86400)])
+    flux = 1 + 2e-3 * np.sin(time / 3) + RNG.normal(0, 1e-3, time.size)
+    flux[np.abs(time - t0) < 0.2] -= 4e-3
+    ok = np.ones(time.size, dtype=bool)
+    ok[::97] = False
+    sector = np.full(time.size, 30)
+    window, half_width = 2.0, 0.4
+    full = detrend(time, flux, ok, sector, window, exclude=np.abs(time - t0) < half_width)
+    search = detrend(time, flux, ok, sector, window)
+    local = local_masked_flux((time, flux, ok, sector), search, (t0, half_width), window)
+    assert np.array_equal(np.isnan(full), np.isnan(local))
+    finite = np.isfinite(full)
+    assert local[finite] == pytest.approx(full[finite], rel=0, abs=1e-12)
