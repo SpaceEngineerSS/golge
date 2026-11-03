@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from golge.search.far import poisson_interval, product_targets, rate_curve
+from golge.config import load_config
+from golge.search.far import duo_pairs, poisson_interval, product_targets, rate_curve
 from golge.search.null import null_flux, scramble
 from golge.search.stitch import StarLightCurve
 
@@ -68,3 +69,30 @@ def test_rate_curve_counts_per_star_equivalent() -> None:
     assert (curve["poisson_lo"] <= curve["rate"]).all()
     assert (curve["poisson_hi"] >= curve["rate"]).all()
     assert curve["star_equivalents"].iloc[0] == 30.0
+
+
+def test_duo_pairs_accepts_float_realizations() -> None:
+    def event(t0: float, sector: int) -> dict[str, object]:
+        values = {
+            "t0_btjd": t0,
+            "duration_days": 0.3,
+            "depth": 2e-3,
+            "depth_err": 2e-4,
+            "snr": 10.0,
+            "coverage": 1.0,
+            "n_points": 50,
+            "sector": sector,
+            "product": "QLP",
+            "sigma_w": 1e-3,
+            "sigma_r": 0.0,
+            "window_days": 3.0,
+        }
+        return {**{f"masked_{k}": v for k, v in values.items()}, "search_snr": 9.0}
+
+    detections = pd.DataFrame([event(100.0, 30), event(500.0, 45)])
+    detections["tic_id"] = 1
+    detections["realization"] = 0.0
+    cfg = load_config("search")
+    pairs = duo_pairs(detections, {1: {30: 0, 45: 1}}, cfg["single"], cfg["duo"])
+    assert pairs["realization"].tolist() == [0]
+    assert pairs["value"].tolist() == [9.0]

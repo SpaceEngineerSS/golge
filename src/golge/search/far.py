@@ -143,7 +143,7 @@ def duo_pairs(
     usable = detections.dropna(subset=["masked_snr"])
     rows = []
     for (tic, realization), group in usable.groupby(["tic_id", "realization"]):
-        tic_id = int(str(tic))
+        tic_id = int(float(str(tic)))
         events = [
             SingleEvent(**{f: row[f"masked_{f}"] for f in fields}) for _, row in group.iterrows()
         ]
@@ -159,7 +159,7 @@ def duo_pairs(
             rows.append(
                 {
                     "tic_id": tic_id,
-                    "realization": int(str(realization)),
+                    "realization": int(float(str(realization))),
                     "value": value,
                     "cross_product": pair.cross_product,
                     "snr_1": search_snr[(pair.first.t0_btjd, pair.first.sector)],
