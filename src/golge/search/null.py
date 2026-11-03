@@ -95,6 +95,10 @@ def _detection_rows(detections: list[Detection], realization: int) -> list[dict[
     return rows
 
 
+def _concat(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
 def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
     """Run every null realization of one family for one star and write the results.
 
@@ -132,8 +136,10 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
     base = _base(lc, family, str(job["config_hash"]))
     t_prepared = clock.perf_counter()
 
-    events_rows: list[dict[str, Any]] = []
-    detection_rows: list[dict[str, Any]] = []
+    # Tables are built per realization: dict rows for every realization of a
+    # noisy star took close to 2 GB per worker in the first pilot run.
+    event_frames: list[pd.DataFrame] = []
+    detection_frames: list[pd.DataFrame] = []
     periodic_rows: list[dict[str, Any]] = []
     duo_rows: list[dict[str, Any]] = []
     for r in range(int(job["realizations"])):
@@ -151,13 +157,15 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
             "width_factor": float(detrend_cfg["masked"]["width_factor"]),
         }
         events = single.search(lc, flux_by_duration, durations, windows, search_cfg["single"])
-        events_rows.extend({**asdict(e), "realization": r} for e in events)
+        if events:
+            event_frames.append(pd.DataFrame([asdict(e) for e in events]).assign(realization=r))
         detections = []
         for event in (e for e in events if e.snr >= threshold):
             index = durations.index(event.duration_days)
             flats = (raw_by_duration[index], flux_by_duration[index])
             detections.append(Detection(event, masked_pass(lc, masks.good, flats, event, context)))
-        detection_rows.extend(_detection_rows(detections, r))
+        if detections:
+            detection_frames.append(pd.DataFrame(_detection_rows(detections, r)))
         duo_rows.extend(
             {
                 "realization": r,
@@ -177,12 +185,12 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
             )
     stem = f"tic{lc.tic_id}"
     for name, rows in (
-        ("events", events_rows),
-        ("detections", detection_rows),
-        ("periodic", periodic_rows),
-        ("duos", duo_rows),
+        ("events", _concat(event_frames)),
+        ("detections", _concat(detection_frames)),
+        ("periodic", pd.DataFrame(periodic_rows)),
+        ("duos", pd.DataFrame(duo_rows)),
     ):
-        pd.DataFrame(rows).to_parquet(out_dir / f"{stem}_{name}.parquet", index=False)
+        rows.to_parquet(out_dir / f"{stem}_{name}.parquet", index=False)
     finished = clock.perf_counter()
     summary = {
         "tic_id": lc.tic_id,
