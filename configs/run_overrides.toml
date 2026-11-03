@@ -3,3 +3,23 @@
 # of the run they are combined with, the exact values they carry, and why.
 # This file is operational (golge.config.OPERATIONAL_CONFIGS): it is not part of
 # the search hash.
+
+[[override]]
+campaign = "pilot"
+step = "far"
+tic_ids = [31604223]
+variants = ["shuffle", "inverted"]
+config_hash = "1efc9179d9a73b03b8296ed916edf305a6694519b13280ebcfea3f3a3c0fd48c"
+run_id = ""
+commit = "5ed61f0"
+date = "2026-11-03"
+reason = """
+A superseded false-alarm run (started 16:55Z, not stopped) overwrote this
+star's outputs in the final run (started 17:39Z, config hash cdab17b40818...).
+Both jobs were rerun with the final run's seeds, realizations and masked-pass
+floor (7.0, through the per-job detection_floor_snr of commit 5ed61f0). The
+config hash differs from the final run's only by the per-product detection
+thresholds and sde_threshold set afterwards (commit 06b4eae), which the
+null-realization worker does not use except for the floor it overrides. Run
+IDs were not yet recorded at the time.
+"""
