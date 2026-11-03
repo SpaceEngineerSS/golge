@@ -31,6 +31,7 @@ dependencies = [
     # lightkurve 2.6 requires pandas<3; stated here so the cap is visible.
     "pandas>=2.3,<3",
     "platformdirs>=4.14",
+    "psutil>=7.2",
     "pyarrow>=26.0",
     "pyvo>=1.9",
     "requests>=2.32",
@@ -99,7 +100,7 @@ warn_unreachable = true
 # Libraries without type information. Listed explicitly; nothing is ignored globally.
 [[tool.mypy.overrides]]
 module = [
-    "astropy.*", "astroquery.*", "batman.*", "pyarrow.*", "pyvo.*", "scipy.*", "transitleastsquares.*", "wotan.*",
+    "astropy.*", "astroquery.*", "batman.*", "psutil.*", "pyarrow.*", "pyvo.*", "scipy.*", "transitleastsquares.*", "wotan.*",
 ]
 ignore_missing_imports = true
 

@@ -1,6 +1,7 @@
 """Command-line interface."""
 
 import contextlib
+import functools
 import hashlib
 import importlib
 import io
@@ -8,12 +9,15 @@ import json
 import os
 import platform
 import shutil
+import sys
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from importlib.metadata import version
 from itertools import repeat
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, ParamSpec, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -29,6 +33,7 @@ from golge.campaign.coverage import (
 )
 from golge.campaign.fetch import fetch_star
 from golge.campaign.jobs import search_jobs, tglc_bulk_urls
+from golge.campaign.lock import RunLock, RunLockError
 from golge.campaign.runner import run_jobs
 from golge.campaign.select import (
     SectorDates,
@@ -61,6 +66,11 @@ from golge.paths import (
 from golge.vetting.triceratops_bridge import BridgeError, ping, worker_command
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+P = ParamSpec("P")
+R = TypeVar("R")
+# Run ID of the locked command being executed, for outputs that record it.
+CURRENT_RUN_ID: ContextVar[str | None] = ContextVar("CURRENT_RUN_ID", default=None)
 
 # Import names of the main-stack libraries checked by `golge info`.
 MAIN_STACK = (
@@ -99,6 +109,40 @@ def _import_status(module: str) -> str:
         except Exception as exc:  # noqa: BLE001
             return f"FAIL {type(exc).__name__}: {exc}"
     return "ok"
+
+
+def _pilot_root() -> Path:
+    return campaign_dir(load_config("selection")["sample"]["name"])
+
+
+def _benchmark_root() -> Path:
+    return campaign_dir("benchmark")
+
+
+def locked(root_of: Callable[[], Path]) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Run a command under the exclusive lock of its campaign directory (golge.campaign.lock).
+
+    The run ID is available to the command as ``CURRENT_RUN_ID``.
+    """
+
+    def wrap(command: Callable[P, R]) -> Callable[P, R]:
+        @functools.wraps(command)
+        def run(*args: P.args, **kwargs: P.kwargs) -> R:
+            name = " ".join(sys.argv[1:]) or command.__name__
+            try:
+                with RunLock(root_of(), name) as lock:
+                    token = CURRENT_RUN_ID.set(lock.run_id)
+                    try:
+                        return command(*args, **kwargs)
+                    finally:
+                        CURRENT_RUN_ID.reset(token)
+            except RunLockError as error:
+                typer.echo(f"refusing to start: {error}", err=True)
+                raise typer.Exit(code=3) from None
+
+        return run
+
+    return wrap
 
 
 @app.command()
@@ -186,6 +230,7 @@ def sync_known() -> None:
 
 
 @app.command("select")
+@locked(_pilot_root)
 def select_targets() -> None:
     """Build the campaign sample defined in configs/selection.toml."""
     selection = load_config("selection")
@@ -208,6 +253,7 @@ def select_targets() -> None:
 
 
 @app.command("match-gaia")
+@locked(_pilot_root)
 def match_gaia(
     endpoint_key: Annotated[
         str | None,
@@ -239,6 +285,7 @@ def match_gaia(
 
 
 @app.command("fetch")
+@locked(_pilot_root)
 def fetch(
     tic_id: Annotated[int | None, typer.Argument(help="TIC ID; omit with --campaign.")] = None,
     *,
@@ -295,6 +342,7 @@ def fetch(
 
 
 @app.command("tglc-lists")
+@locked(_pilot_root)
 def tglc_lists() -> None:
     """Check the official TGLC target lists for selected stars in Sectors 12-55."""
     selection = load_config("selection")
@@ -343,6 +391,7 @@ def tglc_lists() -> None:
 
 
 @app.command("novelty")
+@locked(_pilot_root)
 def novelty() -> None:
     """Tag selected stars with the ADR 0001 novelty axes, after golge tglc-lists."""
     selection = load_config("selection")
@@ -369,6 +418,7 @@ def novelty() -> None:
 
 
 @app.command("coverage")
+@locked(_pilot_root)
 def coverage() -> None:
     """Write the light-curve coverage tables of the configured campaign."""
     selection = load_config("selection")
@@ -406,6 +456,7 @@ def _selected(root: Path) -> pd.DataFrame:
 
 
 @app.command("detrend")
+@locked(_pilot_root)
 def detrend_command(
     *,
     benchmark: Annotated[bool, typer.Option(help="Run the window benchmark per product.")] = False,
@@ -494,6 +545,7 @@ def _search_jobs(
 
 
 @app.command("search")
+@locked(_pilot_root)
 def search_command(
     tic_id: Annotated[int, typer.Argument(help="TIC ID of a selected star.")],
     *,
@@ -512,6 +564,7 @@ def search_command(
 
 
 @app.command("search-campaign")
+@locked(_pilot_root)
 def search_campaign(
     *,
     variant: Annotated[list[str] | None, typer.Option(help="Variants; default observed.")] = None,
@@ -547,6 +600,7 @@ def _gather(root: Path, variants: list[str], suffix: str, *, nested: bool = True
 
 
 @app.command("far")
+@locked(_pilot_root)
 def far_command(
     *,
     analyse_only: Annotated[
@@ -675,6 +729,7 @@ def _far_report(root: Path, families: list[str]) -> None:
 
 
 @app.command("veto")
+@locked(_pilot_root)
 def veto_command(
     *,
     bin_days: Annotated[
@@ -730,6 +785,7 @@ def veto_command(
 
 
 @app.command("star-flags")
+@locked(_pilot_root)
 def star_flags_command() -> None:
     """Flag pilot stars whose residuals correlate with other stars on the same CCD."""
     from golge.detrend.biweight import detrend  # noqa: PLC0415
@@ -783,6 +839,7 @@ def star_flags_command() -> None:
 
 
 @app.command("benchmark")
+@locked(_benchmark_root)
 def benchmark_command() -> None:
     """Search the Hawthorn et al. 2024 candidates and long-period TOIs, and score recovery."""
     from astropy import units as u  # noqa: PLC0415
