@@ -48,3 +48,29 @@ def test_correction_lowers_cross_correlation_and_beta() -> None:
     assert before > 0.5
     assert after < 0.2
     assert beta(TIME, test[0], [6.0, 9.0, 12.0]) > 2 * beta(TIME, corrected[0], [6.0, 9.0, 12.0])
+
+
+def test_study_finds_two_components_and_a_minimum() -> None:
+    from golge.config import load_config  # noqa: PLC0415
+    from golge.cotrend.study import components, ladder, minimum_stars, retention  # noqa: PLC0415
+
+    cfg = {
+        **load_config("cotrend")["study"],
+        "k_max": 4,
+        "draws": 3,
+        "ladder": [5, 20],
+        "pairs": 60,
+        "retention_stars": 2,
+        "retention_hours": [6.0],
+    }
+    flux = _stars(70)
+    build, held = residual_matrix(list(flux[:50])), residual_matrix(list(flux[50:]))
+    _, chosen = components(TIME, build, held, cfg)
+    assert chosen["pca"] == 2
+    assert chosen["sysrem"] == 2
+    steps = ladder(TIME, build, held, ("pca", 2), cfg)
+    assert minimum_stars(steps, cfg) in (5, 20, None)
+    assert set(steps["n_stars"]) == {5, 20, 50}
+    kept = retention(TIME, build, flux[50:], ("pca", 2), cfg)
+    assert set(kept["arm"]) == {"none", "unmasked", "masked"}
+    assert kept["synthetic"].all()

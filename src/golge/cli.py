@@ -910,6 +910,49 @@ def cotrend_sample_command() -> None:
     typer.echo(f"sample: {len(fetched)} star-sectors, {missing} without a file")
 
 
+@app.command("cotrend-study")
+@locked(_cotrend_root)
+def cotrend_study_command() -> None:
+    """Measure components, minimum stars and retention per CCD-sector (ADR 0004, stage 1)."""
+    from golge.config import search_config_hash  # noqa: PLC0415
+    from golge.cotrend.study import sample_paths, study_job  # noqa: PLC0415
+
+    root = _cotrend_root()
+    cfg = load_config("cotrend")["study"]
+    record_run(root, "cotrend-study")
+    sample = pd.read_parquet(root / "sample.parquet")
+    minimum = int(cfg["held_out"]) + max(int(n) for n in cfg["ladder"])
+    digest = search_config_hash()
+    jobs = []
+    for (sector, camera, ccd), paths in sorted(sample_paths(sample).items()):
+        if len(paths) < minimum // 2:
+            typer.echo(f"sector {sector} camera {camera} ccd {ccd}: {len(paths)} stars, skipped")
+            continue
+        jobs.append(
+            {
+                "tic_id": sector * 100 + camera * 10 + ccd,
+                "sector": sector,
+                "camera": camera,
+                "ccd": ccd,
+                "step": "cotrend-study",
+                "variant": "stage1",
+                "config_hash": digest,
+                "paths": paths,
+                "out_dir": str(root / "study"),
+                "log_dir": str(root / "logs"),
+            }
+        )
+    outcomes = run_jobs(
+        study_job,
+        jobs,
+        root / "manifest.duckdb",
+        int(load_config("runtime")["campaign"]["workers"]),
+        attempt_id=CURRENT_RUN_ID.get(),
+    )
+    failed = [o for o in outcomes if o["status"] != "done"]
+    typer.echo(f"{len(jobs)} CCD-sectors, {len(outcomes)} run now, {len(failed)} failed")
+
+
 @app.command("benchmark")
 @locked(_benchmark_root)
 def benchmark_command(

@@ -68,3 +68,39 @@ ra_deg = 149.9
 dec_deg = -45.0
 sectors = [9, 62]
 second_ccd_sectors = []
+
+[study]
+# Stage 1 study per CCD-sector (golge.cotrend.study, golge cotrend-study).
+seed = 20261104
+# Held-out stars per CCD-sector (at most a third of the stars): never in a
+# basis, used for every quality metric.
+held_out = 60
+# Components: k = 0..k_max; k is the smallest value whose held-out median
+# rank cross-correlation (6 h bins, the [cross_star] metric of
+# configs/search.toml) is within stop_fraction (relative) of the lowest over
+# 0..k_max. A first-small-gain rule fails on non-monotone curves: with two
+# shared trends, removing one raised the correlation from 0.85 to 0.95 before
+# k = 2 brought it to 0.11 (unit test, 2026-11-04).
+k_max = 10
+stop_fraction = 0.05
+bin_hours = 6.0
+pairs = 200
+# Basis method for the ladder and retention: "auto" takes the method with the
+# lower held-out correlation at its chosen k.
+ladder_method = "auto"
+# Minimum stars: bases from N random build stars, draws per N. The minimum N
+# is the smallest whose median held-out correlation is within
+# correlation_tolerance (absolute) and median held-out beta within
+# beta_tolerance (relative) of the full build basis.
+ladder = [5, 10, 20, 40, 80, 160]
+draws = 50
+correlation_tolerance = 0.02
+beta_tolerance = 0.05
+# Retention: labelled-synthetic transits in held-out stars, followed by the
+# QLP search-pass detrend (configs/detrend.toml). The acceptance limit is the
+# largest loss of search-pass retention, cotrended (unmasked fit) against
+# detrend only, at any duration.
+retention_stars = 20
+retention_hours = [2.0, 6.0, 12.0, 24.0, 40.0]
+injected_depth = 0.005
+max_retention_loss = 0.05
