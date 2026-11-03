@@ -440,7 +440,9 @@ def detrend_command(
         order = rng.permutation(len(candidates))[: int(bench["segments_per_product"])]
         for index in order:
             found = (
-                pass_retention(candidates[index], cfg, rng)
+                pass_retention(
+                    candidates[index], {**cfg, "grid": load_config("search")["single"]}, rng
+                )
                 if passes
                 else retained_depths(candidates[index], bench, cfg["masks"], rng)
             )

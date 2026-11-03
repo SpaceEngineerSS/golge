@@ -138,21 +138,24 @@ def pass_retention(
 
     The search pass uses the configured window for the segment's product,
     clip(k * d, floor, cap). The masked pass detrends with the same window and
-    the injected transit excluded from the trend fit over width_factor * d,
-    centred on the injected time; it measures the retention of the masked
-    measurement at the true time and duration, not the refit around it.
+    a mask placed as the search grid would place it: the mask centre is off by
+    up to half a trial step (step_fraction * d / 2) and the trial duration is
+    short of the true one by up to step_factor, both drawn uniformly. The
+    masked span is width_factor times that trial duration. Retention is
+    measured at the true time and duration, not by the refit around it.
 
     Parameters
     ----------
     cfg
-        The whole ``configs/detrend.toml``.
+        The whole ``configs/detrend.toml``, plus ``grid``: the ``[single]``
+        table of ``configs/search.toml``.
     """
     lc = _segment_lc(segment.sort_values("time_btjd"))
     good = build_masks(lc, cfg["masks"]).good
     t_good = lc.time[good]
     if t_good.size < 100:  # noqa: PLR2004
         return []
-    bench, window_cfg = cfg["benchmark"], cfg["window"]
+    bench, window_cfg, grid = cfg["benchmark"], cfg["window"], cfg["grid"]
     product = str(lc.product[0])
     k = k_for(product, window_cfg["k"])
     depth = float(bench["injected_depth"])
@@ -173,7 +176,9 @@ def pass_retention(
                 continue
             model = transit_model(lc.time, t0, duration, depth)
             deficit = float(np.mean(1.0 - model[inside]))
-            exclude = np.abs(lc.time - t0) < 0.5 * width_factor * duration
+            offset = rng.uniform(-1.0, 1.0) * float(grid["step_fraction"]) * duration / 2
+            trial = duration / rng.uniform(1.0, float(grid["step_factor"]))
+            exclude = np.abs(lc.time - (t0 + offset)) < 0.5 * width_factor * trial
             for label, mask in (("search", None), ("masked", exclude)):
                 base = detrend(lc.time, lc.flux, good, lc.sector, window, exclude=mask)
                 signal = detrend(lc.time, lc.flux * model, good, lc.sector, window, exclude=mask)
