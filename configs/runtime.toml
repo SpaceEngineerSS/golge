@@ -22,10 +22,11 @@ retry_pause_s = 15
 workers = 8
 
 [campaign]
-# Worker processes for the search. Three keep memory use modest on the 16 GB
-# development workstation (a run was stopped for low memory at twelve).
+# Worker processes for the search. Two keep memory use modest on the 16 GB
+# development workstation (a run was stopped for low memory at twelve, and the
+# false-alarm run paged at three, 2026-11-03).
 # Operational only; not part of the search config hash.
-workers = 3
+workers = 2
 # Minimum pause between stars when fetching from MAST, to keep the request
 # rate modest. Operational only.
 mast_min_interval_s = 1.0
