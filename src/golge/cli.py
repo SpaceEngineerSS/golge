@@ -851,6 +851,65 @@ def star_flags_command() -> None:
     typer.echo(flags.sort_values("max_abs_r", ascending=False).round(3).to_string(index=False))
 
 
+def _cotrend_root() -> Path:
+    return campaign_dir("cotrend")
+
+
+@app.command("cotrend-sample")
+@locked(_cotrend_root)
+def cotrend_sample_command() -> None:
+    """Build and fetch the QLP cotrending sample of configs/cotrend.toml (ADR 0004)."""
+    from golge.cotrend.sample import (  # noqa: PLC0415
+        campaign_tics,
+        choose,
+        fetch_sample,
+        field_candidates,
+        lookup_ccds,
+        thin,
+    )
+
+    root = _cotrend_root()
+    cfg = load_config("cotrend")
+    sample_cfg = cfg["sample"]
+    pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
+    record_run(root, "cotrend-sample")
+    exclude = campaign_tics([campaign_dir(name) for name in sample_cfg["exclude_campaigns"]])
+    chosen = []
+    for index, field in enumerate(cfg["field"]):
+        path = root / f"candidates_{field['name']}.parquet"
+        if not path.is_file():
+            field_candidates(field, float(sample_cfg["cone_radius_deg"])).to_parquet(
+                path, index=False
+            )
+        candidates = pd.read_parquet(path)
+        thinned = thin(
+            candidates,
+            int(field.get("candidates", sample_cfg["candidates_per_field"])),
+            exclude,
+            int(sample_cfg["seed"]) + index,
+        )
+        ccds = lookup_ccds(thinned, root / "ccd_lookup.parquet", pause)
+        picked = choose(
+            thinned,
+            ccds,
+            field,
+            int(sample_cfg["cap_per_ccd_sector"]),
+            int(sample_cfg["seed"]) + index,
+        )
+        typer.echo(
+            f"{field['name']}: {candidates['tic_id'].nunique()} QLP stars in the cone, "
+            f"{thinned['tic_id'].nunique()} thinned, {len(picked)} star-sectors chosen in "
+            f"{picked.groupby(['sector', 'camera', 'ccd']).ngroups} CCD-sectors"
+        )
+        chosen.append(picked)
+    sample = pd.concat(chosen, ignore_index=True)
+    sample.to_parquet(root / "sample_plan.parquet", index=False)
+    fetched = fetch_sample(sample, pause)
+    fetched.to_parquet(root / "sample.parquet", index=False)
+    missing = int(fetched["path"].isna().sum())
+    typer.echo(f"sample: {len(fetched)} star-sectors, {missing} without a file")
+
+
 @app.command("benchmark")
 @locked(_benchmark_root)
 def benchmark_command(

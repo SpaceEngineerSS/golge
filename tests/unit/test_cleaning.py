@@ -161,3 +161,30 @@ def test_a_segment_with_nonpositive_flux_is_dropped_whole() -> None:
     assert not result.good[second].any()
     assert result.good[~second].mean() > 0.9
     assert result.removed["segment_nonpositive"] == pytest.approx(second.mean())
+
+
+def test_cotrend_sample_thinning_and_choice() -> None:
+    from golge.cotrend.sample import choose, thin  # noqa: PLC0415
+
+    rows = [
+        {"tic_id": t, "ra_deg": 0.0, "dec_deg": 0.0, "sector": s, "obsid": f"{t}-{s}", "field": "f"}
+        for t in range(1, 41)
+        for s in (61, 62)
+    ]
+    candidates = pd.DataFrame(rows)
+    thinned = thin(candidates, 30, exclude={1, 2, 3}, seed=1)
+    assert thinned["tic_id"].nunique() == 30
+    assert not set(thinned["tic_id"]) & {1, 2, 3}
+    ccds = pd.DataFrame(
+        [
+            {"tic_id": t, "sector": s, "camera": 4, "ccd": 2 if t % 3 else 1}
+            for t in range(1, 41)
+            for s in (61, 62)
+        ]
+    )
+    field = {"sectors": [61, 62], "second_ccd_sectors": [61]}
+    picked = choose(thinned, ccds, field, cap=10, seed=1)
+    per = picked.groupby(["sector", "camera", "ccd"]).size().to_dict()
+    assert per[(61, 4, 2)] == 10
+    assert per[(61, 4, 1)] <= 10
+    assert (62, 4, 1) not in per

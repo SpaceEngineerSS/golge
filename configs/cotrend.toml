@@ -1,0 +1,70 @@
+# Ensemble cotrending for QLP (ADR 0004, Phase 3 plan P3.0b).
+#
+# Stage 1 sample: chosen fields where the basis is built, the minimum number of
+# stars per CCD-sector is measured by subsampling, and depth retention is
+# tested. Stage 2 (later) downloads that minimum for every CCD-sector holding
+# a campaign QLP star.
+
+[sample]
+seed = 20261104
+# QLP stars are drawn from a cone around each field centre, per sector. The
+# camera and CCD of each candidate come from TESScut (golge.data.mast.
+# observed_ccds), one query per star, so the candidates are first thinned to
+# candidates_per_field stars.
+# A 3 deg cone returned 30,221 QLP stars for two sectors of field_ra150 in
+# 168 s (2026-11-04); 1.5 deg (a quarter of the area) is ample for the cap.
+cone_radius_deg = 1.5
+candidates_per_field = 900
+# Stars kept per CCD-sector. Large enough for the subsampling ladder (up to
+# 160 stars plus held-out stars); 300 x 35 CCD-sectors is about 10,500 files,
+# about 6 GB at 0.71 MB per Sector 56+ QLP file (measured on the pilot cache).
+cap_per_ccd_sector = 300
+# Campaign stars (pilot, benchmark) never enter a basis, so a basis cannot
+# contain the transits of the stars it corrects.
+exclude_campaigns = ["pilot", "benchmark"]
+
+# Fields, chosen deliberately (2026-11-04). For each listed sector the most
+# populated CCD of the field is kept; ``second_ccd_sectors`` also keep the
+# second most populated one.
+
+[[field]]
+# Southern continuous viewing zone, the pilot's affected CCD (camera 4, CCD 2)
+# and its shared QLP systematic (docs/reports/p2-far.md).
+name = "south_cvz"
+ra_deg = 90.0
+dec_deg = -66.6
+sectors = [61, 62, 63, 64, 65, 66, 67, 68, 69, 87, 88, 89, 90, 93, 94, 95, 96]
+second_ccd_sectors = [61, 62, 63, 64, 65, 66]
+# The cone sits where camera 4's four CCDs meet, so each CCD gets about a
+# quarter of the candidates; 1500 keeps about 375 on CCD 2.
+candidates = 1500
+
+[[field]]
+# Northern continuous viewing zone, camera 4, CCD 2 (TESScut, 2026-11-04).
+name = "north_cvz"
+ra_deg = 270.0
+dec_deg = 66.56
+sectors = [56, 57, 58, 59, 60, 80]
+second_ccd_sectors = []
+
+[[field]]
+# Pilot QLP cluster, one Cycle 1-4 sector (QLP FIPHOT) and one Cycle 5-8.
+name = "field_ra20"
+ra_deg = 20.1
+dec_deg = 49.9
+sectors = [17, 58]
+second_ccd_sectors = []
+
+[[field]]
+name = "field_ra330"
+ra_deg = 330.2
+dec_deg = -40.0
+sectors = [1, 68]
+second_ccd_sectors = []
+
+[[field]]
+name = "field_ra150"
+ra_deg = 149.9
+dec_deg = -45.0
+sectors = [9, 62]
+second_ccd_sectors = []
