@@ -888,7 +888,12 @@ def cotrend_sample_command() -> None:
             exclude,
             int(sample_cfg["seed"]) + index,
         )
-        ccds = lookup_ccds(thinned, root / "ccd_lookup.parquet", pause)
+        ccds = lookup_ccds(
+            thinned,
+            root / "ccd_lookup.parquet",
+            pause,
+            int(load_config("runtime")["cotrend"]["lookup_threads"]),
+        )
         picked = choose(
             thinned,
             ccds,

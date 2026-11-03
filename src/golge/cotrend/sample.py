@@ -66,36 +66,45 @@ def thin(candidates: pd.DataFrame, n_stars: int, exclude: Iterable[int], seed: i
     return candidates[candidates["tic_id"].astype(int).isin(kept)]
 
 
-def lookup_ccds(stars: pd.DataFrame, path: Path, pause_s: float) -> pd.DataFrame:
+def _placements(star: tuple[int, float, float], pause_s: float) -> pd.DataFrame:
+    tic, ra, dec = star
+    started = time.monotonic()
+    placements = mast.observed_ccds(ra, dec)
+    time.sleep(max(0.0, pause_s - (time.monotonic() - started)))
+    return pd.DataFrame(
+        [{"tic_id": tic, "sector": s, "camera": c, "ccd": d} for s, c, d in placements]
+        or [{"tic_id": tic, "sector": -1, "camera": -1, "ccd": -1}]
+    )
+
+
+def lookup_ccds(stars: pd.DataFrame, path: Path, pause_s: float, threads: int = 1) -> pd.DataFrame:
     """Return (tic_id, sector, camera, ccd) for the stars, querying only new ones.
 
-    Results are appended to ``path`` after every star, so the step resumes.
+    Queries run in ``threads`` parallel threads; results are appended to
+    ``path`` every 25 stars, so the step resumes.
     """
-    done = (
-        pd.read_parquet(path)
-        if path.is_file()
-        else pd.DataFrame(columns=["tic_id", "sector", "camera", "ccd"])
-    )
+    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
+    columns = ["tic_id", "sector", "camera", "ccd"]
+    done = pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=columns)
     seen = {int(t) for t in done["tic_id"]} if len(done) else set()
-    rows = [done] if len(done) else []
     unique = stars.drop_duplicates("tic_id")
-    for tic, ra, dec in zip(
-        unique["tic_id"].to_numpy(dtype=int),
-        unique["ra_deg"].to_numpy(dtype=float),
-        unique["dec_deg"].to_numpy(dtype=float),
-        strict=True,
-    ):
-        if int(tic) in seen:
-            continue
-        started = time.monotonic()
-        placements = mast.observed_ccds(float(ra), float(dec))
-        found = pd.DataFrame(
-            [{"tic_id": int(tic), "sector": s, "camera": c, "ccd": d} for s, c, d in placements]
-            or [{"tic_id": int(tic), "sector": -1, "camera": -1, "ccd": -1}]
+    todo = [
+        (int(t), float(ra), float(dec))
+        for t, ra, dec in zip(
+            unique["tic_id"].to_numpy(dtype=int),
+            unique["ra_deg"].to_numpy(dtype=float),
+            unique["dec_deg"].to_numpy(dtype=float),
+            strict=True,
         )
-        rows.append(found)
-        pd.concat(rows, ignore_index=True).to_parquet(path, index=False)
-        time.sleep(max(0.0, pause_s - (time.monotonic() - started)))
+        if int(t) not in seen
+    ]
+    rows = [done] if len(done) else []
+    with ThreadPoolExecutor(max_workers=max(1, threads)) as pool:
+        for index, found in enumerate(pool.map(lambda s: _placements(s, pause_s), todo), 1):
+            rows.append(found)
+            if index % 25 == 0 or index == len(todo):
+                pd.concat(rows, ignore_index=True).to_parquet(path, index=False)
     return pd.concat(rows, ignore_index=True) if rows else done
 
 

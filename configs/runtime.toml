@@ -30,3 +30,9 @@ workers = 2
 # Minimum pause between stars when fetching from MAST, to keep the request
 # rate modest. Operational only.
 mast_min_interval_s = 1.0
+
+[cotrend]
+# Parallel TESScut queries for the cotrending sample's CCD lookup. One thread
+# took about 3.3 s per star (2026-11-04); four keep the request rate near one
+# per second per thread. Operational only.
+lookup_threads = 4
