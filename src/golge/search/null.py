@@ -1,0 +1,198 @@
+"""Null realizations for the false-alarm rates: many per star, one detrend each.
+
+A realization rearranges the star's search-pass residuals so that no real
+signal stays where it was, then runs the single-event search, the masked
+pass, duo pairing and (for the first ``periodic_realizations``) the periodic
+search, exactly as for the observed light curve. Detrending does not depend
+on the realization, so it is done once per star.
+
+Families (``configs/search.toml`` [far]):
+
+- ``shuffle``: within each sector the orbits are put in random order and each
+  orbit's residuals are rolled by a random offset, then laid back on the
+  sector's cadences in time order. Dips keep their shape but move, and the
+  time coherence between orbits is broken (a TESS analogue of the scrambling
+  of Thompson et al. 2018, Sec. II.3.2).
+- ``inverted``: the same rearrangement of the inverted residuals (2 - f), so
+  true dips become bumps (Thompson et al. 2018, Sec. II.3.2).
+
+Realizations of one star share its noise and its systematics, so they are not
+independent of each other; the false-alarm report gives a star-bootstrap
+interval for that reason as well as the Poisson interval.
+"""
+
+import json
+import time as clock
+from collections.abc import Mapping
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from golge.config import load_config
+from golge.detrend.biweight import detrend
+from golge.detrend.masks import build_masks, orbit_ids
+from golge.detrend.window import windows_by_duration
+from golge.search import single
+from golge.search.periodic import seasons
+from golge.search.pipeline import (
+    Detection,
+    _base,
+    _duos,
+    _periodic,
+    _t14_max,
+    masked_pass,
+    search_pass,
+    sector_spans_btjd,
+    star_windows,
+    stellar_parameters,
+)
+from golge.search.stitch import StarLightCurve, load_star
+
+FAMILIES = ("shuffle", "inverted")
+
+
+def scramble(lc: StarLightCurve, detrended: np.ndarray, seed: int, gap_days: float) -> np.ndarray:
+    """Return residuals with orbits shuffled and rolled within each sector."""
+    rng = np.random.default_rng(seed)
+    out = np.full(detrended.shape, np.nan)
+    for value in np.unique(lc.sector):
+        idx = np.flatnonzero((lc.sector == value) & np.isfinite(detrended))
+        if idx.size < 2:  # noqa: PLR2004
+            out[idx] = detrended[idx]
+            continue
+        orbit = orbit_ids(lc.time[idx], gap_days)
+        blocks = [detrended[idx[orbit == o]] for o in np.unique(orbit)]
+        rolled = [np.roll(b, int(rng.integers(0, b.size))) for b in blocks]
+        order = rng.permutation(len(rolled))
+        out[idx] = np.concatenate([rolled[i] for i in order])
+    return out
+
+
+def null_flux(
+    lc: StarLightCurve, detrended: np.ndarray, family: str, seed: int, gap_days: float
+) -> np.ndarray:
+    """Return one realization of a null family."""
+    flux = scramble(lc, detrended, seed, gap_days)
+    if family == "inverted":
+        return 2.0 - flux
+    if family == "shuffle":
+        return flux
+    msg = f"unknown null family {family!r}"
+    raise ValueError(msg)
+
+
+def _detection_rows(detections: list[Detection], realization: int) -> list[dict[str, Any]]:
+    rows = []
+    for d in detections:
+        row: dict[str, Any] = {"realization": realization}
+        row.update({f"search_{k}": v for k, v in asdict(d.search).items()})
+        if d.masked is not None:
+            row.update({f"masked_{k}": v for k, v in asdict(d.masked).items()})
+        rows.append(row)
+    return rows
+
+
+def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
+    """Run every null realization of one family for one star and write the results.
+
+    Parameters
+    ----------
+    job
+        As for ``golge.search.pipeline.search_star``, with ``variant`` the
+        family, plus ``realizations`` and ``periodic_realizations``.
+    """
+    started = clock.perf_counter()
+    detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
+    family, seed = str(job["variant"]), int(job["seed"])
+    out_dir = Path(job["out_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    lc = load_star(
+        Path(job["lightcurve_dir"]), int(job["tic_id"]), search_cfg["stitch"]["priority"]
+    )
+    stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
+    t14_max = _t14_max(stellar, detrend_cfg["window"])
+    veto = {int(k): [tuple(v) for v in values] for k, values in job.get("veto", {}).items()}
+    masks = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto)
+    durations = single.duration_grid(search_cfg["single"], t14_max)
+    windows = windows_by_duration(durations, lc.product_by_sector(), detrend_cfg["window"])
+    raw_by_duration = search_pass(lc, masks.good, windows)
+    per_star = star_windows(lc, t14_max, detrend_cfg["window"])
+    periodic_raw = detrend(lc.time, lc.flux, masks.good, lc.sector, per_star)
+    gap = float(detrend_cfg["masks"]["orbit_gap_days"])
+    spans = sector_spans_btjd(load_config("tess_sectors"))
+    season_list = seasons(
+        {s: spans[s][0] for s in lc.sectors() if s in spans},
+        float(search_cfg["stitch"]["season_gap_days"]),
+    )
+    season_of = {s: i for i, group in enumerate(season_list) for s in group}
+    threshold = float(search_cfg["single"]["snr_threshold"])
+    base = _base(lc, family, str(job["config_hash"]))
+    t_prepared = clock.perf_counter()
+
+    events_rows: list[dict[str, Any]] = []
+    detection_rows: list[dict[str, Any]] = []
+    periodic_rows: list[dict[str, Any]] = []
+    duo_rows: list[dict[str, Any]] = []
+    for r in range(int(job["realizations"])):
+        r_seed = seed + 1_000_003 * r
+        flux_by_duration = [null_flux(lc, f, family, r_seed, gap) for f in raw_by_duration]
+        context: dict[str, Any] = {
+            "spans": spans,
+            "search_cfg": search_cfg,
+            "masked_cfg": detrend_cfg["masked"],
+            "stellar": stellar,
+            "base": base,
+            "durations": durations,
+            "flux_by_duration": flux_by_duration,
+            "season_of": season_of,
+            "width_factor": float(detrend_cfg["masked"]["width_factor"]),
+        }
+        events = single.search(lc, flux_by_duration, durations, windows, search_cfg["single"])
+        events_rows.extend({**asdict(e), "realization": r} for e in events)
+        detections = []
+        for event in (e for e in events if e.snr >= threshold):
+            index = durations.index(event.duration_days)
+            flats = (raw_by_duration[index], flux_by_duration[index])
+            detections.append(Detection(event, masked_pass(lc, masks.good, flats, event, context)))
+        detection_rows.extend(_detection_rows(detections, r))
+        duo_rows.extend(
+            {
+                "realization": r,
+                "n_aliases_surviving": row["n_aliases_surviving"],
+                "depth_z": row["depth_z"],
+                "duration_z": row["duration_z"],
+                "snr": row["snr"],
+                "products": list(row["products"]),
+            }
+            for row in _duos(lc, detections, job, context)
+        )
+        if r < int(job["periodic_realizations"]):
+            flux = null_flux(lc, periodic_raw, family, r_seed, gap)
+            periodic_rows.extend(
+                {**asdict(result), "season": list(result.season), "realization": r}
+                for result in _periodic(lc, flux, season_list, context)
+            )
+    stem = f"tic{lc.tic_id}"
+    for name, rows in (
+        ("events", events_rows),
+        ("detections", detection_rows),
+        ("periodic", periodic_rows),
+        ("duos", duo_rows),
+    ):
+        pd.DataFrame(rows).to_parquet(out_dir / f"{stem}_{name}.parquet", index=False)
+    finished = clock.perf_counter()
+    summary = {
+        "tic_id": lc.tic_id,
+        "family": family,
+        "config_hash": job["config_hash"],
+        "realizations": int(job["realizations"]),
+        "periodic_realizations": int(job["periodic_realizations"]),
+        "products_searched": sorted(set(lc.product_by_sector().values())),
+        "season_of": {str(k): v for k, v in season_of.items()},
+        "seconds": {"prepare": t_prepared - started, "total": finished - started},
+    }
+    (out_dir / f"{stem}_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary

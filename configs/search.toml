@@ -88,9 +88,19 @@ prune_min_coverage = 0.7
 prune_n_sigma = 3.0
 
 [far]
-# Target: 0.01 false single events per star (decided 2026-11-03).
+# Target: 0.01 false single events per star (decided 2026-11-03), shared
+# equally among products (golge.search.far.product_targets).
 target_per_star = 0.01
-variants = ["inverted", "orbit_shift"]
+# Null families and realizations (golge.search.null). At least 2000
+# star-equivalents per product were asked for (decided 2026-11-03); the
+# smallest product in the pilot, TESS-SPOC, has 16 stars, so 125 realizations
+# per family. Periodic search costs about 2 s per realization; 12 per family
+# give 89 * 12 = 1068 star-equivalents per family, 2136 in all.
+families = ["shuffle", "inverted"]
+realizations = 125
+periodic_realizations = 12
+min_star_equivalents = 2000
+bootstrap = 1000
 seed = 20261103
 
 [benchmark]

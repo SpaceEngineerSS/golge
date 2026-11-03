@@ -545,36 +545,131 @@ def _gather(root: Path, variants: list[str], suffix: str) -> pd.DataFrame:
 
 
 @app.command("far")
-def far_command() -> None:
-    """Search the null variants of every pilot star and write the false-alarm curves."""
-    from golge.search.far import choose_threshold, far_curve  # noqa: PLC0415
-    from golge.search.pipeline import search_star  # noqa: PLC0415
+def far_command(
+    *,
+    analyse_only: Annotated[
+        bool, typer.Option(help="Recompute the curves from existing null searches.")
+    ] = False,
+) -> None:
+    """Search null realizations of every pilot star and write the false-alarm curves."""
+    from golge.search.null import far_star  # noqa: PLC0415
 
     root = campaign_dir(load_config("selection")["sample"]["name"])
-    cfg = load_config("search")
-    variants = list(cfg["far"]["variants"])
-    record_run(root, "far")
-    jobs = _search_jobs(root, variants)
-    run_jobs(
-        search_star,
-        jobs,
-        root / "manifest.duckdb",
-        int(load_config("runtime")["campaign"]["workers"]),
-    )
-    n_stars = {v: len(list((root / "search" / v).glob("tic*_summary.json"))) for v in variants}
-    target = float(cfg["far"]["target_per_star"])
-    single_curve = far_curve(
-        _gather(root, variants, "events"), "snr", np.round(np.arange(5.0, 20.01, 0.1), 2), n_stars
-    )
-    periodic_curve = far_curve(
-        _gather(root, variants, "periodic"), "sde", np.round(np.arange(5.0, 30.01, 0.1), 2), n_stars
-    )
-    for name, curve in (("far_single", single_curve), ("far_periodic", periodic_curve)):
-        curve.to_parquet(root / f"{name}.parquet", index=False)
+    far_cfg = load_config("search")["far"]
+    families = list(far_cfg["families"])
+    record_run(root, "far" + (" --analyse-only" if analyse_only else ""))
+    if not analyse_only:
+        jobs = search_jobs(root, _selected(root), families, step="far")
+        for job in jobs:
+            family = str(job["variant"])
+            job["out_dir"] = str(root / "far" / family)
+            job["seed"] = int(job["seed"]) + 7919 * families.index(family)
+            job["realizations"] = int(far_cfg["realizations"])
+            job["periodic_realizations"] = int(far_cfg["periodic_realizations"])
+        outcomes = run_jobs(
+            far_star,
+            jobs,
+            root / "manifest.duckdb",
+            int(load_config("runtime")["campaign"]["workers"]),
+        )
+        failed = [o for o in outcomes if o["status"] != "done"]
+        typer.echo(f"{len(jobs)} jobs, {len(outcomes)} run now, {len(failed)} failed")
+    _far_report(root, families)
+
+
+def _far_frames(root: Path, family: str, suffix: str) -> pd.DataFrame:
+    frames = []
+    for path in sorted((root / "far" / family).glob(f"tic*_{suffix}.parquet")):
+        frame = pd.read_parquet(path)
+        frame["tic_id"] = int(path.name.split("_")[0][3:])
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["tic_id"])
+
+
+def _write_far(root: Path, frames: dict[str, pd.DataFrame]) -> None:
+    for name, frame in frames.items():
+        frame.to_parquet(root / f"{name}.parquet", index=False)
         digest = hashlib.sha256((root / f"{name}.parquet").read_bytes()).hexdigest()
-        chosen_threshold = choose_threshold(curve, target)
-        typer.echo(f"{name}: threshold {chosen_threshold} at target {target}; sha256 {digest}")
-    typer.echo(f"stars per variant: {n_stars}")
+        typer.echo(f"{name}.parquet sha256 {digest}")
+
+
+def _far_report(root: Path, families: list[str]) -> None:
+    from golge.search.far import (  # noqa: PLC0415
+        duo_pairs,
+        product_targets,
+        rate_curve,
+    )
+
+    search_cfg = load_config("search")
+    far_cfg = search_cfg["far"]
+    boot, seed = int(far_cfg["bootstrap"]), int(far_cfg["seed"])
+    summaries = {
+        int(json.loads(p.read_text(encoding="utf-8"))["tic_id"]): json.loads(
+            p.read_text(encoding="utf-8")
+        )
+        for p in (root / "far" / families[0]).glob("tic*_summary.json")
+    }
+    star_products = {t: s["products_searched"] for t, s in summaries.items()}
+    target = product_targets(star_products, float(far_cfg["target_per_star"]))
+    snr_grid = np.round(np.arange(5.0, 40.01, 0.1), 2)
+    sde_grid = np.round(np.arange(5.0, 60.01, 0.1), 2)
+    single_rows, periodic_rows, duo_rows = [], [], []
+    chosen: dict[str, float] = {}
+    for product in ("TESS-SPOC", "QLP", "TGLC"):
+        curves = []
+        for family in families:
+            events = _far_frames(root, family, "events")
+            reals = {
+                t: json.loads((root / "far" / family / f"tic{t}_summary.json").read_text())[
+                    "realizations"
+                ]
+                for t, p in star_products.items()
+                if product in p
+            }
+            exposure = pd.Series(reals, dtype=float)
+            values = events[events["product"] == product].rename(columns={"snr": "value"})
+            curve = rate_curve(values, exposure, snr_grid, boot, seed)
+            curve["family"], curve["product"] = family, product
+            curves.append(curve)
+        both = pd.concat(curves, ignore_index=True)
+        adopted = both.groupby("threshold")["rate"].max()
+        passing = adopted[adopted <= target]
+        chosen[product] = float(passing.index.min()) if len(passing) else float("nan")
+        single_rows.append(both)
+    for family in families:
+        periodic = _far_frames(root, family, "periodic").rename(columns={"sde": "value"})
+        exposure = pd.Series(
+            {t: s["periodic_realizations"] for t, s in summaries.items()}, dtype=float
+        )
+        curve = rate_curve(periodic, exposure, sde_grid, boot, seed)
+        curve["family"] = family
+        periodic_rows.append(curve)
+        detections = _far_frames(root, family, "detections")
+        season_of = {
+            t: {int(k): int(v) for k, v in s["season_of"].items()} for t, s in summaries.items()
+        }
+        pairs = duo_pairs(detections, season_of, search_cfg["single"], search_cfg["duo"])
+        pairs.to_parquet(root / f"far_duo_pairs_{family}.parquet", index=False)
+        exposure = pd.Series({t: s["realizations"] for t, s in summaries.items()}, dtype=float)
+        curve = rate_curve(pairs, exposure, snr_grid, boot, seed)
+        curve["family"] = family
+        at_chosen = pairs[
+            (pairs["snr_1"] >= pairs["product_1"].map(chosen))
+            & (pairs["snr_2"] >= pairs["product_2"].map(chosen))
+        ]
+        curve["rate_at_chosen_single_thresholds"] = len(at_chosen) / float(exposure.sum())
+        duo_rows.append(curve)
+    single = pd.concat(single_rows, ignore_index=True)
+    periodic = pd.concat(periodic_rows, ignore_index=True)
+    duo = pd.concat(duo_rows, ignore_index=True)
+    adopted_sde = periodic.groupby("threshold")["rate"].max()
+    passing_sde = adopted_sde[adopted_sde <= float(far_cfg["target_per_star"])]
+    sde_threshold = float(passing_sde.index.min()) if len(passing_sde) else float("nan")
+    _write_far(root, {"far_single": single, "far_periodic": periodic, "far_duo": duo})
+    typer.echo(f"per-product single-event target {target:.5f} per star-equivalent")
+    for product, threshold in chosen.items():
+        typer.echo(f"  {product}: SNR threshold {threshold}")
+    typer.echo(f"periodic SDE threshold {sde_threshold} at {far_cfg['target_per_star']} per star")
 
 
 @app.command("veto")
