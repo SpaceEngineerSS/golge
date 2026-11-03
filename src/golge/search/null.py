@@ -33,7 +33,7 @@ import pandas as pd
 
 from golge.config import load_config
 from golge.detrend.biweight import detrend
-from golge.detrend.masks import build_masks, orbit_ids
+from golge.detrend.masks import orbit_ids
 from golge.detrend.window import windows_by_duration
 from golge.search import single
 from golge.search.periodic import seasons
@@ -44,6 +44,7 @@ from golge.search.pipeline import (
     _periodic,
     _t14_max,
     masked_pass,
+    prepare_light_curve,
     search_pass,
     sector_spans_btjd,
     star_windows,
@@ -118,8 +119,7 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
     )
     stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
     t14_max = _t14_max(stellar, detrend_cfg["window"])
-    veto = {int(k): [tuple(v) for v in values] for k, values in job.get("veto", {}).items()}
-    masks = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto)
+    lc, masks, cotrend_context = prepare_light_curve(lc, job, detrend_cfg)
     durations = single.duration_grid(search_cfg["single"], t14_max)
     windows = windows_by_duration(durations, lc.product_by_sector(), detrend_cfg["window"])
     raw_by_duration = search_pass(lc, masks.good, windows)
@@ -156,6 +156,7 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
             "flux_by_duration": flux_by_duration,
             "season_of": season_of,
             "width_factor": float(detrend_cfg["masked"]["width_factor"]),
+            **cotrend_context,
         }
         events = single.search(lc, flux_by_duration, durations, windows, search_cfg["single"])
         if events:

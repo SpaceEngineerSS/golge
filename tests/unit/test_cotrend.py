@@ -74,3 +74,27 @@ def test_study_finds_two_components_and_a_minimum() -> None:
     kept = retention(TIME, build, flux[50:], ("pca", 2), cfg)
     assert set(kept["arm"]) == {"none", "unmasked", "masked"}
     assert kept["synthetic"].all()
+
+
+def test_apply_corrects_a_sector_and_round_trips_a_basis(tmp_path: object) -> None:
+    from pathlib import Path  # noqa: PLC0415
+
+    from golge.cotrend.apply import bases_digest, cotrend_sector, load_bases, save_basis  # noqa: PLC0415
+
+    directory = Path(str(tmp_path))
+    vectors = TRENDS / np.sqrt(np.mean(TRENDS**2, axis=1))[:, None]
+    save_basis(directory, (61, 4, 2), TIME, vectors, {"method": "pca", "k": 2})
+    bases = load_bases(directory)
+    assert set(bases) == {(61, 4, 2)}
+    assert len(bases_digest(directory)) == 64
+    star = 1 + np.array([1.5, 0.5]) @ TRENDS + RNG.normal(0, 1e-3, TIME.size)
+    transit = np.abs(TIME - 13.0) < 0.25
+    star[transit] -= 2e-3
+    good = np.ones(TIME.size, dtype=bool)
+    corrected, _ = cotrend_sector(
+        star, TIME, good, bases[(61, 4, 2)], exclude=np.abs(TIME - 13.0) < 0.5
+    )
+    outside = ~(np.abs(TIME - 13.0) < 0.5)
+    assert np.std(corrected[outside]) == pytest.approx(1e-3, rel=0.15)
+    depth = np.median(corrected[outside]) - np.mean(corrected[transit])
+    assert depth == pytest.approx(2e-3, rel=0.15)

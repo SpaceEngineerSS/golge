@@ -378,6 +378,21 @@ def masked_pass(
     with np.errstate(invalid="ignore", divide="ignore"):
         pseudo = flat[members] * lc.flux[members] / raw_flat[members]
     half_width = 0.5 * float(context["masked_cfg"]["width_factor"]) * event.duration_days
+    if int(event.sector) in context.get("cotrended", []):
+        # Redo the cotrend fit with the event excluded, as the masked detrend does.
+        from golge.cotrend.apply import cotrend_sector  # noqa: PLC0415
+
+        key = (int(event.sector), *context["placements"][int(event.sector)])
+        raw = np.asarray(context["raw_flux"])[members]
+        masked_flux, _ = cotrend_sector(
+            raw,
+            lc.time[members],
+            good[members],
+            context["bases"][key],
+            exclude=np.abs(lc.time[members] - event.t0_btjd) < half_width,
+        )
+        with np.errstate(invalid="ignore", divide="ignore"):
+            pseudo = pseudo * masked_flux / lc.flux[members]
     time = lc.time[members]
     ok = good[members] & np.isfinite(pseudo)
     flux = local_masked_flux(
@@ -523,6 +538,35 @@ def _write_outputs(
     periodic_frame.to_parquet(stem.with_name(f"{stem.name}_periodic.parquet"), index=False)
 
 
+def prepare_light_curve(
+    lc: StarLightCurve, job: Mapping[str, Any], detrend_cfg: Mapping[str, Any]
+) -> tuple[StarLightCurve, Any, dict[str, Any]]:
+    """Return the cleaned (and, when enabled, cotrended) light curve, its masks and context.
+
+    The context carries what the masked pass needs to redo the cotrend fit
+    with an event excluded: the uncotrended flux, the bases and placements,
+    and the cotrended sectors.
+    """
+    veto = {int(k): [tuple(v) for v in values] for k, values in job.get("veto", {}).items()}
+    masks = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto)
+    apply_cfg = load_config("cotrend")["apply"]
+    extra: dict[str, Any] = {"cotrended": [], "raw_flux": lc.flux}
+    if not apply_cfg["enabled"]:
+        return lc, masks, extra
+    from golge.campaign.store import campaign_dir  # noqa: PLC0415
+    from golge.cotrend.apply import cotrend, load_bases  # noqa: PLC0415
+
+    bases = load_bases(campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"])
+    placements = {int(k): (int(v[0]), int(v[1])) for k, v in job.get("placements", {}).items()}
+    flux, done = cotrend(lc, masks.good, bases, placements, list(apply_cfg["products"]))
+    if not done:
+        return lc, masks, extra
+    cotrended = lc.with_flux(flux, synthetic=lc.synthetic)
+    masks = build_masks(cotrended, detrend_cfg["masks"], detrend_cfg["outliers"], veto)
+    extra.update({"cotrended": done, "bases": bases, "placements": placements})
+    return cotrended, masks, extra
+
+
 def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     """Search one star in one variant and write its outputs.
 
@@ -549,8 +593,7 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     )
     stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
     t14_max = _t14_max(stellar, detrend_cfg["window"])
-    veto = {int(k): [tuple(v) for v in values] for k, values in job.get("veto", {}).items()}
-    masks = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto)
+    lc, masks, cotrend_context = prepare_light_curve(lc, job, detrend_cfg)
     durations = single.duration_grid(search_cfg["single"], t14_max)
     windows = windows_by_duration(durations, lc.product_by_sector(), detrend_cfg["window"])
     raw_by_duration = search_pass(lc, masks.good, windows)
@@ -581,6 +624,7 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "flux_by_duration": flux_by_duration,
         "season_of": {s: i for i, group in enumerate(season_list) for s in group},
         "width_factor": width_factor,
+        **cotrend_context,
     }
     periodic = _periodic(lc, periodic_flux, season_list, context)
     t_periodic = clock.perf_counter()

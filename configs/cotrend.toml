@@ -104,3 +104,13 @@ retention_stars = 20
 retention_hours = [2.0, 6.0, 12.0, 24.0, 40.0]
 injected_depth = 0.005
 max_retention_loss = 0.05
+
+[apply]
+# Cotrending in the search (golge.cotrend.apply). Off until ADR 0004 is
+# accepted on the stage 1 study and the recalibrated false-alarm rates
+# (Phase 3 plan, exit criteria). Bases live in <data>/campaigns/cotrend/bases
+# and are part of the search hash when present.
+enabled = false
+products = ["QLP"]
+bases_campaign = "cotrend"
+bases_dir = "bases"

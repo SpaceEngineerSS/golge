@@ -82,6 +82,13 @@ def search_jobs(
     if veto_path.is_file():
         veto_sha = hashlib.sha256(veto_path.read_bytes()).hexdigest()
         digest = hashlib.sha256(f"{digest}|veto:{veto_sha}".encode()).hexdigest()
+    apply_cfg = load_config("cotrend")["apply"]
+    if apply_cfg["enabled"]:
+        from golge.campaign.store import campaign_dir  # noqa: PLC0415
+        from golge.cotrend.apply import bases_digest  # noqa: PLC0415
+
+        bases = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
+        digest = hashlib.sha256(f"{digest}|bases:{bases_digest(bases)}".encode()).hexdigest()
     stellar = stellar_table(root, [int(t) for t in selected["tic_id"]]).set_index("ID")
     seed = int(load_config("search")["far"]["seed"])
     jobs: list[dict[str, Any]] = []
@@ -111,6 +118,9 @@ def search_jobs(
                 "veto": intervals_for(
                     veto, [tuple(int(v) for v in c) for c in row.get("observed_ccds", [])]
                 ),
+                "placements": {
+                    int(c[0]): (int(c[1]), int(c[2])) for c in row.get("observed_ccds", [])
+                },
                 "seed": seed + tic,
             }
             for variant in variants
