@@ -112,6 +112,7 @@ def _alias_rows(aliases: Sequence[Alias]) -> list[dict[str, Any]]:
             "pruned": a.pruned,
             "n_constrained_epochs": a.n_constrained,
             "n_unconstrained_epochs": a.n_unconstrained,
+            "n_partial_epochs": a.n_partial,
             "duration_likelihood": a.duration_likelihood,
             "geometric_prior": a.geometric_prior,
             "weight": a.weight,
@@ -160,7 +161,9 @@ def _single_row(
         ),
         "kind": "single",
         "t0_btjd": best.t0_btjd,
-        "t0_err_days": best.duration_days * float(cfg["step_fraction"]) / 2,
+        "t0_err_days": best.t0_err_days
+        if np.isfinite(best.t0_err_days)
+        else best.duration_days * float(cfg["step_fraction"]) / 2,
         "duration_days": best.duration_days,
         "duration_err_days": duration_err(best, float(cfg["step_factor"])),
         "depth": best.depth,
@@ -403,6 +406,7 @@ def masked_pass(
         n_points=int(found["n_points"]),
         sigma_w=found["sigma_w"],
         sigma_r=found["sigma_r"],
+        t0_err_days=found["t0_err_days"],
     )
 
 

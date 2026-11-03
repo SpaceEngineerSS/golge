@@ -145,7 +145,8 @@ def duo_pairs(
     for (tic, realization), group in usable.groupby(["tic_id", "realization"]):
         tic_id = int(float(str(tic)))
         events = [
-            SingleEvent(**{f: row[f"masked_{f}"] for f in fields}) for _, row in group.iterrows()
+            SingleEvent(**{f: row[f"masked_{f}"] for f in fields if f"masked_{f}" in row})
+            for _, row in group.iterrows()
         ]
         search_snr = {
             (float(row["masked_t0_btjd"]), int(row["masked_sector"])): float(row["search_snr"])

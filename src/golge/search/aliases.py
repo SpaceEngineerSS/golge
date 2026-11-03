@@ -1,9 +1,19 @@
 """Period aliases of a duo-transit: enumeration, pruning and weighting.
 
 Two events dT apart allow the periods P_n = dT / n for every n with
-P_n >= p_min_days. An alias is pruned when it predicts a transit inside
-light-curve coverage that shows no such dip. Epochs that fall in sectors with
-FFI coverage but no light curve are counted as unconstrained and never prune.
+P_n >= p_min_days. The alias predicts transits at t_m = t1 + m P_n, which is
+t_m = (1 - m/n) t1 + (m/n) t2, so with independent event-time errors
+sigma_m^2 = (1 - m/n)^2 sigma_1^2 + (m/n)^2 sigma_2^2 (``epoch_sigma``).
+
+An alias is pruned only by an epoch whose timing window, t_m +/- timing_z
+sigma_m extended by half a duration on each side, is covered by the light
+curve to at least prune_min_coverage, and in which no box of the event's
+duration centred anywhere in the window reaches (1 - depth_tolerance) of the
+event depth within prune_n_sigma sigma (sigma with the red-noise term of Pont
+et al. 2006).
+Epochs whose window is only partly covered are counted as constrained in
+place but not in time and never prune; epochs in sectors with FFI coverage
+but no light curve are unconstrained and never prune.
 Surviving aliases are weighted by how well the observed duration matches the
 duration expected from the stellar density (Seager & Mallen-Ornelas 2003;
 the method of Osborn et al. 2016) times the geometric transit probability,
@@ -17,6 +27,7 @@ from typing import Any
 import numpy as np
 
 from golge.detrend.window import t14_days
+from golge.search.noise import red_noise, robust_sigma
 from golge.search.single import box_statistics
 
 
@@ -29,6 +40,7 @@ class Alias:
     pruned: bool
     n_constrained: int
     n_unconstrained: int
+    n_partial: int
     duration_likelihood: float
     geometric_prior: float
     weight: float
@@ -70,6 +82,46 @@ def duration_likelihood(
     return float(np.mean(values)) if values else 0.0
 
 
+def epoch_sigma(m: np.ndarray, n: int, sigmas: tuple[float, float]) -> np.ndarray:
+    """Return the timing uncertainty of the predicted epochs t1 + m (t2 - t1) / n."""
+    ratio = np.asarray(m, dtype=float) / n
+    return np.sqrt((1.0 - ratio) ** 2 * sigmas[0] ** 2 + ratio**2 * sigmas[1] ** 2)
+
+
+def _epoch_test(
+    data: tuple[np.ndarray, np.ndarray, np.ndarray],
+    epoch: tuple[float, float],
+    event: tuple[float, float],
+    noise: tuple[float, float],
+    cfg: Mapping[str, Any],
+) -> str:
+    """Classify one predicted epoch as "prunes", "allows", "partial" or "none"."""
+    t_good, residual, cadence = data
+    centre, sigma_m = epoch
+    duration, depth = event
+    half = float(cfg["timing_z"]) * sigma_m
+    lo, hi = centre - half - duration / 2, centre + half + duration / 2
+    first, last = np.searchsorted(t_good, [lo, hi])
+    if last <= first:
+        return "none"
+    covered = (last - first) * float(np.median(cadence[first:last])) / (hi - lo)
+    if covered < float(cfg["prune_min_coverage"]):
+        return "partial"
+    step = max(duration * float(cfg["scan_step_fraction"]), 1e-4)
+    centres = np.arange(centre - half, centre + half + step / 2, step)
+    mean, count = box_statistics(t_good, residual, centres, duration)
+    sigma_w, sigma_r = noise
+    sigma = np.sqrt(sigma_w**2 / np.maximum(count, 1) + sigma_r**2)
+    usable = count * float(np.median(cadence[first:last])) / duration >= float(
+        cfg["prune_min_coverage"]
+    )
+    if not usable.any():
+        return "partial"
+    reach = -mean[usable] + float(cfg["prune_n_sigma"]) * sigma[usable]
+    needed = (1.0 - float(cfg["depth_tolerance"])) * depth
+    return "allows" if bool(np.any(reach >= needed)) else "prunes"
+
+
 def enumerate_aliases(
     events: tuple[Mapping[str, float], Mapping[str, float]],
     coverage: Mapping[str, np.ndarray],
@@ -82,8 +134,8 @@ def enumerate_aliases(
     Parameters
     ----------
     events
-        The two events: ``t0_btjd``, ``duration_days``, ``duration_err_days``,
-        ``depth``, ``depth_err``.
+        The two events: ``t0_btjd``, ``t0_err_days``, ``duration_days``,
+        ``duration_err_days``, ``depth``, ``depth_err``.
     coverage
         Light-curve coverage: ``time`` and detrended ``flux`` (NaN where
         masked), and ``cadence_days`` per cadence.
@@ -94,12 +146,13 @@ def enumerate_aliases(
     cfg
         The ``[aliases]`` table of ``configs/search.toml``.
     """
-    event1, event2 = events
-    t1, t2 = sorted((event1["t0_btjd"], event2["t0_btjd"]))
+    first_event, second_event = sorted(events, key=lambda e: e["t0_btjd"])
+    t1, t2 = float(first_event["t0_btjd"]), float(second_event["t0_btjd"])
+    sigmas = (float(first_event["t0_err_days"]), float(second_event["t0_err_days"]))
     gap = t2 - t1
-    duration = 0.5 * (event1["duration_days"] + event2["duration_days"])
-    duration_err = max(event1["duration_err_days"], event2["duration_err_days"])
-    depth = 0.5 * (event1["depth"] + event2["depth"])
+    duration = 0.5 * (first_event["duration_days"] + second_event["duration_days"])
+    duration_err = max(first_event["duration_err_days"], second_event["duration_err_days"])
+    depth = 0.5 * (first_event["depth"] + second_event["depth"])
     rp_rs = float(np.sqrt(max(depth, 0.0)))
     time = coverage["time"]
     finite = np.isfinite(coverage["flux"])
@@ -107,37 +160,42 @@ def enumerate_aliases(
     residual = coverage["flux"][finite] - 1.0
     cadence = coverage["cadence_days"][finite]
     spans = list(unconstrained_spans)
-    # The residual scatter is the same for every alias, so it is computed once.
-    sigma_w = (
-        float(1.4826 * np.median(np.abs(residual - np.median(residual))))
-        if residual.size
-        else float("nan")
-    )
+    sigma_w = float(robust_sigma(residual)) if residual.size else float("nan")
+    sigma_r = red_noise(t_good, residual, duration, sigma_w) if residual.size else 0.0
+    noise = (sigma_w, float(sigma_r) if np.isfinite(sigma_r) else 0.0)
     n_max = int(np.floor(gap / float(cfg["p_min_days"])))
     out: list[Alias] = []
     for n in range(1, n_max + 1):
         period = gap / n
-        span = (float(time.min()) - period, float(time.max()) + period)
-        epochs = predicted_epochs(t1, period, *span)
-        epochs = epochs[(np.abs(epochs - t1) > duration) & (np.abs(epochs - t2) > duration)]
-        pruned = False
-        constrained = 0
-        if epochs.size and t_good.size:
-            mean, count = box_statistics(t_good, residual, epochs, duration)
-            index = np.clip(np.searchsorted(t_good, epochs), 0, t_good.size - 1)
-            cov = count * cadence[index] / duration
-            in_data = cov >= float(cfg["prune_min_coverage"])
-            constrained = int(in_data.sum())
-            if constrained:
-                sigma = sigma_w / np.sqrt(np.maximum(count[in_data], 1))
-                measured = -mean[in_data]
-                pruned = bool(np.any(measured < depth - float(cfg["prune_n_sigma"]) * sigma))
+        if t_good.size:
+            m_lo = int(np.floor((float(t_good.min()) - period - t1) / period))
+            m_hi = int(np.ceil((float(t_good.max()) + period - t1) / period))
+        else:
+            m_lo = m_hi = 0
+        ms = np.array([m for m in range(m_lo, m_hi + 1) if m not in (0, n)])
+        epochs = t1 + ms * period
+        sigma_m = epoch_sigma(ms, n, sigmas) if ms.size else np.zeros(0)
+        outcomes = [
+            _epoch_test(
+                (t_good, residual, cadence),
+                (float(e), float(sm)),
+                (duration, depth),
+                noise,
+                cfg,
+            )
+            for e, sm in zip(epochs, sigma_m, strict=True)
+        ]
+        pruned = "prunes" in outcomes
+        constrained = sum(o in ("prunes", "allows") for o in outcomes)
+        partial = outcomes.count("partial")
         unconstrained = sum(
             int(np.sum((epochs >= start) & (epochs <= stop))) for start, stop in spans
         )
         likelihood = duration_likelihood((duration, duration_err), period, stellar, rp_rs)
         prior = period ** (-2.0 / 3.0)
-        out.append(Alias(n, period, pruned, constrained, unconstrained, likelihood, prior, 0.0))
+        out.append(
+            Alias(n, period, pruned, constrained, unconstrained, partial, likelihood, prior, 0.0)
+        )
     total = sum(a.duration_likelihood * a.geometric_prior for a in out if not a.pruned)
     return [
         Alias(
@@ -146,6 +204,7 @@ def enumerate_aliases(
             a.pruned,
             a.n_constrained,
             a.n_unconstrained,
+            a.n_partial,
             a.duration_likelihood,
             a.geometric_prior,
             0.0 if a.pruned or total == 0 else a.duration_likelihood * a.geometric_prior / total,

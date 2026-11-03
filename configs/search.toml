@@ -130,9 +130,28 @@ cross_product_depth_frac = 0.1
 [aliases]
 # The niche starts at 20 d (ADR 0001).
 p_min_days = 20.0
-# An alias is pruned when a predicted transit falls in light-curve coverage
-# of at least prune_min_coverage of the event duration and the measured depth
-# there is below the event depth by more than prune_n_sigma.
+# Timing-tolerant pruning (decided 2026-11-04, Phase 3 plan). A predicted
+# epoch t_m = (1 - m/n) t1 + (m/n) t2 has sigma_m^2 = (1 - m/n)^2 sigma_1^2 +
+# (m/n)^2 sigma_2^2, with sigma_1, sigma_2 the event mid-time uncertainties
+# (trapezoid fit in the masked pass, floored at half the box step). An alias
+# is pruned by an epoch only when the light curve covers t_m +/- timing_z *
+# sigma_m, widened by half a duration on each side, to at least
+# prune_min_coverage, and no box of the event's duration centred in that
+# window, at scan steps of scan_step_fraction * duration, reaches the event
+# depth minus prune_n_sigma * sigma (sigma with red noise). timing_z = 3
+# holds the true centre with probability 0.997 for Gaussian timing errors.
+# In Phase 2 the box was measured only at t_m, and 109 of the 115 epochs that
+# pruned published Hawthorn aliases fell years after the events
+# (docs/reports/p2-pilot-search.md).
+timing_z = 3.0
+scan_step_fraction = 0.05
+# A dip at the predicted epoch allows the alias when its box depth reaches
+# (1 - depth_tolerance) of the event depth within prune_n_sigma: the duration
+# grid steps by 1.25, so a box can be up to 25% longer than the transit and
+# measure up to 20% less depth, and the scan step leaves up to 2.5% more. At
+# high SNR a strict depth - 3 sigma test would prune correct aliases for
+# these shape mismatches alone (unit test, 2026-11-04).
+depth_tolerance = 0.25
 prune_min_coverage = 0.7
 prune_n_sigma = 3.0
 

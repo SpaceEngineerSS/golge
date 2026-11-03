@@ -40,6 +40,7 @@ class SingleEvent:
     sigma_w: float
     sigma_r: float
     window_days: float
+    t0_err_days: float = float("nan")
 
 
 def duration_grid(cfg: Mapping[str, Any], t14_max_days: float) -> list[float]:
@@ -143,6 +144,72 @@ def search_sector(
     return trials
 
 
+TRAPEZOID_INGRESS = 0.1
+
+
+def _trapezoid(t: np.ndarray, t0: float, depth: float, duration: float) -> np.ndarray:
+    """Return a trapezoid dip: full depth inside, linear ingress and egress of 10% each."""
+    half = duration / 2
+    edge = max(TRAPEZOID_INGRESS * duration, 1e-6)
+    x = np.abs(t - t0)
+    shape = np.clip((half - x) / edge, 0.0, 1.0)
+    return np.asarray(-depth * shape, dtype=float)
+
+
+def fit_t0(
+    t: np.ndarray,
+    residual: np.ndarray,
+    guess: tuple[float, float, float],
+    noise: tuple[float, float],
+) -> tuple[float, float]:
+    """Return a trapezoid least-squares mid-time and its uncertainty.
+
+    Parameters
+    ----------
+    t, residual
+        Cadences and residual flux (flux - 1) around the event.
+    guess
+        Starting mid-time, duration and depth.
+    noise
+        White and red noise (sigma_w, sigma_r at the event duration).
+
+    Returns
+    -------
+    tuple of float
+        Fitted mid-time and its one-sigma uncertainty, from the fit covariance
+        with the residual scatter, inflated by the red-noise factor
+        sqrt(1 + n sigma_r^2 / sigma_w^2) for n in-transit points; NaN when the
+        fit fails.
+    """
+    from scipy.optimize import least_squares  # noqa: PLC0415
+
+    t0, duration, depth = guess
+    near = np.abs(t - t0) < 1.5 * duration
+    if near.sum() < 5:  # noqa: PLR2004
+        return float("nan"), float("nan")
+    tt, rr = t[near], residual[near]
+
+    def resid(params: np.ndarray) -> np.ndarray:
+        return np.asarray(rr - _trapezoid(tt, params[0], params[1], params[2]), dtype=float)
+
+    try:
+        fit = least_squares(
+            resid,
+            x0=[t0, max(depth, 1e-6), duration],
+            bounds=([t0 - duration, 0.0, 0.5 * duration], [t0 + duration, 1.0, 2.0 * duration]),
+        )
+        jac = fit.jac
+        dof = max(rr.size - 3, 1)
+        variance = float(np.sum(fit.fun**2) / dof)
+        cov = np.linalg.inv(jac.T @ jac) * variance
+    except (ValueError, np.linalg.LinAlgError):
+        return float("nan"), float("nan")
+    sigma_w, sigma_r = noise
+    n_in = int(np.sum(np.abs(tt - fit.x[0]) < fit.x[2] / 2))
+    beta = np.sqrt(1.0 + n_in * sigma_r**2 / sigma_w**2) if sigma_w > 0 else 1.0
+    return float(fit.x[0]), float(np.sqrt(max(cov[0, 0], 0.0)) * beta)
+
+
 def refine(
     sector_data: tuple[np.ndarray, np.ndarray, float],
     event: SingleEvent,
@@ -197,6 +264,16 @@ def refine(
         pick = int(np.flatnonzero(ok)[np.argmax(box["snr"][ok])])
         if best is None or box["snr"][pick] > best["snr"]:
             best = _trial(box, pick, centres, d, noise)
+    if best is not None:
+        # Mid-time uncertainty: trapezoid fit, floored at half the box step.
+        _, err = fit_t0(
+            t,
+            residual,
+            (best["t0_btjd"], best["duration_days"], best["depth"]),
+            (best["sigma_w"], best["sigma_r"]),
+        )
+        floor = 0.5 * float(single_cfg["step_fraction"]) * best["duration_days"]
+        best["t0_err_days"] = max(err, floor) if np.isfinite(err) else floor
     return best
 
 

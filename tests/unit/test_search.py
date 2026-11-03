@@ -15,7 +15,7 @@ from golge.detrend.window import (
     windows_by_duration,
 )
 from golge.search import single
-from golge.search.aliases import enumerate_aliases, predicted_epochs
+from golge.search.aliases import enumerate_aliases, epoch_sigma, predicted_epochs
 from golge.search.noise import red_noise, robust_sigma
 from golge.search.pipeline import Detection, _single_row, promoted
 from golge.search.stitch import StarLightCurve, choose_products, stitch
@@ -109,6 +109,7 @@ def test_alias_enumeration_pruning_and_unconstrained() -> None:
     events = (
         {
             "t0_btjd": 10.0,
+            "t0_err_days": 0.025,
             "duration_days": 0.2,
             "duration_err_days": 0.02,
             "depth": 2e-3,
@@ -116,6 +117,7 @@ def test_alias_enumeration_pruning_and_unconstrained() -> None:
         },
         {
             "t0_btjd": 310.0,
+            "t0_err_days": 0.025,
             "duration_days": 0.2,
             "duration_err_days": 0.02,
             "depth": 2e-3,
@@ -315,3 +317,75 @@ def test_hawthorn_score_uses_the_alias_nearest_the_marginal_period() -> None:
     pruned = [{**a, "pruned": a["n"] != 13} for a in aliases]
     tces = pd.DataFrame([{**tces.iloc[0].to_dict(), "aliases": pruned}])
     assert not score_hawthorn(target, tces, cfg)["published_alias_in_set"]
+
+
+def test_epoch_sigma_matches_a_monte_carlo() -> None:
+    rng = np.random.default_rng(7)
+    sigma_1, sigma_2, n = 0.02, 0.05, 12
+    t1 = 100.0 + rng.normal(0, sigma_1, 200_000)
+    t2 = 700.0 + rng.normal(0, sigma_2, 200_000)
+    ms = np.array([-30, -5, 1, 6, 11, 13, 40])
+    for m in ms:
+        simulated = np.std(t1 + m * (t2 - t1) / n)
+        assert epoch_sigma(np.array([m]), n, (sigma_1, sigma_2))[0] == pytest.approx(
+            simulated, rel=0.01
+        )
+
+
+def _duo_events(err: float) -> tuple[dict[str, float], dict[str, float]]:
+    base = {"duration_days": 0.2, "duration_err_days": 0.02, "depth": 2e-3, "depth_err": 1e-4}
+    return (
+        {**base, "t0_btjd": 10.0, "t0_err_days": err},
+        {**base, "t0_btjd": 410.0, "t0_err_days": err},
+    )
+
+
+def _stellar() -> dict[str, float]:
+    return {
+        "radius_rsun": 1.0,
+        "radius_min_rsun": 0.9,
+        "radius_max_rsun": 1.1,
+        "mass_msun": 1.0,
+        "mass_min_msun": 0.9,
+        "mass_max_msun": 1.1,
+    }
+
+
+def test_a_late_true_transit_does_not_prune_its_alias() -> None:
+    # True period 40 d (n = 10). A later sector at 1000-1027 d holds the transit
+    # at 1010 d, shifted by 2 sigma of the propagated ephemeris.
+    err = 0.03
+    sigma = float(epoch_sigma(np.array([25]), 10, (err, err))[0])
+    t = np.concatenate(
+        [np.arange(0, 27, 0.005), np.arange(400, 427, 0.005), np.arange(1000, 1027, 0.005)]
+    )
+    flux = 1 + RNG.normal(0, 2e-4, t.size)
+    for centre in (10.0, 410.0, 1010.0 + 2 * sigma):
+        flux[np.abs(t - centre) < 0.1] -= 2e-3
+    coverage = {"time": t, "flux": flux, "cadence_days": np.full(t.size, 0.005)}
+    cfg = load_config("search")["aliases"]
+    by_n = {a.n: a for a in enumerate_aliases(_duo_events(err), coverage, [], _stellar(), cfg)}
+    assert not by_n[10].pruned
+    # The same shift tested only at the exact predicted time would have pruned it.
+    exact = {**cfg, "timing_z": 0.0}
+    assert {a.n: a for a in enumerate_aliases(_duo_events(err), coverage, [], _stellar(), exact)}[
+        10
+    ].pruned
+    # n = 15 (26.67 d) predicts a transit at 1023.3 d, inside flat data: pruned.
+    assert by_n[15].pruned
+
+
+def test_a_partly_covered_window_never_prunes() -> None:
+    # Data end 0.05 d after the epoch predicted by n = 20 at 1010 d.
+    t = np.concatenate(
+        [np.arange(0, 27, 0.005), np.arange(400, 427, 0.005), np.arange(1000, 1010.05, 0.005)]
+    )
+    flux = 1 + RNG.normal(0, 2e-4, t.size)
+    for centre in (10.0, 410.0):
+        flux[np.abs(t - centre) < 0.1] -= 2e-3
+    coverage = {"time": t, "flux": flux, "cadence_days": np.full(t.size, 0.005)}
+    cfg = {**load_config("search")["aliases"], "p_min_days": 39.0}
+    by_n = {a.n: a for a in enumerate_aliases(_duo_events(0.03), coverage, [], _stellar(), cfg)}
+    # n = 10 (40 d) predicts 1010 d: its window runs past the end of the data.
+    assert by_n[10].n_partial >= 1
+    assert not by_n[10].pruned

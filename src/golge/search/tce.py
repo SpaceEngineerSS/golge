@@ -6,7 +6,7 @@ from typing import Any
 
 import pyarrow as pa
 
-TCE_SCHEMA_VERSION = 3
+TCE_SCHEMA_VERSION = 4
 
 ALIAS_TYPE = pa.struct(
     [
@@ -15,6 +15,7 @@ ALIAS_TYPE = pa.struct(
         ("pruned", pa.bool_()),
         ("n_constrained_epochs", pa.int32()),
         ("n_unconstrained_epochs", pa.int32()),
+        ("n_partial_epochs", pa.int32()),
         ("duration_likelihood", pa.float64()),
         ("geometric_prior", pa.float64()),
         ("weight", pa.float64()),
