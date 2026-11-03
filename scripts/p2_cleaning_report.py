@@ -34,7 +34,8 @@ def data_fractions(root: Path) -> pd.DataFrame:
     selected = selected[selected["selected"]]
     rows = []
     for tic, ccds in zip(selected["tic_id"], selected["observed_ccds"], strict=True):
-        if not (root / "lightcurves" / f"tic{int(tic)}_points.parquet").is_file():
+        segments = root / "lightcurves" / f"tic{int(tic)}_segments.parquet"
+        if not segments.is_file() or pd.read_parquet(segments).empty:
             continue
         lc = load_star(root / "lightcurves", int(tic), priority)
         if lc.time.size == 0:
