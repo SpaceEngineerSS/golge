@@ -24,6 +24,12 @@ This is the baseline on the Phase 2 pipeline. ADR 0004 (proposed) must improve o
   - `far_single.parquet` sha256 `be571b2cda10ad2cac06847658578cdca557c5fdf639de53d1079e17b55eaf8b`
   - `far_periodic.parquet` sha256 `cd753eef62771d19bb65622d48fb20726353ca153b92dd7871be111dcd41b2c7`
   - `far_duo.parquet` sha256 `f64003fa022db35f02048ed98016f533e83486a9e24b383015c671623e4951dc`
+- **Provenance.** The curves were produced by `golge far --analyse-only` through the output consistency check (`golge.campaign.consistency`, commit `c62ba70`).
+  - 176 per-star outputs come from the final run (config hash `cdab17b40818...`, started 17:39Z). Run IDs were not yet recorded, so they show as "unrecorded".
+  - A superseded run, started 16:55Z and not stopped, overwrote TIC 31604223 in both families. Both jobs were rerun with the final run's seeds, realizations and masked-pass floor (commit `5ed61f0`).
+  - The rerun's outputs are the one documented exception in `configs/run_overrides.toml`.
+  - The checked curves are byte-identical to those of the first analysis: the same three sha256 values above. The rerun reproduced the final run's outputs for that star exactly.
+  - Since then, every writing command takes a run lock (commit `69a52a6`).
 
 ## Single-event FAR per star-equivalent: rate [star-bootstrap 95%]
 
@@ -62,6 +68,43 @@ These are consistency-passing pairs of null events in different seasons. Alias p
 
 - **The duo FAR is not far below target.** At equal SNR it is of the same order as the single-event rate for QLP and TGLC.
 - **So the trade-off case of the P2 instructions does not apply:** a high single-event threshold is not offset by a low duo FAR. No new single-event target is proposed on that ground.
+
+## Duo FAR per product
+
+Null duos that pass all pairing and consistency tests, per star-equivalent of the product. A pair counts for a product when both events are in it.
+
+| Product | Family | SNR 12 | SNR 20 | SNR 40 |
+|---|---|---|---|---|
+| TESS-SPOC (2000) | both | 0 (Poisson upper 0.0018) | 0 (0.0018) | 0 (0.0018) |
+| QLP (4125) | shuffle | 0.428 [boot 0.074-0.949] | 0.076 [0-0.180] | 0.029 [0-0.086] |
+| QLP (4125) | inverted | 1.307 [0.226-2.735] | 0.286 [0.014-0.626] | 0.022 [0-0.058] |
+| TGLC (6250) | shuffle | 0.0002 (1 pair; Poisson 0-0.0009) | 0 (0.0006) | 0 (0.0006) |
+| TGLC (6250) | inverted | 0 (0.0006) | 0 (0.0006) | 0 (0.0006) |
+| Cross-product (1250) | both | 0 (0.0030) | 0 (0.0030) | 0 (0.0030) |
+
+- **TGLC is the trade-off case.** Its single-event FAR does not meet the target at any SNR up to 40, but its duo FAR is already below 0.01 per star at SNR 12.
+  - TGLC data end at Sector 55, so false TGLC events seldom fall in two seasons and pass the consistency tests.
+  - On these numbers the TGLC single-event threshold could be set at the duo level. Changing the target is left to the author.
+- **QLP's duo FAR stays above target at SNR 20.** It approaches the target at SNR 40.
+- Table: `far_duo_by_product.parquet`, from `scripts/p2_far_extras.py`, through the check.
+
+## TIC 241006903 (TGLC) inspection
+
+- **Data.** TGLC light curves for Sectors 17 and 18 only, 1800 s cadence, Tmag 15.6, Teff 5600 K.
+  - It gives 93% of TGLC null events at SNR >= 20, all in Sector 18, 2-3 cadences long, with apparent depths of 680-1000%.
+  - Figure: `docs/reports/figures/p2-tic241006903.png` (`scripts/p2_inspect_star.py`).
+- **Defect.** In the first orbit of Sector 18 the cadences that pass every mask have normalised flux near 0, and 15.6% of them are <= 0.
+  - The masked stray-light cadences (TGLC flag) reach -6 to -7.7.
+  - Dividing by a trend near zero sends the detrended residuals up to about 770, and the null events come from those residuals.
+- **Neighbours** (TIC, within 63 arcsec):
+  - a Tmag 10.8 star at 21.6 arcsec, about one TESS pixel;
+  - six more stars brighter than the target;
+  - in all, the neighbours within 42 arcsec are 119 times the target's flux.
+  - The PSF deblending leaves the target's flux near zero or negative. This is a photometry defect, not the star.
+- **Candidate rule** (not applied). Drop a segment when more than 0.5% of its good cadences have normalised flux <= 0; such a dip is impossible for a star.
+  - It flags six pilot segments: five TGLC Sector 18 segments in this crowded field, including this star, and TIC 36326033 Sector 9.
+  - With it the TGLC FAR becomes 0.161 (SNR 12), 0.052 (SNR 20) and 0.0032 (SNR 30). TGLC then meets the target at SNR 28.3 (bootstrap 0-0.023 there), instead of never.
+  - An alternative star-level rule would use the TIC contamination ratio; it is not cached in the pilot tables.
 
 ## FAR with candidate cuts (no cut applied)
 
@@ -105,10 +148,16 @@ The flag is star-level, so it also removes TESS-SPOC sectors of stars flagged on
   - TGLC FGK: 26 R_earth;
   - TGLC M (3 stars): 9.7 R_earth.
 
-## Thresholds (proposal; decision pending)
+## Thresholds (decided 2026-11-03)
 
-1. **TESS-SPOC: SNR 11.2.** It meets the target with these intervals.
-2. **Periodic: SDE 23.4.** It meets the target with these intervals.
-3. **QLP and TGLC:** the target is not reachable on this pipeline. The Phase 2 baseline records "not reached".
-   - To run the pilot search in Phase 2, a provisional threshold is needed. It would be labelled as not meeting the target and carry its measured rate.
-   - The values are to be decided by the author.
+These are recorded in `configs/search.toml` with the curve hashes (commit `06b4eae`).
+
+| Statistic | Threshold | Status | Adopted rate at threshold |
+|---|---|---|---|
+| Single, TESS-SPOC | SNR 11.2 | calibrated | 0.0030 per star-equivalent (Poisson 0.0011-0.0065; bootstrap 0-0.0090) |
+| Single, QLP | SNR 20 | provisional, target not met | 3.12 per star-equivalent |
+| Single, TGLC | SNR 20 | provisional, target not met | 0.59 per star-equivalent |
+| Periodic | SDE 23.4 | calibrated | 0.0084 per star (Poisson 0.0039-0.0160; bootstrap 0.0009-0.0197) |
+
+- **Detection floor.** Every event at or above SNR 11.2, the lowest calibrated threshold, gets the masked pass and is recorded together with every duo candidate, so results can be rescored at any higher threshold without a new search.
+- **Baseline.** These are the Phase 2 baseline values. ADR 0004 (ensemble cotrending for QLP) must improve on them before the Phase 3 gate.
