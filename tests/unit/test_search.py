@@ -16,7 +16,7 @@ from golge.detrend.window import (
 from golge.search import single
 from golge.search.aliases import enumerate_aliases, predicted_epochs
 from golge.search.noise import red_noise, robust_sigma
-from golge.search.pipeline import Detection, _single_row
+from golge.search.pipeline import Detection, _single_row, promoted
 from golge.search.stitch import StarLightCurve, choose_products, stitch
 from golge.search.tce import table
 
@@ -244,3 +244,19 @@ def test_single_row_labels_both_passes() -> None:
     built = table([row])
     assert built.column("event_measurements").to_pylist()[0][1]["mask_width_days"] == 2.0
     assert built.column("synthetic").to_pylist() == [True]
+
+
+def test_duo_is_promoted_only_when_each_event_passes_its_product_threshold() -> None:
+    def row(snr_1: float, product_1: str, snr_2: float, product_2: str) -> dict[str, object]:
+        return {
+            "event_measurements": [
+                {"pass": "search", "snr": snr_1, "product": product_1},
+                {"pass": "masked", "snr": 99.0, "product": product_1},
+                {"pass": "search", "snr": snr_2, "product": product_2},
+            ]
+        }
+
+    thresholds = {"TESS-SPOC": 11.2, "QLP": 20.0, "TGLC": 20.0}
+    assert promoted(row(12.0, "TESS-SPOC", 21.0, "QLP"), thresholds)
+    assert not promoted(row(12.0, "TESS-SPOC", 19.0, "QLP"), thresholds)
+    assert not promoted(row(11.0, "TESS-SPOC", 30.0, "TGLC"), thresholds)

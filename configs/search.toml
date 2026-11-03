@@ -25,11 +25,25 @@ min_coverage = 0.7
 # Events of different durations within this many durations of each other
 # are one event.
 merge_durations = 1.0
-# Events are kept above record_snr for the false-alarm curves; detections
-# need snr_threshold (calibrated).
+# Events are kept above record_snr for the false-alarm curves.
 record_snr = 5.0
-snr_threshold = 7.0
-snr_threshold_curve_sha256 = ""
+# Events at or above detection_floor_snr get the masked pass and are recorded
+# as detections (tic*_detections.parquet), so results can be scored at any
+# threshold above it without a new search. It is the lowest calibrated
+# threshold below.
+detection_floor_snr = 11.2
+# Detection thresholds per product, from the Phase 2 false-alarm curves
+# (docs/reports/p2-far.md; decided 2026-11-03). TESS-SPOC 11.2 meets the
+# target of 0.01 false single events per star (adopted rate 0.0030 per
+# star-equivalent, Poisson 0.0011-0.0065, star-bootstrap 0-0.0090). QLP and
+# TGLC do not reach the target at any SNR up to 40; 20.0 is provisional, with
+# measured adopted rates of 3.12 (QLP) and 0.59 (TGLC) false single events per
+# star-equivalent at SNR 20. Duo FAR at SNR 20 (pairs passing all pairing and
+# consistency tests): QLP 0.076-0.29, TGLC 0 (Poisson upper 0.0006), TESS-SPOC
+# 0 (upper 0.0018) per star-equivalent.
+snr_threshold = { "TESS-SPOC" = 11.2, QLP = 20.0, TGLC = 20.0 }
+snr_threshold_status = { "TESS-SPOC" = "calibrated", QLP = "provisional", TGLC = "provisional" }
+snr_threshold_curve_sha256 = "be571b2cda10ad2cac06847658578cdca557c5fdf639de53d1079e17b55eaf8b"
 
 [periodic]
 # TLS (Hippke & Heller 2019, A&A 623, A39) per season, P_max = span / 2.
@@ -40,8 +54,12 @@ use_threads = 1
 # Seasons spanning less than this are not searched for periodic signals.
 min_span_days = 4.0
 record_sde = 5.0
-sde_threshold = 9.0
-sde_threshold_curve_sha256 = ""
+# Calibrated on the Phase 2 false-alarm curves (docs/reports/p2-far.md):
+# 0.01 false periodic signals per star is met at SDE 23.4 (adopted inverted
+# rate 0.0084, Poisson 0.0039-0.0160, star-bootstrap 0.0009-0.0197). Hippke &
+# Heller (2019) give SDE about 9 for white noise, recorded for comparison.
+sde_threshold = 23.4
+sde_threshold_curve_sha256 = "cd753eef62771d19bb65622d48fb20726353ca153b92dd7871be111dcd41b2c7"
 
 [veto]
 # Time-clustering veto after the Skye metric of the Kepler DR25 Robovetter

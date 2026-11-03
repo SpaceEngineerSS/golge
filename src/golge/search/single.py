@@ -226,7 +226,7 @@ def search(
     ``flux_by_duration[i]`` is the star's detrended flux for ``durations[i]``
     and ``windows[sector][i]`` the window that produced it. Events are
     returned down to ``record_snr`` so the false-alarm curves can be built;
-    detection applies ``snr_threshold`` downstream.
+    detection applies the per-product ``snr_threshold`` downstream.
     """
     events: list[SingleEvent] = []
     for value in np.unique(lc.sector):

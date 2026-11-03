@@ -474,6 +474,48 @@ def _periodic(
     return out
 
 
+def promoted(row: Mapping[str, Any], thresholds: Mapping[str, float]) -> bool:
+    """Return whether every event of a TCE row passes its product's SNR threshold.
+
+    The search-pass SNR of each event is taken from ``event_measurements``.
+    """
+    return all(
+        float(m["snr"]) >= thresholds[str(m["product"])]
+        for m in row["event_measurements"]
+        if m["pass"] == "search"  # noqa: S105 - a pass label, not a secret
+    )
+
+
+def _write_outputs(
+    stem: Path,
+    tables: Mapping[str, Sequence[Mapping[str, Any]]],
+    found: tuple[Sequence[single.SingleEvent], Sequence[Detection], Sequence[PeriodicResult]],
+) -> None:
+    """Write the TCE tables and the per-event records of one star and variant."""
+    events, detections, periodic = found
+    for name, rows in tables.items():
+        pq.write_table(table(rows), stem.with_name(f"{stem.name}_{name}.parquet"))
+    pd.DataFrame([asdict(e) for e in events]).to_parquet(
+        stem.with_name(f"{stem.name}_events.parquet"), index=False
+    )
+    masked_frame = pd.DataFrame(
+        [
+            {
+                **{f"search_{k}": v for k, v in asdict(d.search).items()},
+                **(
+                    {f"masked_{k}": v for k, v in asdict(d.masked).items()}
+                    if d.masked is not None
+                    else {}
+                ),
+            }
+            for d in detections
+        ]
+    )
+    masked_frame.to_parquet(stem.with_name(f"{stem.name}_detections.parquet"), index=False)
+    periodic_frame = pd.DataFrame([{**asdict(r), "season": list(r.season)} for r in periodic])
+    periodic_frame.to_parquet(stem.with_name(f"{stem.name}_periodic.parquet"), index=False)
+
+
 def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     """Search one star in one variant and write its outputs.
 
@@ -539,41 +581,32 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     periodic = _periodic(lc, periodic_flux, season_list, context)
     t_periodic = clock.perf_counter()
 
-    threshold = float(search_cfg["single"]["snr_threshold"])
+    floor = float(search_cfg["single"]["detection_floor_snr"])
+    thresholds = {str(k): float(v) for k, v in search_cfg["single"]["snr_threshold"].items()}
     detections = []
-    for event in (e for e in events if e.snr >= threshold):
+    for event in (e for e in events if e.snr >= floor):
         index = durations.index(event.duration_days)
         flats = (raw_by_duration[index], flux_by_duration[index])
         detections.append(Detection(event, masked_pass(lc, masks.good, flats, event, context)))
     t_masked = clock.perf_counter()
 
     sde_threshold = float(search_cfg["periodic"]["sde_threshold"])
-    rows = [_single_row(d, base, search_cfg["single"], width_factor) for d in detections]
-    duo_rows = _duos(lc, detections, job, context)
+    rows = [
+        _single_row(d, base, search_cfg["single"], width_factor)
+        for d in detections
+        if d.search.snr >= thresholds[d.search.product]
+    ]
+    duo_candidates = _duos(lc, detections, job, context)
+    duo_rows = [r for r in duo_candidates if promoted(r, thresholds)]
+    n_single = len(rows)
     rows += duo_rows
     rows += [_periodic_row(r, base) for r in periodic if r.sde >= sde_threshold]
 
-    stem = f"tic{lc.tic_id}"
-    pq.write_table(table(rows), out_dir / f"{stem}_tces.parquet")
-    pd.DataFrame([asdict(e) for e in events]).to_parquet(
-        out_dir / f"{stem}_events.parquet", index=False
+    _write_outputs(
+        out_dir / f"tic{lc.tic_id}",
+        {"tces": rows, "duo_candidates": duo_candidates},
+        (events, detections, periodic),
     )
-    masked_frame = pd.DataFrame(
-        [
-            {
-                **{f"search_{k}": v for k, v in asdict(d.search).items()},
-                **(
-                    {f"masked_{k}": v for k, v in asdict(d.masked).items()}
-                    if d.masked is not None
-                    else {}
-                ),
-            }
-            for d in detections
-        ]
-    )
-    masked_frame.to_parquet(out_dir / f"{stem}_detections.parquet", index=False)
-    periodic_frame = pd.DataFrame([{**asdict(r), "season": list(r.season)} for r in periodic])
-    periodic_frame.to_parquet(out_dir / f"{stem}_periodic.parquet", index=False)
     finished = clock.perf_counter()
     summary = {
         "tic_id": lc.tic_id,
@@ -589,8 +622,12 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "products_searched": sorted(set(lc.product_by_sector().values())),
         "season_of": {str(k): v for k, v in context["season_of"].items()},
         "n_events_recorded": len(events),
-        "n_single": len(detections),
+        "snr_thresholds": thresholds,
+        "detection_floor_snr": floor,
+        "n_detections": len(detections),
+        "n_single": n_single,
         "n_masked_failed": sum(d.masked is None for d in detections),
+        "n_duo_candidates": len(duo_candidates),
         "n_duo": len(duo_rows),
         "n_periodic": sum(r.sde >= sde_threshold for r in periodic),
         "seconds": {
@@ -602,5 +639,7 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
             "total": finished - started,
         },
     }
-    (out_dir / f"{stem}_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (out_dir / f"tic{lc.tic_id}_summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
     return summary

@@ -132,7 +132,7 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
         float(search_cfg["stitch"]["season_gap_days"]),
     )
     season_of = {s: i for i, group in enumerate(season_list) for s in group}
-    threshold = float(search_cfg["single"]["snr_threshold"])
+    threshold = float(search_cfg["single"]["detection_floor_snr"])
     base = _base(lc, family, str(job["config_hash"]))
     t_prepared = clock.perf_counter()
 
