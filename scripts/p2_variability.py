@@ -4,6 +4,7 @@ Usage:
     python scripts/p2_variability.py periodogram TIC [TIC ...]
     python scripts/p2_variability.py beta
     python scripts/p2_variability.py veto-cost
+    python scripts/p2_variability.py depth-floor
 
 All three read the pilot light curves with the cleaning of configs/detrend.toml
 (quality, stray light, momentum dumps, orbit edges, outlier cut, veto) and the
@@ -223,6 +224,64 @@ def veto_cost(n_per_star: int = 2000, seed: int = 20261103) -> pd.DataFrame:
     )
 
 
+def depth_floor(thresholds: tuple[float, ...] = (7.0, 9.0, 12.0, 15.0, 20.0)) -> pd.DataFrame:
+    """Return, per product, the median depth and radius that reach each SNR threshold.
+
+    For each star and sector the box uncertainty at duration d is
+    sqrt(sigma_w^2 / n + sigma_r(d)^2) (golge.search.single), from the cleaned
+    residuals; the depth floor is threshold * that uncertainty, the planet
+    radius floor R* sqrt(depth). The star's value is the median over sectors.
+    This is a completeness proxy, not an injection-recovery measurement.
+    """
+    from golge.search.noise import red_noise, robust_sigma  # noqa: PLC0415
+
+    sel = _selected()
+    priority = load_config("search")["stitch"]["priority"]
+    rows = []
+    for tic in (int(t) for t in sel.index):
+        if not _has_data(tic):
+            continue
+        lc = load_star(ROOT / "lightcurves", tic, priority)
+        good = _cleaned(lc, sel.loc[tic, "observed_ccds"])
+        resid = _residuals(tic, lc, good)
+        radius_row = stellar_table(ROOT, [tic]).set_index("ID").loc[tic]
+        radius = float(str(radius_row["rad"])) if pd.notna(radius_row["rad"]) else 1.0
+        for product in np.unique(lc.product):
+            for hours in (6.0, 12.0):
+                d = hours / 24.0
+                sigmas = []
+                for sector in np.unique(lc.sector[lc.product == product]):
+                    m = (lc.sector == sector) & good & np.isfinite(resid)
+                    if m.sum() < 100:  # noqa: PLR2004
+                        continue
+                    t, r = lc.time[m], resid[m]
+                    sigma_w = robust_sigma(r)
+                    n = d / float(np.median(np.diff(t)))
+                    sigmas.append(np.sqrt(sigma_w**2 / n + red_noise(t, r, d, sigma_w) ** 2))
+                if not sigmas:
+                    continue
+                sigma = float(np.median(sigmas))
+                for threshold in thresholds:
+                    depth = threshold * sigma
+                    rows.append(
+                        {
+                            "tic_id": tic,
+                            "product": str(product),
+                            "duration_hours": hours,
+                            "threshold": threshold,
+                            "depth_ppm": 1e6 * depth,
+                            "radius_earth": 109.1 * radius * np.sqrt(depth),
+                        }
+                    )
+    frame = pd.DataFrame(rows)
+    frame.to_parquet(ROOT / "depth_floor.parquet", index=False)
+    return (
+        frame.groupby(["product", "duration_hours", "threshold"])[["depth_ppm", "radius_earth"]]
+        .median()
+        .reset_index()
+    )
+
+
 def main() -> None:
     """Run the requested analysis and print its table."""
     command = sys.argv[1]
@@ -232,6 +291,8 @@ def main() -> None:
         table.to_parquet(ROOT / "variable_star_periodograms.parquet", index=False)
     elif command == "beta":
         table = beta_table()
+    elif command == "depth-floor":
+        table = depth_floor()
     elif command == "veto-cost":
         table = veto_cost()
         table.to_parquet(ROOT / "veto_cost.parquet", index=False)
