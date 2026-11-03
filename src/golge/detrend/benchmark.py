@@ -20,7 +20,7 @@ import pandas as pd
 
 from golge.detrend.biweight import detrend
 from golge.detrend.masks import build_masks
-from golge.detrend.window import window_days
+from golge.detrend.window import k_for, window_days
 from golge.search.stitch import StarLightCurve
 
 HOURS_PER_DAY = 24.0
@@ -129,3 +129,63 @@ def summarise(rows: pd.DataFrame, min_retained: float) -> tuple[pd.DataFrame, di
         ]
         chosen[str(product)] = min(passing) if passing else float("nan")
     return summary, chosen
+
+
+def pass_retention(
+    segment: pd.DataFrame, cfg: Mapping[str, Any], rng: np.random.Generator
+) -> list[dict[str, float | str]]:
+    """Return retained depth per duration for the search pass and the masked pass.
+
+    The search pass uses the configured window for the segment's product,
+    clip(k * d, floor, cap). The masked pass detrends with the same window and
+    the injected transit excluded from the trend fit over width_factor * d,
+    centred on the injected time; it measures the retention of the masked
+    measurement at the true time and duration, not the refit around it.
+
+    Parameters
+    ----------
+    cfg
+        The whole ``configs/detrend.toml``.
+    """
+    lc = _segment_lc(segment.sort_values("time_btjd"))
+    good = build_masks(lc, cfg["masks"]).good
+    t_good = lc.time[good]
+    if t_good.size < 100:  # noqa: PLR2004
+        return []
+    bench, window_cfg = cfg["benchmark"], cfg["window"]
+    product = str(lc.product[0])
+    k = k_for(product, window_cfg["k"])
+    depth = float(bench["injected_depth"])
+    width_factor = float(cfg["masked"]["width_factor"])
+    rows: list[dict[str, float | str]] = []
+    for duration_h in bench["pass_durations_hours"]:
+        duration = float(duration_h) / HOURS_PER_DAY
+        window = window_days(
+            duration, k, float(window_cfg["floor_days"]), float(window_cfg["cap_days"])
+        )
+        lo, hi = t_good.min() + width_factor * duration, t_good.max() - width_factor * duration
+        if hi <= lo:
+            continue
+        for _ in range(int(bench["injections_per_segment"])):
+            t0 = float(rng.uniform(lo, hi))
+            inside = good & (np.abs(lc.time - t0) < duration / 2)
+            if inside.sum() < 0.5 * duration * HOURS_PER_DAY:
+                continue
+            model = transit_model(lc.time, t0, duration, depth)
+            deficit = float(np.mean(1.0 - model[inside]))
+            exclude = np.abs(lc.time - t0) < 0.5 * width_factor * duration
+            for label, mask in (("search", None), ("masked", exclude)):
+                base = detrend(lc.time, lc.flux, good, lc.sector, window, exclude=mask)
+                signal = detrend(lc.time, lc.flux * model, good, lc.sector, window, exclude=mask)
+                rows.append(
+                    {
+                        "tic_id": float(lc.tic_id),
+                        "sector": float(lc.sector[0]),
+                        "pass": label,
+                        "duration_hours": float(duration_h),
+                        "k": k,
+                        "window_days": window,
+                        "retained": float(np.nanmean(base[inside] - signal[inside])) / deficit,
+                    }
+                )
+    return rows

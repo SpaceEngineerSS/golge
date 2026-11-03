@@ -409,15 +409,22 @@ def _selected(root: Path) -> pd.DataFrame:
 def detrend_command(
     *,
     benchmark: Annotated[bool, typer.Option(help="Run the window benchmark per product.")] = False,
+    passes: Annotated[
+        bool, typer.Option(help="Benchmark the search and masked passes at the configured k.")
+    ] = False,
 ) -> None:
     """Run the detrending window benchmark on the pilot light curves."""
     if not benchmark:
         typer.echo("detrending runs inside golge search; use --benchmark for the window benchmark")
         raise typer.Exit(code=2)
-    from golge.detrend.benchmark import retained_depths, summarise  # noqa: PLC0415
+    from golge.detrend.benchmark import (  # noqa: PLC0415
+        pass_retention,
+        retained_depths,
+        summarise,
+    )
 
     root = campaign_dir(load_config("selection")["sample"]["name"])
-    record_run(root, "detrend --benchmark")
+    record_run(root, "detrend --benchmark" + (" --passes" if passes else ""))
     cfg = load_config("detrend")
     bench = cfg["benchmark"]
     rng = np.random.default_rng(int(bench["seed"]))
@@ -432,9 +439,16 @@ def detrend_command(
         candidates = [s for s in segments if s["source_product"].iloc[0] == product]
         order = rng.permutation(len(candidates))[: int(bench["segments_per_product"])]
         for index in order:
-            found = retained_depths(candidates[index], bench, cfg["masks"], rng)
+            found = (
+                pass_retention(candidates[index], cfg, rng)
+                if passes
+                else retained_depths(candidates[index], bench, cfg["masks"], rng)
+            )
             rows.extend({**row, "product": product} for row in found)
         typer.echo(f"{product}: {len(order)} segments")
+    if passes:
+        _write_pass_benchmark(root, rows)
+        return
     frame = pd.DataFrame(rows)
     frame["synthetic"] = True
     summary, chosen = summarise(frame, float(bench["min_retained"]))
@@ -443,6 +457,29 @@ def detrend_command(
     digest = hashlib.sha256((root / "window_benchmark.parquet").read_bytes()).hexdigest()
     typer.echo(summary.to_string(index=False))
     typer.echo(f"chosen k per product: {chosen}; window_benchmark.parquet sha256 {digest}")
+
+
+def _write_pass_benchmark(root: Path, rows: list[dict[str, object]]) -> None:
+    frame = pd.DataFrame(rows)
+    frame["synthetic"] = True
+    summary = (
+        frame.groupby(["product", "pass", "duration_hours"])["retained"]
+        .agg(
+            median="median",
+            q25=lambda s: s.quantile(0.25),
+            q75=lambda s: s.quantile(0.75),
+            n="size",
+        )
+        .reset_index()
+    )
+    frame.to_parquet(root / "pass_benchmark_rows.parquet", index=False)
+    summary.to_parquet(root / "pass_benchmark.parquet", index=False)
+    digest = hashlib.sha256((root / "pass_benchmark.parquet").read_bytes()).hexdigest()
+    table = summary.pivot_table(
+        index=["product", "pass"], columns="duration_hours", values="median"
+    )
+    typer.echo(table.round(3).to_string())
+    typer.echo(f"pass_benchmark.parquet sha256 {digest}")
 
 
 def _search_jobs(
