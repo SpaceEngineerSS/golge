@@ -31,6 +31,17 @@ workers = 2
 # rate modest. Operational only.
 mast_min_interval_s = 1.0
 
+[campaign.high_memory]
+# Operator choice (2026-11-04, workstation otherwise idle): start compute runs
+# (search, FAR, cotrending study) with four workers when at least 8 GiB is
+# free at the start, and fall back to the base count above when free memory
+# drops below 3 GiB during the run (running jobs finish; none are killed).
+# Set enabled = false to always use the base count. Operational only.
+enabled = true
+workers = 4
+start_min_free_gb = 8.0
+floor_free_gb = 3.0
+
 [cotrend]
 # Parallel TESScut queries for the cotrending sample's CCD lookup. One thread
 # took about 3.3 s per star (2026-11-04). Four threads hit the MAST rate limit

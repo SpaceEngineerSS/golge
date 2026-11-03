@@ -11,6 +11,13 @@ first attempt creates it (table ``runs``); an attempt that resumes the same
 step and hash reuses it, so outputs written before and after an interruption
 carry the same run ID. Every attempt is recorded with its lock ID, process and
 start time (table ``run_attempts``).
+
+Worker count: ``worker_plan`` reads ``runtime.toml [campaign]``. When the
+optional high-memory plan is enabled and free memory at the start is at least
+its threshold, the run starts with more workers and a memory floor; if free
+memory falls below the floor during the run, no new jobs are submitted until
+the running ones finish, and the run continues with the base worker count.
+Running jobs are never killed.
 """
 
 import logging
@@ -18,17 +25,55 @@ import multiprocessing
 import os
 import time
 import traceback
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import duckdb
+import psutil
 
 from golge.campaign.lock import new_run_id
 
 _LOG = logging.getLogger(__name__)
+MEMORY_POLL_S = 30.0
+GIB = 2**30
+
+
+def free_memory_gb() -> float:
+    """Return the available physical memory in GiB."""
+    return float(psutil.virtual_memory().available) / GIB
+
+
+class WorkerPlan(NamedTuple):
+    """Workers to start with, and the (fallback workers, GiB) floor or None."""
+
+    workers: int
+    floor: tuple[int, float] | None = None
+
+
+def worker_plan(cfg: Mapping[str, Any]) -> WorkerPlan:
+    """Return the worker plan from ``runtime.toml [campaign]`` (module docstring)."""
+    base = int(cfg["workers"])
+    high = cfg.get("high_memory", {})
+    if not high.get("enabled", False):
+        return WorkerPlan(base)
+    free = free_memory_gb()
+    if free < float(high["start_min_free_gb"]):
+        _LOG.info("%.1f GiB free at start: %d workers", free, base)
+        return WorkerPlan(base)
+    workers = int(high["workers"])
+    _LOG.info(
+        "%.1f GiB free at start: %d workers, %d below %.1f GiB",
+        free,
+        workers,
+        base,
+        float(high["floor_free_gb"]),
+    )
+    return WorkerPlan(workers, (base, float(high["floor_free_gb"])))
+
 
 _SCHEMA = (
     "CREATE TABLE IF NOT EXISTS manifest ("
@@ -164,7 +209,7 @@ def run_jobs(
     worker: Callable[[Mapping[str, Any]], dict[str, Any]],
     jobs: Sequence[Mapping[str, Any]],
     manifest: Path,
-    workers: int,
+    workers: int | WorkerPlan,
     attempt_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Run jobs in a spawn process pool, skipping those already done; return outcomes.
@@ -172,8 +217,9 @@ def run_jobs(
     Every job needs ``tic_id``, ``step``, ``variant``, ``config_hash`` and
     ``log_dir``, and all jobs must share step and hash. Each job is given the
     logical ``run_id`` (see the module docstring); ``attempt_id`` is the lock's
-    run ID and defaults to a new one. Outcomes are written to the manifest as
-    each job finishes.
+    run ID and defaults to a new one. A ``WorkerPlan`` floor lowers the worker
+    count when free memory falls below it (module docstring).
+    Outcomes are written to the manifest as each job finishes.
     """
     if not jobs:
         return []
@@ -192,12 +238,45 @@ def run_jobs(
     _LOG.info(
         "%d jobs, %d already done, %d to run", len(jobs), len(jobs) - len(pending), len(pending)
     )
+    plan = workers if isinstance(workers, WorkerPlan) else WorkerPlan(int(workers))
+    return _run_pending(worker, deque(pending), manifest, plan)
+
+
+def _run_pending(
+    worker: Callable[[Mapping[str, Any]], dict[str, Any]],
+    queue: deque[dict[str, Any]],
+    manifest: Path,
+    plan: WorkerPlan,
+) -> list[dict[str, Any]]:
+    """Run queued jobs in a pool of ``plan.workers``, falling back below the floor."""
     outcomes: list[dict[str, Any]] = []
     context = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
-        futures = [pool.submit(run_logged, worker, job) for job in pending]
-        for future in as_completed(futures):
-            outcome = future.result()
-            _record(manifest, outcome)
-            outcomes.append(outcome)
+    limit, memory_floor = plan
+    while queue:
+        dropped = False
+        with ProcessPoolExecutor(max_workers=limit, mp_context=context) as pool:
+            running: set[Future[dict[str, Any]]] = set()
+            while queue or running:
+                while queue and not dropped and len(running) < limit:
+                    running.add(pool.submit(run_logged, worker, queue.popleft()))
+                if not running:
+                    break
+                done, running = wait(running, timeout=MEMORY_POLL_S, return_when=FIRST_COMPLETED)
+                for future in done:
+                    outcome = future.result()
+                    _record(manifest, outcome)
+                    outcomes.append(outcome)
+                if memory_floor and not dropped and limit > memory_floor[0]:
+                    free = free_memory_gb()
+                    if free < memory_floor[1]:
+                        _LOG.warning(
+                            "%.1f GiB free, below %.1f: finishing %d running jobs, then %d workers",
+                            free,
+                            memory_floor[1],
+                            len(running),
+                            memory_floor[0],
+                        )
+                        dropped = True
+        if dropped and memory_floor:
+            limit = memory_floor[0]
     return outcomes

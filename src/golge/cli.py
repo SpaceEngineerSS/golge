@@ -35,7 +35,7 @@ from golge.campaign.coverage import (
 from golge.campaign.fetch import fetch_star
 from golge.campaign.jobs import search_jobs, tglc_bulk_urls
 from golge.campaign.lock import RunLock, RunLockError
-from golge.campaign.runner import run_jobs
+from golge.campaign.runner import WorkerPlan, run_jobs, worker_plan
 from golge.campaign.select import (
     SectorDates,
     attach_dr3_matches,
@@ -578,9 +578,8 @@ def search_campaign(
     variants = variant or ["observed"]
     record_run(root, f"search-campaign --variant {' '.join(variants)}")
     jobs = _search_jobs(root, variants)
-    workers = int(load_config("runtime")["campaign"]["workers"])
     outcomes = run_jobs(
-        search_star, jobs, root / "manifest.duckdb", workers, attempt_id=CURRENT_RUN_ID.get()
+        search_star, jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
     )
     failed = [o for o in outcomes if o["status"] != "done"]
     typer.echo(f"{len(jobs)} jobs, {len(outcomes)} run now, {len(failed)} failed")
@@ -588,6 +587,14 @@ def search_campaign(
         typer.echo(
             f"  TIC {outcome['tic_id']} {outcome['variant']}: {outcome['error'].splitlines()[-1]}"
         )
+
+
+def _workers() -> WorkerPlan:
+    """Return the runtime worker plan, and print it."""
+    plan = worker_plan(load_config("runtime")["campaign"])
+    floor = f", {plan.floor[0]} below {plan.floor[1]} GiB free" if plan.floor else ""
+    typer.echo(f"workers: {plan.workers}{floor}")
+    return plan
 
 
 def _gather(root: Path, variants: list[str], suffix: str, *, nested: bool = True) -> pd.DataFrame:
@@ -630,7 +637,7 @@ def far_command(
             far_star,
             jobs,
             root / "manifest.duckdb",
-            int(load_config("runtime")["campaign"]["workers"]),
+            _workers(),
             attempt_id=CURRENT_RUN_ID.get(),
         )
         failed = [o for o in outcomes if o["status"] != "done"]
@@ -951,7 +958,7 @@ def cotrend_study_command() -> None:
         study_job,
         jobs,
         root / "manifest.duckdb",
-        int(load_config("runtime")["campaign"]["workers"]),
+        _workers(),
         attempt_id=CURRENT_RUN_ID.get(),
     )
     failed = [o for o in outcomes if o["status"] != "done"]
@@ -1037,7 +1044,7 @@ def benchmark_command(
         search_star,
         jobs,
         root / "manifest.duckdb",
-        int(load_config("runtime")["campaign"]["workers"]),
+        _workers(),
         attempt_id=CURRENT_RUN_ID.get(),
     )
     _score_benchmark(root, hawthorn, toi_frame, cfg)

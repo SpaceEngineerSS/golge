@@ -6,7 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from golge.campaign.runner import done_jobs, run_jobs
+from golge.campaign import runner
+from golge.campaign.runner import WorkerPlan, done_jobs, run_jobs, worker_plan
 from golge.detrend.benchmark import summarise, transit_model
 from golge.search.far import choose_threshold, far_curve
 
@@ -78,3 +79,31 @@ def test_benchmark_model_has_requested_duration_and_depth() -> None:
     in_transit = t[model < 1.0]
     assert in_transit.max() - in_transit.min() == pytest.approx(0.5, rel=0.02)
     assert 1 - model.min() == pytest.approx(0.005, rel=0.3)
+
+
+HIGH = {"enabled": True, "workers": 4, "start_min_free_gb": 8.0, "floor_free_gb": 3.0}
+
+
+def test_worker_plan_uses_more_workers_only_with_free_memory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(runner, "free_memory_gb", lambda: 10.0)
+    assert worker_plan({"workers": 2, "high_memory": HIGH}) == (4, (2, 3.0))
+    assert worker_plan({"workers": 2, "high_memory": {**HIGH, "enabled": False}}) == (2, None)
+    assert worker_plan({"workers": 2}) == (2, None)
+    monkeypatch.setattr(runner, "free_memory_gb", lambda: 7.9)
+    assert worker_plan({"workers": 2, "high_memory": HIGH}) == (2, None)
+
+
+def test_runner_falls_back_below_the_memory_floor_and_finishes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(runner, "free_memory_gb", lambda: 1.0)
+    jobs = [
+        {**j, "tic_id": t} for t, j in zip(range(10, 18), _jobs(tmp_path, "h3") * 3, strict=False)
+    ]
+    with caplog.at_level("WARNING"):
+        outcomes = run_jobs(square, jobs, tmp_path / "m.duckdb", WorkerPlan(4, (2, 3.0)))
+    assert sorted(o["tic_id"] for o in outcomes) == list(range(10, 18))
+    assert all(o["status"] == "done" for o in outcomes)
+    assert any("then 2 workers" in r.getMessage() for r in caplog.records)
