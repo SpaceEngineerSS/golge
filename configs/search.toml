@@ -53,7 +53,16 @@ sde_threshold_curve_sha256 = ""
 # searches (both signs of excursion). golge veto calibrates N on the pilot:
 # the smallest value of n_sigma_grid whose mean flagged-bin fraction, over
 # n_trials random per-star time shifts, is at most max_null_flagged_fraction.
-bin_days = 1.0
+# Bin width, chosen 2026-11-03 by a rule fixed before the result: adopt the
+# finest of 0.25, 0.5 and 1.0 d whose post-veto inverted search has, in every
+# product, no more than 10% more events at SNR >= 12 than with 1.0 d bins; if
+# none qualifies, keep 1.0 d. N was recalibrated for each width on the same
+# pre-veto events. Inverted events at SNR >= 12 (QLP / TGLC; TESS-SPOC 0 in
+# all): 1.0 d 165 / 34; 0.5 d 174 / 37 (+5.5% / +8.8%); 0.25 d 180 / 44
+# (+9.1% / +29%). Adopted: 0.5 d. Data removed (QLP / TESS-SPOC / TGLC):
+# 1.0 d 5.3 / 5.4 / 7.7%; 0.5 d 3.7 / 2.7 / 4.5%. Injected 12 h transits
+# losing half their span: 1.0 d 6.6 / 5.6 / 8.2%; 0.5 d 3.5 / 2.7 / 5.0%.
+bin_days = 0.5
 max_iter = 20
 # A bin needs events from at least this many stars to be flagged.
 min_stars = 2
@@ -63,10 +72,12 @@ n_sigma_grid = [2.0, 3.0, 4.0, 5.0, 6.0, 8.0]
 n_trials = 50
 max_null_flagged_fraction = 0.001
 seed = 20261103
-# Calibrated 2026-11-03 by golge veto on the pilot (veto_calibration.parquet):
-# null flagged fraction 0.00076 at N = 4 (0.0032 at the DR25 value N = 3).
-calibrated_n_sigma = 4.0
-intervals_sha256 = "f2669135f618724dc0630ede14f089425d071bcff66af59076a29282b11db549"
+# Calibrated 2026-11-03 by golge veto on the pilot's pre-veto events at
+# 0.5 d bins (veto_calibration.parquet): null flagged fraction 0.00023 at
+# N = 5 (0.0051 at the DR25 value N = 3); 78 of 3374 bins flagged in 27
+# CCD-sectors. (At 1.0 d bins the calibration gave N = 4.)
+calibrated_n_sigma = 5.0
+intervals_sha256 = "d6737c704ae5e25beecb0457ff1f8e443a149dc3998ba9d5128d5418041b11e2"
 
 [cross_star]
 # Star flag for a shared systematic (golge.search.flags, golge star-flags),
