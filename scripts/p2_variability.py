@@ -229,7 +229,7 @@ def depth_floor(thresholds: tuple[float, ...] = (7.0, 9.0, 12.0, 15.0, 20.0)) ->
 
     For each star and sector the box uncertainty at duration d is
     sqrt(sigma_w^2 / n + sigma_r(d)^2) (golge.search.single), from the cleaned
-    residuals; the depth floor is threshold * that uncertainty, the planet
+    residuals; the depth floor is threshold * that uncertainty, the companion
     radius floor R* sqrt(depth). The star's value is the median over sectors.
     This is a completeness proxy, not an injection-recovery measurement.
     """
