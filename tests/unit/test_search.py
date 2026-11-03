@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from golge.campaign.benchmark import tces_at
+from golge.campaign.benchmark import score_hawthorn, tces_at
 from golge.config import load_config
 from golge.detrend.biweight import detrend
 from golge.detrend.masks import build_masks, orbit_ids
@@ -291,3 +291,27 @@ def test_tces_at_rescores_events_and_duos_by_threshold() -> None:
     )
     assert sorted(configured.loc[configured.kind == "single", "t0_btjd"]) == [10.0, 30.0]
     assert (configured.kind == "duo").sum() == 0
+
+
+def test_hawthorn_score_uses_the_alias_nearest_the_marginal_period() -> None:
+    # Tc2 - Tc1 = 300 d and P_marg = 30.2 d: the published alias is n = 10. N_alias = 13
+    # is their number of allowed aliases and must not be read as an alias index.
+    target = {
+        "tc1_btjd": 1500.0,
+        "tc2_btjd": 1800.0,
+        "n_alias": 13,
+        "period_marg_days": 30.2,
+    }
+    aliases = [{"n": n, "pruned": n not in (9, 10, 11)} for n in range(1, 14)]
+    tces = pd.DataFrame(
+        [{"kind": "duo", "t0_btjd": 1500.05, "t0_2_btjd": 1799.95, "aliases": aliases}]
+    )
+    cfg = load_config("search")["benchmark"]
+    score = score_hawthorn(target, tces, cfg)
+    assert score["published_alias_n"] == 10
+    assert score["published_alias_in_set"]
+    assert score["n_aliases_surviving"] == 3
+    assert score["n_aliases_published"] == 13
+    pruned = [{**a, "pruned": a["n"] != 13} for a in aliases]
+    tces = pd.DataFrame([{**tces.iloc[0].to_dict(), "aliases": pruned}])
+    assert not score_hawthorn(target, tces, cfg)["published_alias_in_set"]

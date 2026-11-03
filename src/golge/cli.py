@@ -853,8 +853,16 @@ def star_flags_command() -> None:
 
 @app.command("benchmark")
 @locked(_benchmark_root)
-def benchmark_command() -> None:
+def benchmark_command(
+    *,
+    score_only: Annotated[
+        bool, typer.Option(help="Rescore the existing benchmark searches; no fetch or search.")
+    ] = False,
+) -> None:
     """Search the Hawthorn et al. 2024 candidates and long-period TOIs, and score recovery."""
+    if score_only:
+        _rescore_benchmark()
+        return
     from astropy import units as u  # noqa: PLC0415
     from astropy.coordinates import SkyCoord  # noqa: PLC0415
 
@@ -926,6 +934,19 @@ def benchmark_command() -> None:
         attempt_id=CURRENT_RUN_ID.get(),
     )
     _score_benchmark(root, hawthorn, toi_frame, cfg)
+
+
+def _rescore_benchmark() -> None:
+    """Score again from the saved searches, with the TOI list of the last full run."""
+    from golge.campaign.benchmark import hawthorn_targets  # noqa: PLC0415
+
+    root = _benchmark_root()
+    record_run(root, "benchmark --score-only")
+    cfg = load_config("search")["benchmark"]
+    previous = pd.read_parquet(root / "benchmark_results.parquet")
+    columns = ["tic_id", "toi", "period_days", "epoch_btjd", "duration_hours"]
+    tois = previous[previous["source"] == "toi"].drop_duplicates("tic_id")[columns]
+    _score_benchmark(root, hawthorn_targets(read_table("hawthorn2024")), tois, cfg)
 
 
 def _score_benchmark(

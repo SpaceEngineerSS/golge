@@ -2,9 +2,14 @@
 
 Targets are the Hawthorn et al. (2024) duotransit candidates and long-period
 TOIs from FFIs. A published transit is recovered when a single event, or an
-event of a duo TCE, lies within ``tc_tolerance_days`` of it. For Hawthorn
-duos the published most probable alias (N_alias, P_marg) is checked against
-our surviving alias set.
+event of a duo TCE, lies within ``tc_tolerance_days`` of it.
+
+For Hawthorn duos, ``n_alias`` in their table is the number of allowed period
+aliases, and ``period_marg_days`` (P_marg) the marginalised period. The alias
+closest to P_marg is n = round((Tc2 - Tc1) / P_marg); the score records
+whether that alias survives our pruning, and our surviving alias count next to
+theirs. (Before 2026-11-03 the score compared their alias count with our alias
+index, which was wrong.)
 """
 
 from collections.abc import Mapping
@@ -77,15 +82,19 @@ def score_hawthorn(
         ):
             duo_match = row
             break
+    gap = float(target["tc2_btjd"]) - float(target["tc1_btjd"])
+    n_marg = round(gap / float(target["period_marg_days"]))
     if duo_match is not None:
         alive = [a for a in duo_match["aliases"] if not a["pruned"]]
         survivors = len(alive)
-        alias_contains = any(int(a["n"]) == int(target["n_alias"]) for a in alive)
+        alias_contains = any(int(a["n"]) == n_marg for a in alive)
     return {
         "event1_recovered": found1,
         "event2_recovered": found2,
         "duo_recovered": duo_match is not None,
         "n_aliases_surviving": survivors,
+        "n_aliases_published": int(target["n_alias"]),
+        "published_alias_n": n_marg,
         "published_alias_in_set": alias_contains,
     }
 
