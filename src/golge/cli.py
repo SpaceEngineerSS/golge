@@ -767,7 +767,9 @@ def star_flags_command() -> None:
                 continue
             series[(tic, int(sector))] = binned(lc.time[m], resid[m], float(cfg["bin_hours"]))
             placement[(tic, int(sector))] = cam_ccd[int(sector)]
-    correlations = sector_correlations(series, placement, int(cfg["min_common_bins"]))
+    correlations = sector_correlations(
+        series, placement, int(cfg["min_common_bins"]), str(cfg["correlation"])
+    )
     tested = {int(t) for t in correlations["tic_id"]}
     flags = star_flags(correlations, sorted(tested), cfg)
     correlations.to_parquet(root / "cross_star_correlations.parquet", index=False)

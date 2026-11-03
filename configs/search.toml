@@ -90,6 +90,11 @@ intervals_sha256 = "d6737c704ae5e25beecb0457ff1f8e443a149dc3998ba9d5128d5418041b
 # (ADR 0003, P3b).
 products = ["QLP"]
 bin_hours = 6.0
+# Rank (Spearman) correlation: Pearson r over about 100 bins was dominated by a
+# few shared extreme bins in the pilot (per-sector max |r| median 0.57, up to
+# 0.99, flagging 26 of 31 stars); on ranks the median is 0.41 and 19 of 31 are
+# flagged (2026-11-03). The 1 / sqrt(n) noise scale holds for both.
+correlation = "spearman"
 min_common_bins = 40
 min_abs_r = 0.4
 min_flagged_fraction = 0.5

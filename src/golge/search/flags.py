@@ -32,6 +32,7 @@ def sector_correlations(
     series: Mapping[tuple[int, int], pd.Series],
     placement: Mapping[tuple[int, int], tuple[int, int]],
     min_common_bins: int,
+    method: str = "pearson",
 ) -> pd.DataFrame:
     """Return, per (star, sector), the largest |r| with another star on its CCD.
 
@@ -43,6 +44,8 @@ def sector_correlations(
         (camera, ccd) per (tic_id, sector).
     min_common_bins
         Pairs with fewer shared bins are not compared.
+    method
+        "pearson", or "spearman" (Pearson on ranks, robust to a few extreme bins).
     """
     groups: dict[tuple[int, int, int], list[int]] = {}
     for (tic, sector), (camera, ccd) in placement.items():
@@ -55,6 +58,10 @@ def sector_correlations(
             if len(joined) < min_common_bins:
                 continue
             values = joined.to_numpy(dtype=float)
+            if method == "spearman":
+                values = np.column_stack(
+                    [pd.Series(values[:, i]).rank().to_numpy() for i in range(2)]
+                )
             r = float(np.corrcoef(values[:, 0], values[:, 1])[0, 1])
             for star, other in ((a, b), (b, a)):
                 if abs(r) > best.get((star, sector), (-1.0, 0, 0))[0]:
