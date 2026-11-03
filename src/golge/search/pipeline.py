@@ -259,6 +259,13 @@ def _base(lc: StarLightCurve, variant: str, digest: str) -> dict[str, Any]:
     }
 
 
+def _removed_by_product(lc: StarLightCurve, good: np.ndarray) -> dict[str, float]:
+    return {
+        str(product): float(np.mean(~good[lc.product == product]))
+        for product in np.unique(lc.product)
+    }
+
+
 def _t14_max(stellar: Mapping[str, Any], cfg: Mapping[str, Any]) -> float:
     return t14_days(
         float(cfg["p_max_days"]),
@@ -431,7 +438,10 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     """
     started = clock.perf_counter()
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
-    digest = config_hash(p for p in config_files(configs_dir()) if p.name != "runtime.toml")
+    digest = str(
+        job.get("config_hash")
+        or config_hash(p for p in config_files(configs_dir()) if p.name != "runtime.toml")
+    )
     variant, seed = str(job["variant"]), int(job["seed"])
     out_dir = Path(job["out_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -441,7 +451,8 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     )
     stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
     t14_max = _t14_max(stellar, detrend_cfg["window"])
-    masks = build_masks(lc, detrend_cfg["masks"])
+    veto = {int(k): [tuple(v) for v in values] for k, values in job.get("veto", {}).items()}
+    masks = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto)
     durations = single.duration_grid(search_cfg["single"], t14_max)
     windows = windows_by_duration(durations, lc.product_by_sector(), detrend_cfg["window"])
     raw_by_duration = search_pass(lc, masks.good, windows)
@@ -522,6 +533,9 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "periodic_window_days": per_star,
         "stellar_fallback": stellar["fallback_used"],
         "masks_removed": masks.removed,
+        "masks_removed_by_product": _removed_by_product(lc, masks.good),
+        "products_searched": sorted(set(lc.product_by_sector().values())),
+        "season_of": {str(k): v for k, v in context["season_of"].items()},
         "n_events_recorded": len(events),
         "n_single": len(detections),
         "n_masked_failed": sum(d.masked is None for d in detections),

@@ -577,6 +577,48 @@ def far_command() -> None:
     typer.echo(f"stars per variant: {n_stars}")
 
 
+@app.command("veto")
+def veto_command() -> None:
+    """Calibrate and write the time-clustering veto from the pilot's recorded events."""
+    from golge.search.pipeline import sector_spans_btjd  # noqa: PLC0415
+    from golge.search.veto import calibrate, flag_bins  # noqa: PLC0415
+
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    cfg = load_config("search")["veto"]
+    record_run(root, "veto")
+    placement = {
+        (int(tic), int(c[0])): (int(c[1]), int(c[2]))
+        for tic, ccds in zip(
+            _selected(root)["tic_id"], _selected(root)["observed_ccds"], strict=True
+        )
+        for c in ccds
+    }
+    events = _gather(root, list(cfg["event_variants"]), "events")
+    events = events[events["snr"] >= float(cfg["event_min_snr"])].copy()
+    keys = list(zip(events["tic_id"].astype(int), events["sector"].astype(int), strict=True))
+    events["camera"] = [placement.get(k, (-1, -1))[0] for k in keys]
+    events["ccd"] = [placement.get(k, (-1, -1))[1] for k in keys]
+    events = events[events["camera"] >= 0]
+    spans = sector_spans_btjd(load_config("tess_sectors"))
+    chosen, table = calibrate(events, spans, cfg, int(cfg["seed"]))
+    table.to_parquet(root / "veto_calibration.parquet", index=False)
+    typer.echo(table.to_string(index=False))
+    if not np.isfinite(chosen):
+        typer.echo("no N in the grid meets the null target; no veto written")
+        raise typer.Exit(code=1)
+    bins = flag_bins(events, spans, cfg, chosen)
+    bins["n_sigma"] = chosen
+    bins.to_parquet(root / "veto_intervals.parquet", index=False)
+    digest = hashlib.sha256((root / "veto_intervals.parquet").read_bytes()).hexdigest()
+    flagged = bins[bins["flagged"]]
+    typer.echo(
+        f"N = {chosen}; {len(flagged)} of {len(bins)} bins flagged in "
+        f"{flagged.groupby(['sector', 'camera', 'ccd']).ngroups} CCD-sectors; "
+        f"{len(events)} events from {events['tic_id'].nunique()} stars; "
+        f"veto_intervals.parquet sha256 {digest}"
+    )
+
+
 @app.command("benchmark")
 def benchmark_command() -> None:
     """Search the Hawthorn et al. 2024 candidates and long-period TOIs, and score recovery."""

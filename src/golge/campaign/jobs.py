@@ -1,5 +1,6 @@
 """Inputs shared by the campaign commands: stellar parameters, TGLC bulk URLs, search jobs."""
 
+import hashlib
 import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -13,6 +14,7 @@ from golge.config import config_files, config_hash, configs_dir, load_config
 from golge.data.tglc_bulk import check_script_order, find_url, script_url
 from golge.data.tglc_lists import content_length, http_range_reader
 from golge.net import RetryPolicy
+from golge.search.veto import intervals_for
 
 _LOG = logging.getLogger(__name__)
 
@@ -72,8 +74,14 @@ def search_jobs(
 ) -> list[dict[str, Any]]:
     """Build one search job per selected star and variant."""
     # runtime.toml holds operational settings only (workers, pacing, timeouts);
-    # leaving it out lets a resumed run use another worker count.
+    # leaving it out lets a resumed run use another worker count. The veto
+    # intervals, when present, are part of the search input and of the hash.
     digest = config_hash(p for p in config_files(configs_dir()) if p.name != "runtime.toml")
+    veto_path = root / "veto_intervals.parquet"
+    veto = pd.read_parquet(veto_path) if veto_path.is_file() else pd.DataFrame()
+    if veto_path.is_file():
+        veto_sha = hashlib.sha256(veto_path.read_bytes()).hexdigest()
+        digest = hashlib.sha256(f"{digest}|veto:{veto_sha}".encode()).hexdigest()
     stellar = stellar_table(root, [int(t) for t in selected["tic_id"]]).set_index("ID")
     seed = int(load_config("search")["far"]["seed"])
     jobs: list[dict[str, Any]] = []
@@ -100,6 +108,9 @@ def search_jobs(
                 "log_dir": str(root / "logs"),
                 "stellar": {k: (None if pd.isna(v) else v) for k, v in params.items()},
                 "observed_sectors": [int(s) for s in row["observed_sectors"]],
+                "veto": intervals_for(
+                    veto, [tuple(int(v) for v in c) for c in row.get("observed_ccds", [])]
+                ),
                 "seed": seed + tic,
             }
             for variant in variants
