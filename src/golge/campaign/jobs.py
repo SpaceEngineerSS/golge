@@ -10,7 +10,7 @@ from typing import Any
 import pandas as pd
 
 from golge.catalog.tic import tic_from_config
-from golge.config import config_files, config_hash, configs_dir, load_config
+from golge.config import load_config, search_config_hash
 from golge.data.tglc_bulk import check_script_order, find_url, script_url
 from golge.data.tglc_lists import content_length, http_range_reader
 from golge.net import RetryPolicy
@@ -76,7 +76,7 @@ def search_jobs(
     # runtime.toml holds operational settings only (workers, pacing, timeouts);
     # leaving it out lets a resumed run use another worker count. The veto
     # intervals, when present, are part of the search input and of the hash.
-    digest = config_hash(p for p in config_files(configs_dir()) if p.name != "runtime.toml")
+    digest = search_config_hash()
     veto_path = root / "veto_intervals.parquet"
     veto = pd.read_parquet(veto_path) if veto_path.is_file() else pd.DataFrame()
     if veto_path.is_file():

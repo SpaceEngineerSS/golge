@@ -134,7 +134,7 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
     season_of = {s: i for i, group in enumerate(season_list) for s in group}
     # A job may carry its own floor, to reproduce a run made with another one.
     threshold = float(job.get("detection_floor_snr", search_cfg["single"]["detection_floor_snr"]))
-    base = _base(lc, family, str(job["config_hash"]))
+    base = _base(lc, family, str(job["config_hash"]), job.get("run_id"))
     t_prepared = clock.perf_counter()
 
     # Tables are built per realization: dict rows for every realization of a
@@ -197,6 +197,7 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "tic_id": lc.tic_id,
         "family": family,
         "config_hash": job["config_hash"],
+        "run_id": job.get("run_id"),
         "realizations": int(job["realizations"]),
         "periodic_realizations": int(job["periodic_realizations"]),
         "detection_floor_snr": threshold,

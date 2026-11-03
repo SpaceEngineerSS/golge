@@ -93,6 +93,20 @@ def config_hash(paths: Iterable[Path]) -> str:
     return hash_mapping(content)
 
 
+# Configuration files that describe how a run is operated or audited, not what
+# it computes: worker counts and timeouts (runtime.toml) and the documented
+# exceptions to the output consistency check (run_overrides.toml). They are
+# left out of the search hash so that changing them does not invalidate
+# finished work.
+OPERATIONAL_CONFIGS = frozenset({"runtime.toml", "run_overrides.toml"})
+
+
+def search_config_hash(config_dir: Path | None = None) -> str:
+    """Return the hash of every configuration file that affects results."""
+    files = config_files(config_dir or configs_dir())
+    return config_hash(p for p in files if p.name not in OPERATIONAL_CONFIGS)
+
+
 def configs_dir() -> Path:
     """Return the repository's ``configs`` directory.
 

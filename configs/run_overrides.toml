@@ -1,0 +1,5 @@
+# Documented exceptions to the output consistency check (golge.campaign.consistency).
+# Each entry lists outputs that may differ in config_hash or run_id from the rest
+# of the run they are combined with, the exact values they carry, and why.
+# This file is operational (golge.config.OPERATIONAL_CONFIGS): it is not part of
+# the search hash.

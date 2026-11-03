@@ -6,7 +6,7 @@ from typing import Any
 
 import pyarrow as pa
 
-TCE_SCHEMA_VERSION = 2
+TCE_SCHEMA_VERSION = 3
 
 ALIAS_TYPE = pa.struct(
     [
@@ -85,6 +85,7 @@ TCE_SCHEMA = pa.schema(
         ("photometry_methods", pa.list_(pa.string())),
         ("flux_err_p2p_fraction", pa.float64()),
         ("config_hash", pa.string()),
+        ("run_id", pa.string()),
         ("golge_version", pa.string()),
     ]
 )

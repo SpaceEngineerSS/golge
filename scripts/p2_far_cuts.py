@@ -16,6 +16,7 @@ import json
 import numpy as np
 import pandas as pd
 
+from golge.campaign.consistency import check_outputs, summary_records
 from golge.campaign.store import campaign_dir
 from golge.config import load_config
 from golge.search.far import product_targets, rate_curve
@@ -52,6 +53,7 @@ def _keep(
 def main() -> None:
     """Print the per-product false-alarm table for each candidate cut."""
     families = list(FAR["families"])
+    check_outputs(summary_records(ROOT / "far" / f for f in families), (ROOT.name, "far"))
     summaries = {
         int(json.loads(p.read_text())["tic_id"]): json.loads(p.read_text())
         for p in (ROOT / "far" / families[0]).glob("tic*_summary.json")

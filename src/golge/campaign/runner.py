@@ -5,10 +5,17 @@ function. The manifest records one row per (tic_id, step, variant) with its
 status, timing, error and configuration hash; a job already done under the
 same configuration hash is skipped, so an interrupted campaign resumes where
 it stopped. Each job logs to its own file under ``logs/``.
+
+A run ID names one logical run: a step under one configuration hash. The
+first attempt creates it (table ``runs``); an attempt that resumes the same
+step and hash reuses it, so outputs written before and after an interruption
+carry the same run ID. Every attempt is recorded with its lock ID, process and
+start time (table ``run_attempts``).
 """
 
 import logging
 import multiprocessing
+import os
 import time
 import traceback
 from collections.abc import Callable, Mapping, Sequence
@@ -19,6 +26,8 @@ from typing import Any
 
 import duckdb
 
+from golge.campaign.lock import new_run_id
+
 _LOG = logging.getLogger(__name__)
 
 _SCHEMA = (
@@ -28,10 +37,56 @@ _SCHEMA = (
 )
 
 
+_RUNS = (
+    "CREATE TABLE IF NOT EXISTS runs ("
+    "run_id VARCHAR, step VARCHAR, config_hash VARCHAR, created VARCHAR)"
+)
+_ATTEMPTS = (
+    "CREATE TABLE IF NOT EXISTS run_attempts ("
+    "run_id VARCHAR, attempt_id VARCHAR, pid BIGINT, started VARCHAR, jobs BIGINT, pending BIGINT)"
+)
+
+
 def _connect(path: Path) -> duckdb.DuckDBPyConnection:
     connection = duckdb.connect(str(path))
     connection.execute(_SCHEMA)
+    connection.execute(_RUNS)
+    connection.execute(_ATTEMPTS)
     return connection
+
+
+def logical_run(path: Path, step: str, config_hash: str, attempt_id: str) -> str:
+    """Return the run ID of (step, configuration hash), creating it on the first attempt.
+
+    ``attempt_id`` (the lock's run ID) names the new run when none exists.
+    """
+    with _connect(path) as connection:
+        row = connection.execute(
+            "SELECT run_id FROM runs WHERE step = ? AND config_hash = ? ORDER BY created LIMIT 1",
+            [step, config_hash],
+        ).fetchone()
+        if row is not None:
+            return str(row[0])
+        created = datetime.now(UTC).isoformat(timespec="seconds")
+        connection.execute(
+            "INSERT INTO runs VALUES (?, ?, ?, ?)", [attempt_id, step, config_hash, created]
+        )
+    return attempt_id
+
+
+def _record_attempt(path: Path, run_id: str, attempt_id: str, counts: tuple[int, int]) -> None:
+    with _connect(path) as connection:
+        connection.execute(
+            "INSERT INTO run_attempts VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                run_id,
+                attempt_id,
+                os.getpid(),
+                datetime.now(UTC).isoformat(timespec="seconds"),
+                counts[0],
+                counts[1],
+            ],
+        )
 
 
 def done_jobs(path: Path, step: str, config_hash: str) -> set[tuple[int, str]]:
@@ -110,17 +165,30 @@ def run_jobs(
     jobs: Sequence[Mapping[str, Any]],
     manifest: Path,
     workers: int,
+    attempt_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Run jobs in a spawn process pool, skipping those already done; return outcomes.
 
     Every job needs ``tic_id``, ``step``, ``variant``, ``config_hash`` and
-    ``log_dir``. Outcomes are written to the manifest as each job finishes.
+    ``log_dir``, and all jobs must share step and hash. Each job is given the
+    logical ``run_id`` (see the module docstring); ``attempt_id`` is the lock's
+    run ID and defaults to a new one. Outcomes are written to the manifest as
+    each job finishes.
     """
     if not jobs:
         return []
     step, digest = str(jobs[0]["step"]), str(jobs[0]["config_hash"])
+    mixed = {(str(j["step"]), str(j["config_hash"])) for j in jobs}
+    if len(mixed) > 1:
+        msg = f"jobs of one run must share step and configuration hash, got {sorted(mixed)}"
+        raise ValueError(msg)
+    attempt = attempt_id or new_run_id()
+    run_id = logical_run(manifest, step, digest, attempt)
     skip = done_jobs(manifest, step, digest)
-    pending = [j for j in jobs if (int(j["tic_id"]), str(j["variant"])) not in skip]
+    pending = [
+        {**j, "run_id": run_id} for j in jobs if (int(j["tic_id"]), str(j["variant"])) not in skip
+    ]
+    _record_attempt(manifest, run_id, attempt, (len(jobs), len(pending)))
     _LOG.info(
         "%d jobs, %d already done, %d to run", len(jobs), len(jobs) - len(pending), len(pending)
     )

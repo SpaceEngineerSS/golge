@@ -24,6 +24,7 @@ import pandas as pd
 import typer
 
 from golge import __version__
+from golge.campaign.consistency import check_frame_hash, check_outputs, summary_records
 from golge.campaign.coverage import (
     add_tglc_target_lists,
     coverage_by_bin,
@@ -425,6 +426,7 @@ def coverage() -> None:
     root = campaign_dir(selection["sample"]["name"])
     evaluated = pd.read_parquet(root / "selection.parquet")
     chosen = evaluated[evaluated["selected"]]
+    check_frame_hash(chosen, "config_hash", root / "selection.parquet")
     record_run(root, "coverage")
     columns = default_columns()
     lists_path = root / "tglc_target_lists.parquet"
@@ -577,7 +579,9 @@ def search_campaign(
     record_run(root, f"search-campaign --variant {' '.join(variants)}")
     jobs = _search_jobs(root, variants)
     workers = int(load_config("runtime")["campaign"]["workers"])
-    outcomes = run_jobs(search_star, jobs, root / "manifest.duckdb", workers)
+    outcomes = run_jobs(
+        search_star, jobs, root / "manifest.duckdb", workers, attempt_id=CURRENT_RUN_ID.get()
+    )
     failed = [o for o in outcomes if o["status"] != "done"]
     typer.echo(f"{len(jobs)} jobs, {len(outcomes)} run now, {len(failed)} failed")
     for outcome in failed[:5]:
@@ -627,6 +631,7 @@ def far_command(
             jobs,
             root / "manifest.duckdb",
             int(load_config("runtime")["campaign"]["workers"]),
+            attempt_id=CURRENT_RUN_ID.get(),
         )
         failed = [o for o in outcomes if o["status"] != "done"]
         typer.echo(f"{len(jobs)} jobs, {len(outcomes)} run now, {len(failed)} failed")
@@ -649,6 +654,13 @@ def _write_far(root: Path, frames: dict[str, pd.DataFrame]) -> None:
         typer.echo(f"{name}.parquet sha256 {digest}")
 
 
+def _check_far(root: Path, families: list[str]) -> None:
+    digest, run_id = check_outputs(
+        summary_records(root / "far" / f for f in families), (root.name, "far")
+    )
+    typer.echo(f"consistency: {digest[:12]}, run {run_id} (overrides: configs/run_overrides.toml)")
+
+
 def _far_report(root: Path, families: list[str]) -> None:
     from golge.search.far import (  # noqa: PLC0415
         duo_pairs,
@@ -659,6 +671,7 @@ def _far_report(root: Path, families: list[str]) -> None:
     search_cfg = load_config("search")
     far_cfg = search_cfg["far"]
     boot, seed = int(far_cfg["bootstrap"]), int(far_cfg["seed"])
+    _check_far(root, families)
     summaries = {
         int(json.loads(p.read_text(encoding="utf-8"))["tic_id"]): json.loads(
             p.read_text(encoding="utf-8")
@@ -756,9 +769,9 @@ def veto_command(
         )
         for c in ccds
     }
-    events = _gather(
-        events_dir or root / "search", list(cfg["event_variants"]), "events", nested=False
-    )
+    base = events_dir or root / "search"
+    check_outputs(summary_records(base / v for v in cfg["event_variants"]), (root.name, "search"))
+    events = _gather(base, list(cfg["event_variants"]), "events", nested=False)
     events = events[events["snr"] >= float(cfg["event_min_snr"])].copy()
     keys = list(zip(events["tic_id"].astype(int), events["sector"].astype(int), strict=True))
     events["camera"] = [placement.get(k, (-1, -1))[0] for k in keys]
@@ -910,6 +923,7 @@ def benchmark_command() -> None:
         jobs,
         root / "manifest.duckdb",
         int(load_config("runtime")["campaign"]["workers"]),
+        attempt_id=CURRENT_RUN_ID.get(),
     )
     _score_benchmark(root, hawthorn, toi_frame, cfg)
 
@@ -918,6 +932,7 @@ def _score_benchmark(
     root: Path, hawthorn: pd.DataFrame, toi_frame: pd.DataFrame, cfg: dict[str, Any]
 ) -> None:
     """Score the benchmark targets at several single-event thresholds and write them."""
+    check_outputs(summary_records([root / "search" / "observed"]), (root.name, "search"))
     from golge.campaign.benchmark import score_hawthorn, score_toi, toi_query_text  # noqa: PLC0415
 
     configured = {

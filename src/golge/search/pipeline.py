@@ -26,7 +26,7 @@ import pyarrow.parquet as pq
 from astropy.time import Time
 
 from golge import __version__
-from golge.config import config_files, config_hash, configs_dir, load_config
+from golge.config import load_config, search_config_hash
 from golge.detrend.biweight import detrend
 from golge.detrend.masks import build_masks, orbit_ids
 from golge.detrend.window import k_for, t14_days, window_days, windows_by_duration
@@ -244,13 +244,16 @@ def _periodic_row(result: PeriodicResult, base: Mapping[str, Any]) -> dict[str, 
     }
 
 
-def _base(lc: StarLightCurve, variant: str, digest: str) -> dict[str, Any]:
+def _base(
+    lc: StarLightCurve, variant: str, digest: str, run_id: str | None = None
+) -> dict[str, Any]:
     p2p = float(np.mean(lc.flux_err_method == "p2p_mad")) if lc.flux_err_method.size else 0.0
     return {
         "tic_id": lc.tic_id,
         "variant": variant,
         "synthetic": lc.synthetic,
         "config_hash": digest,
+        "run_id": run_id,
         "golge_version": __version__,
         "products": sorted(set(lc.product_by_sector().values())),
         "sectors": lc.sectors(),
@@ -532,10 +535,7 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     """
     started = clock.perf_counter()
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
-    digest = str(
-        job.get("config_hash")
-        or config_hash(p for p in config_files(configs_dir()) if p.name != "runtime.toml")
-    )
+    digest = str(job.get("config_hash") or search_config_hash())
     variant, seed = str(job["variant"]), int(job["seed"])
     out_dir = Path(job["out_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -565,7 +565,7 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         {s: spans[s][0] for s in lc.sectors() if s in spans},
         float(search_cfg["stitch"]["season_gap_days"]),
     )
-    base = _base(lc, variant, digest)
+    base = _base(lc, variant, digest, job.get("run_id"))
     width_factor = float(detrend_cfg["masked"]["width_factor"])
     context: dict[str, Any] = {
         "spans": spans,
@@ -612,6 +612,7 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "tic_id": lc.tic_id,
         "variant": variant,
         "config_hash": digest,
+        "run_id": job.get("run_id"),
         "t14_max_days": t14_max,
         "n_durations": len(durations),
         "n_distinct_windows": len({(s, w) for s, ws in windows.items() for w in ws}),
