@@ -63,6 +63,10 @@ n_sigma_grid = [2.0, 3.0, 4.0, 5.0, 6.0, 8.0]
 n_trials = 50
 max_null_flagged_fraction = 0.001
 seed = 20261103
+# Calibrated 2026-11-03 by golge veto on the pilot (veto_calibration.parquet):
+# null flagged fraction 0.00076 at N = 4 (0.0032 at the DR25 value N = 3).
+calibrated_n_sigma = 4.0
+intervals_sha256 = "f2669135f618724dc0630ede14f089425d071bcff66af59076a29282b11db549"
 
 [duo]
 # Events must lie in different seasons, and these limits apply to the
