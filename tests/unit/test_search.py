@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from golge.campaign.benchmark import tces_at
 from golge.config import load_config
 from golge.detrend.biweight import detrend
 from golge.detrend.masks import build_masks, orbit_ids
@@ -260,3 +261,33 @@ def test_duo_is_promoted_only_when_each_event_passes_its_product_threshold() -> 
     assert promoted(row(12.0, "TESS-SPOC", 21.0, "QLP"), thresholds)
     assert not promoted(row(12.0, "TESS-SPOC", 19.0, "QLP"), thresholds)
     assert not promoted(row(11.0, "TESS-SPOC", 30.0, "TGLC"), thresholds)
+
+
+def test_tces_at_rescores_events_and_duos_by_threshold() -> None:
+    events = pd.DataFrame(
+        {
+            "t0_btjd": [10.0, 20.0, 30.0],
+            "snr": [11.5, 15.0, 25.0],
+            "product": ["TESS-SPOC", "QLP", "QLP"],
+        }
+    )
+    duo = {
+        "kind": "duo",
+        "t0_btjd": 20.0,
+        "t0_2_btjd": 420.0,
+        "aliases": [],
+        "event_measurements": [
+            {"pass": "search", "snr": 15.0, "product": "QLP"},
+            {"pass": "search", "snr": 25.0, "product": "QLP"},
+        ],
+    }
+    tces = pd.DataFrame({"kind": ["periodic"], "t0_btjd": [5.0]})
+    at_12 = tces_at(events, pd.DataFrame([duo]), tces, 12.0)
+    assert sorted(at_12.loc[at_12.kind == "single", "t0_btjd"]) == [20.0, 30.0]
+    assert (at_12.kind == "duo").sum() == 1
+    assert (at_12.kind == "periodic").sum() == 1
+    configured = tces_at(
+        events, pd.DataFrame([duo]), tces, {"TESS-SPOC": 11.2, "QLP": 20.0, "TGLC": 20.0}
+    )
+    assert sorted(configured.loc[configured.kind == "single", "t0_btjd"]) == [10.0, 30.0]
+    assert (configured.kind == "duo").sum() == 0

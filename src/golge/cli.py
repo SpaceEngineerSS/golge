@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from itertools import repeat
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import numpy as np
 import pandas as pd
@@ -790,8 +790,6 @@ def benchmark_command() -> None:
 
     from golge.campaign.benchmark import (  # noqa: PLC0415
         hawthorn_targets,
-        score_hawthorn,
-        score_toi,
         toi_candidates,
         toi_query_text,
     )
@@ -842,6 +840,13 @@ def benchmark_command() -> None:
         time.sleep(max(0.0, pause - (time.monotonic() - started)))
     selection = pd.DataFrame(rows)
     selection.to_parquet(root / "selection.parquet", index=False)
+    # The veto marks bad times per sector, camera and CCD, calibrated on the
+    # pilot; it applies to every star on those CCDs, so the pilot's intervals
+    # are used for the benchmark stars too.
+    pilot_veto = campaign_dir(load_config("selection")["sample"]["name"]) / "veto_intervals.parquet"
+    if pilot_veto.is_file():
+        shutil.copy2(pilot_veto, root / "veto_intervals.parquet")
+        typer.echo(f"veto intervals copied from {pilot_veto}")
     jobs = search_jobs(root, selection, ["observed"])
     run_jobs(
         search_star,
@@ -849,20 +854,61 @@ def benchmark_command() -> None:
         root / "manifest.duckdb",
         int(load_config("runtime")["campaign"]["workers"]),
     )
+    _score_benchmark(root, hawthorn, toi_frame, cfg)
+
+
+def _score_benchmark(
+    root: Path, hawthorn: pd.DataFrame, toi_frame: pd.DataFrame, cfg: dict[str, Any]
+) -> None:
+    """Score the benchmark targets at several single-event thresholds and write them."""
+    from golge.campaign.benchmark import score_hawthorn, score_toi, toi_query_text  # noqa: PLC0415
+
+    configured = {
+        str(k): float(v) for k, v in load_config("search")["single"]["snr_threshold"].items()
+    }
+    levels: list[tuple[str, float | dict[str, float]]] = [
+        ("snr_11.2", 11.2),
+        ("snr_12", 12.0),
+        ("snr_20", 20.0),
+        ("configured", configured),
+    ]
     results = []
-    for raw in hawthorn.to_dict("records"):
-        target = {str(k): v for k, v in raw.items()}
-        tces = _tces(root, int(target["tic_id"]))
-        results.append({**target, **score_hawthorn(target, tces, cfg)})
-    for raw in toi_frame.to_dict("records"):
-        target = {str(k): v for k, v in raw.items()}
-        tces = _tces(root, int(target["tic_id"]))
-        data_time = _data_time(root, int(target["tic_id"]))
-        results.append({**target, "source": "toi", **score_toi(target, tces, data_time, cfg)})
+    for label, threshold in levels:
+        for raw in hawthorn.to_dict("records"):
+            target = {str(k): v for k, v in raw.items()}
+            tces = _tces_at(root, int(target["tic_id"]), threshold)
+            results.append({**target, "level": label, **score_hawthorn(target, tces, cfg)})
+        for raw in toi_frame.to_dict("records"):
+            target = {str(k): v for k, v in raw.items()}
+            tces = _tces_at(root, int(target["tic_id"]), threshold)
+            data_time = _data_time(root, int(target["tic_id"]))
+            results.append(
+                {
+                    **target,
+                    "source": "toi",
+                    "level": label,
+                    **score_toi(target, tces, data_time, cfg),
+                }
+            )
     frame = pd.DataFrame(results)
     frame["toi_query"] = toi_query_text(cfg)
     frame.to_parquet(root / "benchmark_results.parquet", index=False)
-    typer.echo(frame.drop(columns=["toi_query"]).to_string(index=False))
+    digest = hashlib.sha256((root / "benchmark_results.parquet").read_bytes()).hexdigest()
+    typer.echo(f"benchmark_results.parquet sha256 {digest}")
+
+
+def _tces_at(root: Path, tic: int, threshold: float | dict[str, float]) -> pd.DataFrame:
+    from golge.campaign.benchmark import tces_at  # noqa: PLC0415
+
+    base = root / "search" / "observed"
+    events = base / f"tic{tic}_events.parquet"
+    duos = base / f"tic{tic}_duo_candidates.parquet"
+    return tces_at(
+        pd.read_parquet(events) if events.is_file() else pd.DataFrame(),
+        pd.read_parquet(duos) if duos.is_file() else pd.DataFrame(),
+        _tces(root, tic),
+        threshold,
+    )
 
 
 def _tces(root: Path, tic: int) -> pd.DataFrame:

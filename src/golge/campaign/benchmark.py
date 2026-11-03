@@ -120,3 +120,36 @@ def score_toi(
         "transits_recovered": recovered,
         "period_match": match,
     }
+
+
+def tces_at(
+    events: pd.DataFrame,
+    duo_candidates: pd.DataFrame,
+    tces: pd.DataFrame,
+    threshold: float | Mapping[str, float],
+) -> pd.DataFrame:
+    """Return the TCEs a star would have at another single-event threshold.
+
+    Built from the recorded search-pass events and the duo candidates of the
+    run (both kept down to ``detection_floor_snr``), so no new search is
+    needed. ``threshold`` is one SNR for every product or one per product.
+    Periodic TCEs are taken from the run unchanged.
+    """
+    from golge.search.pipeline import promoted  # noqa: PLC0415
+
+    def limit(product: str) -> float:
+        return float(threshold[product]) if isinstance(threshold, Mapping) else float(threshold)
+
+    singles = pd.DataFrame(columns=["kind", "t0_btjd"])
+    if len(events):
+        keep = events["snr"].to_numpy() >= events["product"].map(limit).to_numpy()
+        singles = events.loc[keep, ["t0_btjd"]].assign(kind="single")
+    duos = pd.DataFrame(columns=["kind", "t0_btjd", "t0_2_btjd", "aliases"])
+    if len(duo_candidates):
+        limits = {p: limit(p) for p in ("TESS-SPOC", "QLP", "TGLC")}
+        records = [{str(k): v for k, v in r.items()} for r in duo_candidates.to_dict("records")]
+        rows = [r for r in records if promoted(r, limits)]
+        if rows:
+            duos = pd.DataFrame(rows)
+    periodic = tces[tces["kind"] == "periodic"] if len(tces) else tces
+    return pd.concat([singles, duos, periodic], ignore_index=True)
