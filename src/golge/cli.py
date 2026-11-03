@@ -533,10 +533,12 @@ def search_campaign(
         )
 
 
-def _gather(root: Path, variants: list[str], suffix: str) -> pd.DataFrame:
+def _gather(root: Path, variants: list[str], suffix: str, *, nested: bool = True) -> pd.DataFrame:
+    """Collect per-star outputs of several variants from ``root/search`` (or ``root``)."""
+    base = root / "search" if nested else root
     frames = []
     for variant in variants:
-        for path in sorted((root / "search" / variant).glob(f"tic*_{suffix}.parquet")):
+        for path in sorted((base / variant).glob(f"tic*_{suffix}.parquet")):
             frame = pd.read_parquet(path)
             frame["variant"] = variant
             frame["tic_id"] = int(path.name.split("_")[0][3:])
@@ -673,14 +675,25 @@ def _far_report(root: Path, families: list[str]) -> None:
 
 
 @app.command("veto")
-def veto_command() -> None:
+def veto_command(
+    *,
+    bin_days: Annotated[
+        float | None, typer.Option(help="Bin width in days instead of [veto] bin_days.")
+    ] = None,
+    events_dir: Annotated[
+        Path | None,
+        typer.Option(help="Directory with the pre-veto searches; default the campaign's."),
+    ] = None,
+) -> None:
     """Calibrate and write the time-clustering veto from the pilot's recorded events."""
     from golge.search.pipeline import sector_spans_btjd  # noqa: PLC0415
     from golge.search.veto import calibrate, flag_bins  # noqa: PLC0415
 
     root = campaign_dir(load_config("selection")["sample"]["name"])
-    cfg = load_config("search")["veto"]
-    record_run(root, "veto")
+    cfg = dict(load_config("search")["veto"])
+    if bin_days is not None:
+        cfg["bin_days"] = bin_days
+    record_run(root, f"veto --bin-days {cfg['bin_days']} --events-dir {events_dir or ''}")
     placement = {
         (int(tic), int(c[0])): (int(c[1]), int(c[2]))
         for tic, ccds in zip(
@@ -688,7 +701,9 @@ def veto_command() -> None:
         )
         for c in ccds
     }
-    events = _gather(root, list(cfg["event_variants"]), "events")
+    events = _gather(
+        events_dir or root / "search", list(cfg["event_variants"]), "events", nested=False
+    )
     events = events[events["snr"] >= float(cfg["event_min_snr"])].copy()
     keys = list(zip(events["tic_id"].astype(int), events["sector"].astype(int), strict=True))
     events["camera"] = [placement.get(k, (-1, -1))[0] for k in keys]
@@ -712,6 +727,57 @@ def veto_command() -> None:
         f"{len(events)} events from {events['tic_id'].nunique()} stars; "
         f"veto_intervals.parquet sha256 {digest}"
     )
+
+
+@app.command("star-flags")
+def star_flags_command() -> None:
+    """Flag pilot stars whose residuals correlate with other stars on the same CCD."""
+    from golge.detrend.biweight import detrend  # noqa: PLC0415
+    from golge.detrend.masks import build_masks  # noqa: PLC0415
+    from golge.search.flags import binned, sector_correlations, star_flags  # noqa: PLC0415
+    from golge.search.pipeline import (  # noqa: PLC0415
+        _t14_max,
+        star_windows,
+        stellar_parameters,
+    )
+    from golge.search.stitch import load_star  # noqa: PLC0415
+
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    cfg = load_config("search")["cross_star"]
+    detrend_cfg = load_config("detrend")
+    priority = load_config("search")["stitch"]["priority"]
+    record_run(root, "star-flags")
+    selected = _selected(root)
+    series: dict[tuple[int, int], pd.Series] = {}
+    placement: dict[tuple[int, int], tuple[int, int]] = {}
+    tested: set[int] = set()
+    for job in search_jobs(root, selected, ["observed"], step="flags"):
+        tic = int(job["tic_id"])
+        lc = load_star(root / "lightcurves", tic, priority)
+        veto = {int(k): [tuple(v) for v in vals] for k, vals in job["veto"].items()}
+        good = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto).good
+        stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
+        windows = star_windows(lc, _t14_max(stellar, detrend_cfg["window"]), detrend_cfg["window"])
+        resid = detrend(lc.time, lc.flux, good, lc.sector, windows) - 1.0
+        ccds = selected.loc[selected["tic_id"] == tic, "observed_ccds"].iloc[0]
+        cam_ccd = {int(c[0]): (int(c[1]), int(c[2])) for c in ccds}
+        for sector in np.unique(lc.sector):
+            m = lc.sector == sector
+            if str(lc.product[m][0]) not in cfg["products"] or int(sector) not in cam_ccd:
+                continue
+            series[(tic, int(sector))] = binned(lc.time[m], resid[m], float(cfg["bin_hours"]))
+            placement[(tic, int(sector))] = cam_ccd[int(sector)]
+    correlations = sector_correlations(series, placement, int(cfg["min_common_bins"]))
+    tested = {int(t) for t in correlations["tic_id"]}
+    flags = star_flags(correlations, sorted(tested), cfg)
+    correlations.to_parquet(root / "cross_star_correlations.parquet", index=False)
+    flags.to_parquet(root / "star_flags.parquet", index=False)
+    stars_with_product = len({t for t, _ in series})
+    typer.echo(
+        f"{stars_with_product} stars with {cfg['products']} data; {len(tested)} share a CCD "
+        f"with another pilot star; {int(flags['cross_star_flag'].sum())} flagged"
+    )
+    typer.echo(flags.sort_values("max_abs_r", ascending=False).round(3).to_string(index=False))
 
 
 @app.command("benchmark")

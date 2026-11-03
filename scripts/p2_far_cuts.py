@@ -22,7 +22,9 @@ from golge.search.far import product_targets, rate_curve
 
 ROOT = campaign_dir(load_config("selection")["sample"]["name"])
 FAR = load_config("search")["far"]
-CUTS = (None, 5.0, 3.0, 2.0, 1.5)
+# None: all stars; a number: drop stars with beta above it; "flag": drop stars
+# with the cross-star flag (golge star-flags).
+CUTS: tuple[float | str | None, ...] = (None, "flag", 5.0, 3.0, 2.0, 1.5)
 SHOW = (7.0, 9.0, 12.0, 15.0, 20.0)
 GRID = np.round(np.arange(5.0, 40.01, 0.1), 2)
 
@@ -36,6 +38,17 @@ def _frames(family: str, suffix: str) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def _keep(
+    tic: int, product: str, cut: float | str | None, beta: pd.DataFrame, flagged: set[int]
+) -> bool:
+    if cut is None:
+        return True
+    if cut == "flag":
+        return tic not in flagged
+    value = float(beta["beta_6_12h"].get((tic, product), np.nan))
+    return not value > float(cut)
+
+
 def main() -> None:
     """Print the per-product false-alarm table for each candidate cut."""
     families = list(FAR["families"])
@@ -46,16 +59,18 @@ def main() -> None:
     star_products = {t: s["products_searched"] for t, s in summaries.items()}
     target = product_targets(star_products, float(FAR["target_per_star"]))
     beta = pd.read_parquet(ROOT / "star_variability.parquet").set_index(["tic_id", "product"])
+    flags_path = ROOT / "star_flags.parquet"
+    flagged = (
+        set(pd.read_parquet(flags_path).query("cross_star_flag")["tic_id"].astype(int))
+        if flags_path.is_file()
+        else set()
+    )
     events = {f: _frames(f, "events") for f in families}
     rows = []
     for product in ("TESS-SPOC", "QLP", "TGLC"):
         stars = [t for t, p in star_products.items() if product in p]
         for cut in CUTS:
-            kept = [
-                t
-                for t in stars
-                if cut is None or not float(beta["beta_6_12h"].get((t, product), np.nan)) > cut
-            ]
+            kept = [t for t in stars if _keep(t, product, cut, beta, flagged)]
             curves = []
             for family in families:
                 exposure = pd.Series({t: summaries[t]["realizations"] for t in kept}, dtype=float)
@@ -71,7 +86,7 @@ def main() -> None:
             ok = np.flatnonzero(adopted <= target)
             row = {
                 "product": product,
-                "cut_beta_above": "none" if cut is None else cut,
+                "cut": "none" if cut is None else str(cut),
                 "stars": len(kept),
                 "removed": len(stars) - len(kept),
                 "star_equivalents": float(curves[0]["star_equivalents"].iloc[0]),

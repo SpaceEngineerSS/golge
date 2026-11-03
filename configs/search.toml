@@ -68,6 +68,21 @@ seed = 20261103
 calibrated_n_sigma = 4.0
 intervals_sha256 = "f2669135f618724dc0630ede14f089425d071bcff66af59076a29282b11db549"
 
+[cross_star]
+# Star flag for a shared systematic (golge.search.flags, golge star-flags),
+# added 2026-11-03 after five QLP stars at the south ecliptic pole showed
+# 6 h binned residuals correlated at |r| = 0.5-0.7. Without a shared signal r
+# over n bins scatters as about 1 / sqrt(n); a 27 d sector gives about 100
+# 6 h bins, so min_abs_r = 0.4 is about 4 sigma there and 2.5 sigma at the
+# minimum of 40 shared bins. Flagged stars stay in the search and the FAR,
+# which is reported with and without them; the correction is re-extraction
+# (ADR 0003, P3b).
+products = ["QLP"]
+bin_hours = 6.0
+min_common_bins = 40
+min_abs_r = 0.4
+min_flagged_fraction = 0.5
+
 [duo]
 # Events must lie in different seasons, and these limits apply to the
 # consistency of their depth and duration (z-scores).

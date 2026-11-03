@@ -8,6 +8,7 @@ from golge.config import load_config
 from golge.detrend.biweight import detrend
 from golge.detrend.masks import in_intervals, isolated_outliers
 from golge.search import single
+from golge.search.flags import binned, sector_correlations, star_flags
 from golge.search.pipeline import local_masked_flux
 from golge.search.veto import calibrate, flag_bins, intervals_for
 
@@ -116,3 +117,19 @@ def test_local_masked_detrend_equals_the_full_sector_detrend(t0: float) -> None:
     assert np.array_equal(np.isnan(full), np.isnan(local))
     finite = np.isfinite(full)
     assert local[finite] == pytest.approx(full[finite], rel=0, abs=1e-12)
+
+
+def test_cross_star_flag_marks_a_shared_signal_only() -> None:
+    cfg = load_config("search")["cross_star"]
+    time = np.arange(0, 27, 600 / 86400)
+    shared = 3e-3 * np.sin(2 * np.pi * time / 2.3)
+    series, placement = {}, {}
+    for tic, signal in ((1, shared), (2, -shared), (3, 0.0)):
+        resid = signal + RNG.normal(0, 5e-3, time.size)
+        series[(tic, 30)] = binned(time, resid, float(cfg["bin_hours"]))
+        placement[(tic, 30)] = (4, 2)
+    correlations = sector_correlations(series, placement, int(cfg["min_common_bins"]))
+    flags = star_flags(correlations, [1, 2, 3], cfg).set_index("tic_id")
+    assert flags.loc[1, "cross_star_flag"]
+    assert flags.loc[2, "cross_star_flag"]
+    assert not flags.loc[3, "cross_star_flag"]
