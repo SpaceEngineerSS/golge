@@ -132,7 +132,8 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
         float(search_cfg["stitch"]["season_gap_days"]),
     )
     season_of = {s: i for i, group in enumerate(season_list) for s in group}
-    threshold = float(search_cfg["single"]["detection_floor_snr"])
+    # A job may carry its own floor, to reproduce a run made with another one.
+    threshold = float(job.get("detection_floor_snr", search_cfg["single"]["detection_floor_snr"]))
     base = _base(lc, family, str(job["config_hash"]))
     t_prepared = clock.perf_counter()
 
@@ -198,6 +199,7 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "config_hash": job["config_hash"],
         "realizations": int(job["realizations"]),
         "periodic_realizations": int(job["periodic_realizations"]),
+        "detection_floor_snr": threshold,
         "products_searched": sorted(set(lc.product_by_sector().values())),
         "season_of": {str(k): v for k, v in season_of.items()},
         "seconds": {"prepare": t_prepared - started, "total": finished - started},
