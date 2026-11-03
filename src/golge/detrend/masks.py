@@ -81,6 +81,20 @@ def in_intervals(time: np.ndarray, intervals: Sequence[tuple[float, float]]) -> 
     return inside
 
 
+def nonpositive_segments(lc: StarLightCurve, good: np.ndarray, limit: float) -> np.ndarray:
+    """Return the cadences of segments whose good flux is <= 0 in more than ``limit``.
+
+    A segment is one product in one sector. The whole segment is flagged.
+    """
+    out = np.zeros(lc.time.size, dtype=bool)
+    for sector in np.unique(lc.sector):
+        members = lc.sector == sector
+        use = members & good & np.isfinite(lc.flux)
+        if use.any() and float(np.mean(lc.flux[use] <= 0)) > limit:
+            out |= members
+    return out
+
+
 def build_masks(
     lc: StarLightCurve,
     cfg: Mapping[str, Any],
@@ -133,7 +147,8 @@ def build_masks(
         if outlier_cfg is not None
         else np.zeros(n, dtype=bool)
     )
-    good = before & ~outlier
+    nonpositive = nonpositive_segments(lc, before, float(cfg.get("nonpositive_segment_limit", 1.0)))
+    good = before & ~outlier & ~nonpositive
     denominator = max(n, 1)
     removed = {
         "quality": float(quality.sum() / denominator),
@@ -142,6 +157,7 @@ def build_masks(
         "non_finite": float(finite.sum() / denominator),
         "veto": float(vetoed.sum() / denominator),
         "outlier": float(outlier.sum() / denominator),
+        "segment_nonpositive": float(nonpositive.sum() / denominator),
         "total": float((~good).sum() / denominator),
     }
     return MaskResult(good=good, removed=removed, orbit_id=orbit)

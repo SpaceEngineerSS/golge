@@ -133,3 +133,31 @@ def test_cross_star_flag_marks_a_shared_signal_only() -> None:
     assert flags.loc[1, "cross_star_flag"]
     assert flags.loc[2, "cross_star_flag"]
     assert not flags.loc[3, "cross_star_flag"]
+
+
+def test_a_segment_with_nonpositive_flux_is_dropped_whole() -> None:
+    from golge.detrend.masks import build_masks  # noqa: PLC0415
+    from golge.search.stitch import StarLightCurve  # noqa: PLC0415
+
+    time = np.concatenate([np.arange(0, 27, CADENCE_1800), np.arange(30, 57, CADENCE_1800)])
+    flux = 1 + RNG.normal(0, 1e-3, time.size)
+    second = time >= 30
+    flux[second & (time < 31)] = -0.2  # 1 of 27 days at or below zero flux
+    n = time.size
+    lc = StarLightCurve(
+        tic_id=1,
+        time=time,
+        flux=flux,
+        flux_err=np.full(n, 1e-3),
+        quality=np.zeros(n, dtype=np.int64),
+        flux_err_method=np.full(n, "product", dtype=object),
+        sector=np.where(second, 18, 17),
+        product=np.full(n, "TGLC", dtype=object),
+        cadence_s=np.full(n, 1800.0),
+        photometry={"TGLC": "TGLC"},
+        synthetic=True,
+    )
+    result = build_masks(lc, load_config("detrend")["masks"])
+    assert not result.good[second].any()
+    assert result.good[~second].mean() > 0.9
+    assert result.removed["segment_nonpositive"] == pytest.approx(second.mean())
