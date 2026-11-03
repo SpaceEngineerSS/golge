@@ -54,10 +54,12 @@ mass_msun = 1.0
 # Quality bits treated as bad, per product. TESS-SPOC and TGLC TESS_flags use
 # the lightkurve DEFAULT_BITMASK 17087 ("all cadences which are definitely
 # useless", lightkurve.utils.TessQualityFlags, after the TESS Science Data
-# Products Description Document). QLP adds its bit 13 (4096, low precision,
-# QLP data product description 2.3.3). TGLC adds its stray-light bit, stored
-# at 65536 (configs/quality_bitmasks.toml).
-bad_bits = { "TESS-SPOC" = 17087, "QLP" = 21183, "TGLC" = 82623 }
+# Products Description Document). QLP adds its bit 12 (2048, stray light) and
+# bit 13 (4096, low precision), QLP data product description 2.3.3; the stray
+# light bit was added on 2026-11-03 after the false-alarm run (it flags 1.6% of
+# pilot QLP cadences, 1.3% not already flagged). TGLC adds its stray-light bit,
+# stored at 65536 (configs/quality_bitmasks.toml).
+bad_bits = { "TESS-SPOC" = 17087, "QLP" = 23231, "TGLC" = 82623 }
 # Momentum dumps (bit value 32) disturb the pointing; this many hours on either
 # side of a flagged dump are also masked.
 dump_bit = 32
@@ -66,7 +68,24 @@ dump_buffer_hours = 0.5
 # each orbit start and before each orbit end, where thermal settling and
 # scattered light concentrate.
 orbit_gap_days = 0.5
-edge_trim_hours = 6.0
+edge_trim_hours = { "TESS-SPOC" = 6.0, QLP = 6.0, TGLC = 6.0 }
+
+[outliers]
+# Symmetric cut of isolated single cadences (both signs, so the inverted
+# false-alarm search sees the same cleaning). A cadence is cut when its
+# deviation from the running median of baseline_cadences cadences exceeds
+# n_sigma, it differs from both neighbours by more than n_sigma in the same
+# direction, and both neighbours deviate by less than neighbour_n_sigma.
+# sigma is the point-to-point scatter of the sector (Han & Brandt 2023, Sec. V,
+# Eq. 5). A transit spanning at least two cadences cannot be cut: one
+# neighbour of any in-transit cadence then carries at least half the depth,
+# and cutting needs that neighbour below neighbour_n_sigma while the cadence
+# exceeds it by n_sigma, impossible when n_sigma >= neighbour_n_sigma. The
+# single-event search enforces two cadences (configs/search.toml [single]
+# min_cadences).
+n_sigma = 5.0
+neighbour_n_sigma = 3.0
+baseline_cadences = 11
 
 [benchmark]
 # Window benchmark: labelled-synthetic transits injected into real pilot

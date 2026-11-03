@@ -121,7 +121,10 @@ def search_sector(
     ``flux_by_duration[i]`` is the sector's detrended flux for ``durations[i]``.
     """
     trials: list[dict[str, float]] = []
+    min_duration = int(cfg["min_cadences"]) * cadence_days
     for d, flux in zip(durations, flux_by_duration, strict=True):
+        if d < min_duration * (1.0 - 1e-9):
+            continue
         finite = np.isfinite(flux)
         t, residual = time[finite], flux[finite] - 1.0
         if t.size < MIN_POINTS:

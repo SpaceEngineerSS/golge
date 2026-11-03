@@ -1,10 +1,11 @@
 """Cadence masks before detrending, with the fraction each one removes."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from golge.search.stitch import StarLightCurve
 
@@ -31,8 +32,62 @@ def orbit_ids(time: np.ndarray, gap_days: float) -> np.ndarray:
     return np.concatenate([[0], np.cumsum(np.diff(time) > gap_days)]).astype(int)
 
 
-def build_masks(lc: StarLightCurve, cfg: Mapping[str, Any]) -> MaskResult:
-    """Apply the quality, momentum-dump and orbit-edge masks of ``[masks]``.
+def isolated_outliers(
+    flux: np.ndarray, sector: np.ndarray, good: np.ndarray, cfg: Mapping[str, Any]
+) -> np.ndarray:
+    """Return isolated single-cadence outliers of either sign (``[outliers]``).
+
+    Only cadences in ``good`` are tested, and neighbours are the adjacent good
+    cadences of the same sector.
+    """
+    out = np.zeros(flux.size, dtype=bool)
+    n_sigma, nb_sigma = float(cfg["n_sigma"]), float(cfg["neighbour_n_sigma"])
+    for value in np.unique(sector):
+        idx = np.flatnonzero((sector == value) & good & np.isfinite(flux))
+        if idx.size < int(cfg["baseline_cadences"]):
+            continue
+        f = flux[idx]
+        sigma = 1.4826 / np.sqrt(2.0) * float(np.median(np.abs(np.diff(f))))
+        if sigma <= 0:
+            continue
+        base = (
+            pd.Series(f)
+            .rolling(int(cfg["baseline_cadences"]), center=True, min_periods=3)
+            .median()
+            .to_numpy()
+        )
+        dev = (f - base) / sigma
+        cut = np.zeros(f.size, dtype=bool)
+        mid = slice(1, -1)
+        step_prev = (f[1:-1] - f[:-2]) / sigma
+        step_next = (f[1:-1] - f[2:]) / sigma
+        sign = np.sign(dev[mid])
+        cut[mid] = (
+            (np.abs(dev[mid]) > n_sigma)
+            & (sign * step_prev > n_sigma)
+            & (sign * step_next > n_sigma)
+            & (np.abs(dev[:-2]) < nb_sigma)
+            & (np.abs(dev[2:]) < nb_sigma)
+        )
+        out[idx[cut]] = True
+    return out
+
+
+def in_intervals(time: np.ndarray, intervals: Sequence[tuple[float, float]]) -> np.ndarray:
+    """Return which times fall inside any (start, stop) interval."""
+    inside = np.zeros(time.size, dtype=bool)
+    for start, stop in intervals:
+        inside |= (time >= start) & (time <= stop)
+    return inside
+
+
+def build_masks(
+    lc: StarLightCurve,
+    cfg: Mapping[str, Any],
+    outlier_cfg: Mapping[str, Any] | None = None,
+    veto: Mapping[int, Sequence[tuple[float, float]]] | None = None,
+) -> MaskResult:
+    """Apply the quality, momentum-dump, orbit-edge, outlier and veto masks.
 
     Parameters
     ----------
@@ -40,6 +95,11 @@ def build_masks(lc: StarLightCurve, cfg: Mapping[str, Any]) -> MaskResult:
         Stitched light curve.
     cfg
         The ``[masks]`` table of ``configs/detrend.toml``.
+    outlier_cfg
+        The ``[outliers]`` table; no outlier cut when None.
+    veto
+        Vetoed time intervals per sector, for the camera and CCD the star fell
+        on (``golge.search.veto``); none when None.
     """
     n = lc.time.size
     bad_bits = np.array([int(cfg["bad_bits"].get(str(p), 0)) for p in lc.product], dtype=np.int64)
@@ -52,21 +112,36 @@ def build_masks(lc: StarLightCurve, cfg: Mapping[str, Any]) -> MaskResult:
         near_dump |= np.abs(lc.time - t) <= buffer
 
     orbit = orbit_ids(lc.time, float(cfg["orbit_gap_days"]))
-    trim = float(cfg["edge_trim_hours"]) / HOURS_PER_DAY
+    trim_cfg = cfg["edge_trim_hours"]
     edge = np.zeros(n, dtype=bool)
     for index in np.unique(orbit):
         members = orbit == index
+        product = str(lc.product[members][0])
+        hours = trim_cfg[product] if isinstance(trim_cfg, Mapping) else trim_cfg
+        trim = float(hours) / HOURS_PER_DAY
         start, stop = lc.time[members].min(), lc.time[members].max()
         edge |= members & ((lc.time < start + trim) | (lc.time > stop - trim))
 
     finite = ~np.isfinite(lc.flux)
-    good = ~(quality | near_dump | edge | finite)
+    vetoed = np.zeros(n, dtype=bool)
+    for sector, intervals in (veto or {}).items():
+        members = lc.sector == sector
+        vetoed[members] = in_intervals(lc.time[members], intervals)
+    before = ~(quality | near_dump | edge | finite | vetoed)
+    outlier = (
+        isolated_outliers(lc.flux, lc.sector, before, outlier_cfg)
+        if outlier_cfg is not None
+        else np.zeros(n, dtype=bool)
+    )
+    good = before & ~outlier
     denominator = max(n, 1)
     removed = {
         "quality": float(quality.sum() / denominator),
         "momentum_dump": float(near_dump.sum() / denominator),
         "orbit_edge": float(edge.sum() / denominator),
         "non_finite": float(finite.sum() / denominator),
+        "veto": float(vetoed.sum() / denominator),
+        "outlier": float(outlier.sum() / denominator),
         "total": float((~good).sum() / denominator),
     }
     return MaskResult(good=good, removed=removed, orbit_id=orbit)

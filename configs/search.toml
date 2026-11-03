@@ -13,6 +13,11 @@ season_gap_days = 60.0
 # Box matched filter. Durations run from min_hours up to the star's T14_max in
 # steps of step_factor; trial centres are spaced step_fraction * duration.
 min_hours = 1.0
+# A trial duration must span at least this many cadences of the sector's
+# product; shorter trials are skipped there. Two keeps every searched transit
+# safe from the single-cadence outlier cut (configs/detrend.toml [outliers]);
+# at 1800 s cadence the shortest trial is then 1 h.
+min_cadences = 2
 step_factor = 1.25
 step_fraction = 0.25
 # A trial needs unmasked data over this fraction of its duration.
@@ -37,6 +42,27 @@ min_span_days = 4.0
 record_sde = 5.0
 sde_threshold = 9.0
 sde_threshold_curve_sha256 = ""
+
+[veto]
+# Time-clustering veto after the Skye metric of the Kepler DR25 Robovetter
+# (Thompson et al. 2018, ApJS 235, 38, Appendix A.3.7.4, "Skye - Image
+# Artifacts Clustered by Skygroup"): 1.0 d bins, threshold R + N sqrt(R) with
+# R the mean rate per bin re-estimated after rejecting flagged bins; DR25 used
+# N = 3.0. Here groups are sector, camera and CCD, bins count distinct stars,
+# and events are the recorded single events of the observed and inverted
+# searches (both signs of excursion). golge veto calibrates N on the pilot:
+# the smallest value of n_sigma_grid whose mean flagged-bin fraction, over
+# n_trials random per-star time shifts, is at most max_null_flagged_fraction.
+bin_days = 1.0
+max_iter = 20
+# A bin needs events from at least this many stars to be flagged.
+min_stars = 2
+event_min_snr = 5.0
+event_variants = ["observed", "inverted"]
+n_sigma_grid = [2.0, 3.0, 4.0, 5.0, 6.0, 8.0]
+n_trials = 50
+max_null_flagged_fraction = 0.001
+seed = 20261103
 
 [duo]
 # Events must lie in different seasons, and these limits apply to the
