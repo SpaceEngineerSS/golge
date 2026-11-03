@@ -16,7 +16,7 @@ import json
 import logging
 import time as clock
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +29,7 @@ from golge import __version__
 from golge.config import config_files, config_hash, configs_dir, load_config
 from golge.detrend.biweight import detrend
 from golge.detrend.masks import build_masks, orbit_ids
-from golge.detrend.window import t14_days, window_days
+from golge.detrend.window import k_for, t14_days, window_days, windows_by_duration
 from golge.search import single
 from golge.search.aliases import Alias, enumerate_aliases
 from golge.search.duo import DuoPair, duration_err, pair_events
@@ -42,6 +42,14 @@ _LOG = logging.getLogger(__name__)
 VARIANTS = ("observed", "inverted", "orbit_shift")
 BTJD_EPOCH_JD = 2457000.0
 SECONDS_PER_DAY = 86400.0
+
+
+@dataclass(frozen=True, slots=True)
+class Detection:
+    """A single event at or above threshold: its search-pass and masked-pass values."""
+
+    search: single.SingleEvent
+    masked: single.SingleEvent | None
 
 
 def stellar_parameters(row: Mapping[str, Any], fallback: Mapping[str, float]) -> dict[str, Any]:
@@ -112,40 +120,98 @@ def _alias_rows(aliases: Sequence[Alias]) -> list[dict[str, Any]]:
     ]
 
 
-def _single_row(
-    event: single.SingleEvent, base: Mapping[str, Any], cfg: Mapping[str, Any]
+def _measurement(
+    event: single.SingleEvent, index: int, label: str, width_days: float | None
 ) -> dict[str, Any]:
     return {
-        **base,
-        "tce_id": tce_id(
-            base["tic_id"], "single", base["variant"], event.t0_btjd, event.duration_days
-        ),
-        "kind": "single",
+        "event": index,
+        "pass": label,
         "t0_btjd": event.t0_btjd,
-        "t0_err_days": event.duration_days * float(cfg["step_fraction"]) / 2,
         "duration_days": event.duration_days,
-        "duration_err_days": duration_err(event, float(cfg["step_factor"])),
         "depth": event.depth,
         "depth_err": event.depth_err,
         "snr": event.snr,
-        "statistic_definitions": STATISTIC_DEFINITIONS["single"],
-        "products": [event.product],
-        "sectors": [event.sector],
+        "window_days": event.window_days,
+        "mask_width_days": width_days,
+        "sector": event.sector,
+        "product": event.product,
     }
 
 
-def _duo_row(pair: DuoPair, aliases: Sequence[Alias], base: Mapping[str, Any]) -> dict[str, Any]:
-    first, second = pair.first, pair.second
+def _measurements(detections: Sequence[Detection], width_factor: float) -> list[dict[str, Any]]:
+    rows = []
+    for index, detection in enumerate(detections, start=1):
+        rows.append(_measurement(detection.search, index, "search", None))
+        if detection.masked is not None:
+            width = width_factor * detection.search.duration_days
+            rows.append(_measurement(detection.masked, index, "masked", width))
+    return rows
+
+
+def _single_row(
+    detection: Detection, base: Mapping[str, Any], cfg: Mapping[str, Any], width_factor: float
+) -> dict[str, Any]:
+    found, masked = detection.search, detection.masked
+    best = masked if masked is not None else found
     return {
         **base,
-        "tce_id": tce_id(base["tic_id"], "duo", base["variant"], first.t0_btjd, second.t0_btjd),
+        "tce_id": tce_id(
+            base["tic_id"], "single", base["variant"], found.t0_btjd, found.duration_days
+        ),
+        "kind": "single",
+        "t0_btjd": best.t0_btjd,
+        "t0_err_days": best.duration_days * float(cfg["step_fraction"]) / 2,
+        "duration_days": best.duration_days,
+        "duration_err_days": duration_err(best, float(cfg["step_factor"])),
+        "depth": best.depth,
+        "depth_err": best.depth_err,
+        "snr": found.snr,
+        "measurement_pass": "masked" if masked is not None else "search",
+        "search_t0_btjd": found.t0_btjd,
+        "search_duration_days": found.duration_days,
+        "search_depth": found.depth,
+        "search_depth_err": found.depth_err,
+        "search_snr": found.snr,
+        "search_window_days": found.window_days,
+        "masked_t0_btjd": None if masked is None else masked.t0_btjd,
+        "masked_duration_days": None if masked is None else masked.duration_days,
+        "masked_depth": None if masked is None else masked.depth,
+        "masked_depth_err": None if masked is None else masked.depth_err,
+        "masked_snr": None if masked is None else masked.snr,
+        "masked_width_days": width_factor * found.duration_days,
+        "event_measurements": _measurements([detection], width_factor),
+        "statistic_definitions": STATISTIC_DEFINITIONS["single"],
+        "products": [found.product],
+        "sectors": [found.sector],
+    }
+
+
+def _duo_row(
+    pair: DuoPair,
+    aliases: Sequence[Alias],
+    detections: tuple[Detection, Detection],
+    base: Mapping[str, Any],
+    width_factor: float,
+) -> dict[str, Any]:
+    first, second = pair.first, pair.second
+    found = (detections[0].search, detections[1].search)
+    return {
+        **base,
+        "tce_id": tce_id(
+            base["tic_id"], "duo", base["variant"], found[0].t0_btjd, found[1].t0_btjd
+        ),
         "kind": "duo",
         "t0_btjd": first.t0_btjd,
         "t0_2_btjd": second.t0_btjd,
         "duration_days": 0.5 * (first.duration_days + second.duration_days),
         "depth": 0.5 * (first.depth + second.depth),
         "depth_err": 0.5 * float(np.hypot(first.depth_err, second.depth_err)),
-        "snr": float(np.hypot(first.snr, second.snr)),
+        "snr": float(np.hypot(found[0].snr, found[1].snr)),
+        "measurement_pass": "masked",
+        "search_depth": 0.5 * (found[0].depth + found[1].depth),
+        "search_snr": float(np.hypot(found[0].snr, found[1].snr)),
+        "masked_snr": float(np.hypot(first.snr, second.snr)),
+        "event_measurements": _measurements(detections, width_factor),
         "statistic_definitions": STATISTIC_DEFINITIONS["duo"],
         "depth_z": pair.depth_z,
         "duration_z": pair.duration_z,
@@ -193,42 +259,160 @@ def _base(lc: StarLightCurve, variant: str, digest: str) -> dict[str, Any]:
     }
 
 
-def _window(stellar: Mapping[str, Any], cfg: Mapping[str, Any]) -> tuple[float, float]:
-    t14_max = t14_days(
+def _t14_max(stellar: Mapping[str, Any], cfg: Mapping[str, Any]) -> float:
+    return t14_days(
         float(cfg["p_max_days"]),
         stellar["radius_rsun"],
         stellar["mass_msun"],
         float(cfg["rp_rs_max"]),
     ) * float(cfg["eccentricity_margin"])
+
+
+def star_windows(lc: StarLightCurve, t14_max: float, cfg: Mapping[str, Any]) -> dict[int, float]:
+    """Return the per-sector window for periodic search: clip(k * T14_max, floor, cap)."""
     limits = float(cfg["floor_days"]), float(cfg["cap_days"])
-    return t14_max, window_days(t14_max, float(cfg["k"]), *limits)
+    return {
+        sector: window_days(t14_max, k_for(product, cfg["k"]), *limits)
+        for sector, product in lc.product_by_sector().items()
+    }
+
+
+def search_pass(
+    lc: StarLightCurve, good: np.ndarray, windows: Mapping[int, Sequence[float]]
+) -> list[np.ndarray]:
+    """Return the detrended flux for each trial duration, reusing equal windows."""
+    n_durations = len(next(iter(windows.values()))) if windows else 0
+    cache: dict[tuple[int, float], np.ndarray] = {}
+    out = []
+    for index in range(n_durations):
+        flux = np.full(lc.flux.shape, np.nan)
+        for sector, values in windows.items():
+            members = lc.sector == sector
+            key = (sector, float(values[index]))
+            if key not in cache:
+                cache[key] = detrend(
+                    lc.time[members], lc.flux[members], good[members], lc.sector[members], key[1]
+                )
+            flux[members] = cache[key]
+        out.append(flux)
+    return out
+
+
+def masked_pass(
+    lc: StarLightCurve,
+    good: np.ndarray,
+    variant_flat: tuple[np.ndarray, np.ndarray],
+    event: single.SingleEvent,
+    context: Mapping[str, Any],
+) -> single.SingleEvent | None:
+    """Re-detrend the event's sector with the event excluded and measure it again.
+
+    ``variant_flat`` holds the search-pass flux at the event's duration before
+    and after the variant transform. The variant residuals are put back on the
+    search-pass trend, so the same masked detrend applies to the observed and
+    the null variants; for ``observed`` this is the original flux.
+    """
+    raw_flat, flat = variant_flat
+    members = lc.sector == event.sector
+    with np.errstate(invalid="ignore", divide="ignore"):
+        pseudo = flat[members] * lc.flux[members] / raw_flat[members]
+    half_width = 0.5 * float(context["masked_cfg"]["width_factor"]) * event.duration_days
+    time = lc.time[members]
+    exclude = np.abs(time - event.t0_btjd) < half_width
+    ok = good[members] & np.isfinite(pseudo)
+    flux = detrend(time, pseudo, ok, lc.sector[members], event.window_days, exclude=exclude)
+    cadence_days = float(np.median(lc.cadence_s[members])) / SECONDS_PER_DAY
+    found = single.refine(
+        (time, flux, cadence_days),
+        event,
+        context["durations"],
+        (context["search_cfg"]["single"], context["masked_cfg"]),
+    )
+    if found is None:
+        return None
+    return replace(
+        event,
+        t0_btjd=found["t0_btjd"],
+        duration_days=found["duration_days"],
+        depth=found["depth"],
+        depth_err=found["depth_err"],
+        snr=found["snr"],
+        coverage=found["coverage"],
+        n_points=int(found["n_points"]),
+        sigma_w=found["sigma_w"],
+        sigma_r=found["sigma_r"],
+    )
 
 
 def _duos(
     lc: StarLightCurve,
-    flux: np.ndarray,
-    pairs: Sequence[DuoPair],
+    detections: Sequence[Detection],
     job: Mapping[str, Any],
     context: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
+    """Pair masked-pass events across seasons and enumerate their aliases.
+
+    Depth and duration consistency use the masked-pass values. Alias pruning
+    compares the search-pass event depth with search-pass flux at the
+    predicted epochs, so both sides carry the same detrending loss.
+    """
+    search_cfg = context["search_cfg"]
+    by_masked = {d.masked: d for d in detections if d.masked is not None}
+    pairs = pair_events(
+        list(by_masked), context["season_of"], search_cfg["single"], search_cfg["duo"]
+    )
     spans = context["spans"]
     lc_sectors = set(lc.sectors())
     unconstrained = [
         spans[s] for s in job["observed_sectors"] if s not in lc_sectors and s in spans
     ]
-    coverage = {"time": lc.time, "flux": flux, "cadence_days": lc.cadence_s / SECONDS_PER_DAY}
-    step = float(context["search_cfg"]["single"]["step_factor"])
+    step = float(search_cfg["single"]["step_factor"])
+    durations = np.asarray(context["durations"])
     rows = []
     for pair in pairs:
-        events = (
-            {**asdict(pair.first), "duration_err_days": duration_err(pair.first, step)},
-            {**asdict(pair.second), "duration_err_days": duration_err(pair.second, step)},
+        found = (by_masked[pair.first], by_masked[pair.second])
+        mean_duration = 0.5 * (found[0].search.duration_days + found[1].search.duration_days)
+        index = int(np.argmin(np.abs(durations - mean_duration)))
+        coverage = {
+            "time": lc.time,
+            "flux": context["flux_by_duration"][index],
+            "cadence_days": lc.cadence_s / SECONDS_PER_DAY,
+        }
+        first, second = (
+            {
+                **asdict(masked),
+                "depth": detection.search.depth,
+                "depth_err": detection.search.depth_err,
+                "duration_err_days": duration_err(masked, step),
+            }
+            for masked, detection in ((pair.first, found[0]), (pair.second, found[1]))
         )
         aliases = enumerate_aliases(
-            events, coverage, unconstrained, context["stellar"], context["search_cfg"]["aliases"]
+            (first, second), coverage, unconstrained, context["stellar"], search_cfg["aliases"]
         )
-        rows.append(_duo_row(pair, aliases, context["base"]))
+        rows.append(_duo_row(pair, aliases, found, context["base"], context["width_factor"]))
     return rows
+
+
+def _periodic(
+    lc: StarLightCurve,
+    flux: np.ndarray,
+    season_list: Sequence[tuple[int, ...]],
+    context: Mapping[str, Any],
+) -> list[PeriodicResult]:
+    out = []
+    for group in season_list:
+        inside = np.isin(lc.sector, group)
+        result = search_season(
+            lc.time[inside],
+            flux[inside],
+            group,
+            context["stellar"],
+            context["search_cfg"]["periodic"],
+        )
+        if result is not None:
+            out.append(result)
+    return out
 
 
 def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
@@ -247,8 +431,8 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     """
     started = clock.perf_counter()
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
-    digest = config_hash(config_files(configs_dir()))
-    variant = str(job["variant"])
+    digest = config_hash(p for p in config_files(configs_dir()) if p.name != "runtime.toml")
+    variant, seed = str(job["variant"]), int(job["seed"])
     out_dir = Path(job["out_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -256,16 +440,19 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         Path(job["lightcurve_dir"]), int(job["tic_id"]), search_cfg["stitch"]["priority"]
     )
     stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
-    t14_max, window = _window(stellar, detrend_cfg["window"])
+    t14_max = _t14_max(stellar, detrend_cfg["window"])
     masks = build_masks(lc, detrend_cfg["masks"])
-    flux = apply_variant(
-        lc, detrend(lc.time, lc.flux, masks.good, lc.sector, window), variant, int(job["seed"])
+    durations = single.duration_grid(search_cfg["single"], t14_max)
+    windows = windows_by_duration(durations, lc.product_by_sector(), detrend_cfg["window"])
+    raw_by_duration = search_pass(lc, masks.good, windows)
+    flux_by_duration = [apply_variant(lc, f, variant, seed) for f in raw_by_duration]
+    per_star = star_windows(lc, t14_max, detrend_cfg["window"])
+    periodic_flux = apply_variant(
+        lc, detrend(lc.time, lc.flux, masks.good, lc.sector, per_star), variant, seed
     )
     t_detrended = clock.perf_counter()
 
-    events = single.search(
-        lc, flux, single.duration_grid(search_cfg["single"], t14_max), search_cfg["single"]
-    )
+    events = single.search(lc, flux_by_duration, durations, windows, search_cfg["single"])
     t_single = clock.perf_counter()
 
     spans = sector_spans_btjd(load_config("tess_sectors"))
@@ -273,30 +460,34 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         {s: spans[s][0] for s in lc.sectors() if s in spans},
         float(search_cfg["stitch"]["season_gap_days"]),
     )
-    periodic = [
-        r
-        for group in season_list
-        if (
-            r := search_season(
-                lc.time[np.isin(lc.sector, group)],
-                flux[np.isin(lc.sector, group)],
-                group,
-                stellar,
-                search_cfg["periodic"],
-            )
-        )
-        is not None
-    ]
+    base = _base(lc, variant, digest)
+    width_factor = float(detrend_cfg["masked"]["width_factor"])
+    context: dict[str, Any] = {
+        "spans": spans,
+        "search_cfg": search_cfg,
+        "masked_cfg": detrend_cfg["masked"],
+        "stellar": stellar,
+        "base": base,
+        "durations": durations,
+        "flux_by_duration": flux_by_duration,
+        "season_of": {s: i for i, group in enumerate(season_list) for s in group},
+        "width_factor": width_factor,
+    }
+    periodic = _periodic(lc, periodic_flux, season_list, context)
     t_periodic = clock.perf_counter()
 
-    detections = [e for e in events if e.snr >= float(search_cfg["single"]["snr_threshold"])]
-    season_of = {s: i for i, group in enumerate(season_list) for s in group}
-    pairs = pair_events(detections, season_of, search_cfg["single"], search_cfg["duo"])
-    base = _base(lc, variant, digest)
-    context = {"spans": spans, "search_cfg": search_cfg, "stellar": stellar, "base": base}
+    threshold = float(search_cfg["single"]["snr_threshold"])
+    detections = []
+    for event in (e for e in events if e.snr >= threshold):
+        index = durations.index(event.duration_days)
+        flats = (raw_by_duration[index], flux_by_duration[index])
+        detections.append(Detection(event, masked_pass(lc, masks.good, flats, event, context)))
+    t_masked = clock.perf_counter()
+
     sde_threshold = float(search_cfg["periodic"]["sde_threshold"])
-    rows = [_single_row(e, base, search_cfg["single"]) for e in detections]
-    rows += _duos(lc, flux, pairs, job, context)
+    rows = [_single_row(d, base, search_cfg["single"], width_factor) for d in detections]
+    duo_rows = _duos(lc, detections, job, context)
+    rows += duo_rows
     rows += [_periodic_row(r, base) for r in periodic if r.sde >= sde_threshold]
 
     stem = f"tic{lc.tic_id}"
@@ -304,6 +495,20 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     pd.DataFrame([asdict(e) for e in events]).to_parquet(
         out_dir / f"{stem}_events.parquet", index=False
     )
+    masked_frame = pd.DataFrame(
+        [
+            {
+                **{f"search_{k}": v for k, v in asdict(d.search).items()},
+                **(
+                    {f"masked_{k}": v for k, v in asdict(d.masked).items()}
+                    if d.masked is not None
+                    else {}
+                ),
+            }
+            for d in detections
+        ]
+    )
+    masked_frame.to_parquet(out_dir / f"{stem}_detections.parquet", index=False)
     periodic_frame = pd.DataFrame([{**asdict(r), "season": list(r.season)} for r in periodic])
     periodic_frame.to_parquet(out_dir / f"{stem}_periodic.parquet", index=False)
     finished = clock.perf_counter()
@@ -312,18 +517,22 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "variant": variant,
         "config_hash": digest,
         "t14_max_days": t14_max,
-        "window_days": window,
+        "n_durations": len(durations),
+        "n_distinct_windows": len({(s, w) for s, ws in windows.items() for w in ws}),
+        "periodic_window_days": per_star,
         "stellar_fallback": stellar["fallback_used"],
         "masks_removed": masks.removed,
         "n_events_recorded": len(events),
         "n_single": len(detections),
-        "n_duo": len(pairs),
+        "n_masked_failed": sum(d.masked is None for d in detections),
+        "n_duo": len(duo_rows),
         "n_periodic": sum(r.sde >= sde_threshold for r in periodic),
         "seconds": {
             "detrend": t_detrended - started,
             "single": t_single - t_detrended,
             "periodic": t_periodic - t_single,
-            "duo_aliases_write": finished - t_periodic,
+            "masked": t_masked - t_periodic,
+            "duo_aliases_write": finished - t_masked,
             "total": finished - started,
         },
     }

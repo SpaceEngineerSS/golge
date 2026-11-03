@@ -5,11 +5,18 @@ import pandas as pd
 import pytest
 
 from golge.config import load_config
+from golge.detrend.biweight import detrend
 from golge.detrend.masks import build_masks, orbit_ids
-from golge.detrend.window import semi_major_axis_rsun, t14_days, window_days
+from golge.detrend.window import (
+    semi_major_axis_rsun,
+    t14_days,
+    window_days,
+    windows_by_duration,
+)
 from golge.search import single
 from golge.search.aliases import enumerate_aliases, predicted_epochs
 from golge.search.noise import red_noise, robust_sigma
+from golge.search.pipeline import Detection, _single_row
 from golge.search.stitch import StarLightCurve, choose_products, stitch
 from golge.search.tce import table
 
@@ -82,7 +89,9 @@ def test_injected_single_event_is_found() -> None:
     flux[np.abs(t - 13.0) < 0.15] -= 3e-3
     lc = _lc(t, flux)
     cfg = load_config("search")["single"]
-    events = single.search(lc, flux, single.duration_grid(cfg, 0.5), cfg)
+    durations = single.duration_grid(cfg, 0.5)
+    windows = {30: [1.0] * len(durations)}
+    events = single.search(lc, [flux] * len(durations), durations, windows, cfg)
     best = max(events, key=lambda e: e.snr)
     assert best.t0_btjd == pytest.approx(13.0, abs=0.1)
     assert best.depth == pytest.approx(3e-3, rel=0.2)
@@ -160,4 +169,78 @@ def test_tce_rows_must_state_synthetic() -> None:
     with pytest.raises(ValueError, match="synthetic"):
         table([{"tce_id": "x", "tic_id": 1, "kind": "single"}])
     built = table([{"tce_id": "x", "tic_id": 1, "kind": "single", "synthetic": True}])
+    assert built.column("synthetic").to_pylist() == [True]
+
+
+def test_windows_follow_product_k_and_limits() -> None:
+    cfg = {"k": {"QLP": 10.0, "TESS-SPOC": 4.0}, "floor_days": 0.5, "cap_days": 3.4}
+    windows = windows_by_duration([0.05, 0.2, 1.0], {30: "QLP", 31: "TESS-SPOC"}, cfg)
+    assert windows[30] == pytest.approx([0.5, 2.0, 3.4])
+    assert windows[31] == pytest.approx([0.5, 0.8, 3.4])
+
+
+def _long_transit() -> tuple[StarLightCurve, np.ndarray, float, float]:
+    # A 30 h, 3e-3 deep box in white noise: a 3.4 d window removes part of it.
+    t = np.arange(0, 27, 600 / 86400)
+    flux = 1 + RNG.normal(0, 1e-3, t.size)
+    t0, duration = 13.0, 30 / 24
+    flux[np.abs(t - t0) < duration / 2] -= 3e-3
+    return _lc(t, flux), flux, t0, duration
+
+
+def test_excluding_the_event_from_the_trend_keeps_its_depth() -> None:
+    lc, flux, t0, duration = _long_transit()
+    good = np.ones(flux.size, dtype=bool)
+    inside = np.abs(lc.time - t0) < duration / 2
+    plain = detrend(lc.time, flux, good, lc.sector, 3.4)
+    masked = detrend(lc.time, flux, good, lc.sector, 3.4, exclude=np.abs(lc.time - t0) < duration)
+    assert 1 - np.mean(plain[inside]) < 0.8 * 3e-3
+    assert 1 - np.mean(masked[inside]) == pytest.approx(3e-3, rel=0.1)
+
+
+def test_refine_measures_the_masked_depth() -> None:
+    lc, flux, t0, duration = _long_transit()
+    cfg = load_config("search")["single"]
+    masked_cfg = load_config("detrend")["masked"]
+    durations = single.duration_grid(cfg, 1.5)
+    trial = min(durations, key=lambda d: abs(d - duration))
+    event = single.SingleEvent(
+        t0_btjd=t0 + 0.05,
+        duration_days=trial,
+        depth=2e-3,
+        depth_err=2e-4,
+        snr=10.0,
+        coverage=1.0,
+        n_points=180,
+        sector=30,
+        product="QLP",
+        sigma_w=1e-3,
+        sigma_r=0.0,
+        window_days=3.4,
+    )
+    half = 0.5 * float(masked_cfg["width_factor"]) * trial
+    good = np.ones(flux.size, dtype=bool)
+    masked = detrend(
+        lc.time, flux, good, lc.sector, 3.4, exclude=np.abs(lc.time - event.t0_btjd) < half
+    )
+    found = single.refine((lc.time, masked, 600 / 86400), event, durations, (cfg, masked_cfg))
+    assert found is not None
+    assert found["depth"] == pytest.approx(3e-3, rel=0.15)
+    assert found["t0_btjd"] == pytest.approx(t0, abs=0.1)
+    assert abs(found["t0_btjd"] - event.t0_btjd) + found["duration_days"] / 2 <= half + 1e-9
+
+
+def test_single_row_labels_both_passes() -> None:
+    found = single.SingleEvent(13.0, 1.0, 2e-3, 2e-4, 10.0, 1.0, 144, 30, "QLP", 1e-3, 0.0, 3.4)
+    better = single.SingleEvent(13.02, 1.25, 3e-3, 2e-4, 15.0, 1.0, 180, 30, "QLP", 1e-3, 0.0, 3.4)
+    base = {"tic_id": 1, "variant": "observed", "synthetic": True}
+    cfg = load_config("search")["single"]
+    row = _single_row(Detection(found, better), base, cfg, 2.0)
+    assert row["snr"] == 10.0
+    assert row["search_depth"] == 2e-3
+    assert row["masked_depth"] == row["depth"] == 3e-3
+    assert row["measurement_pass"] == "masked"  # noqa: S105 - a pass label, not a secret
+    assert [m["pass"] for m in row["event_measurements"]] == ["search", "masked"]
+    built = table([row])
+    assert built.column("event_measurements").to_pylist()[0][1]["mask_width_days"] == 2.0
     assert built.column("synthetic").to_pylist() == [True]

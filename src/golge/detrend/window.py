@@ -1,5 +1,8 @@
 """Expected transit duration and the detrending window it implies."""
 
+from collections.abc import Mapping, Sequence
+from typing import Any
+
 import numpy as np
 from astropy import constants as const
 from astropy import units as u
@@ -41,3 +44,25 @@ def t14_days(
 def window_days(t14_max_days: float, k: float, floor_days: float, cap_days: float) -> float:
     """Return the biweight window: k times the longest duration, clipped to limits."""
     return float(np.clip(k * t14_max_days, floor_days, cap_days))
+
+
+def k_for(product: str, k: float | Mapping[str, float]) -> float:
+    """Return the window factor for a product; one value applies to every product."""
+    return float(k[product]) if isinstance(k, Mapping) else float(k)
+
+
+def windows_by_duration(
+    durations: Sequence[float],
+    product_by_sector: Mapping[int, str],
+    cfg: Mapping[str, Any],
+) -> dict[int, list[float]]:
+    """Return, per sector, the window for each trial duration: clip(k * d, floor, cap).
+
+    ``cfg`` is the ``[window]`` table of ``configs/detrend.toml``; k is taken
+    for the sector's product.
+    """
+    limits = float(cfg["floor_days"]), float(cfg["cap_days"])
+    return {
+        sector: [window_days(d, k_for(product, cfg["k"]), *limits) for d in durations]
+        for sector, product in product_by_sector.items()
+    }

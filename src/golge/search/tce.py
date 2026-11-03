@@ -6,7 +6,7 @@ from typing import Any
 
 import pyarrow as pa
 
-TCE_SCHEMA_VERSION = 1
+TCE_SCHEMA_VERSION = 2
 
 ALIAS_TYPE = pa.struct(
     [
@@ -18,6 +18,25 @@ ALIAS_TYPE = pa.struct(
         ("duration_likelihood", pa.float64()),
         ("geometric_prior", pa.float64()),
         ("weight", pa.float64()),
+    ]
+)
+
+# One event measured in one pass: "search" (per-duration detrend, the
+# detection statistic) or "masked" (re-detrended with the event excluded from
+# the trend fit, the measurement used downstream).
+MEASUREMENT_TYPE = pa.struct(
+    [
+        ("event", pa.int32()),
+        ("pass", pa.string()),
+        ("t0_btjd", pa.float64()),
+        ("duration_days", pa.float64()),
+        ("depth", pa.float64()),
+        ("depth_err", pa.float64()),
+        ("snr", pa.float64()),
+        ("window_days", pa.float64()),
+        ("mask_width_days", pa.float64()),
+        ("sector", pa.int16()),
+        ("product", pa.string()),
     ]
 )
 
@@ -41,6 +60,20 @@ TCE_SCHEMA = pa.schema(
         ("snr", pa.float64()),
         ("sde", pa.float64()),
         ("statistic_definitions", pa.string()),
+        ("measurement_pass", pa.string()),
+        ("search_t0_btjd", pa.float64()),
+        ("search_duration_days", pa.float64()),
+        ("search_depth", pa.float64()),
+        ("search_depth_err", pa.float64()),
+        ("search_snr", pa.float64()),
+        ("search_window_days", pa.float64()),
+        ("masked_t0_btjd", pa.float64()),
+        ("masked_duration_days", pa.float64()),
+        ("masked_depth", pa.float64()),
+        ("masked_depth_err", pa.float64()),
+        ("masked_snr", pa.float64()),
+        ("masked_width_days", pa.float64()),
+        ("event_measurements", pa.list_(MEASUREMENT_TYPE)),
         ("depth_z", pa.float64()),
         ("duration_z", pa.float64()),
         ("cross_product", pa.bool_()),
@@ -59,12 +92,15 @@ TCE_SCHEMA = pa.schema(
 # Where each detection statistic is defined.
 STATISTIC_DEFINITIONS = {
     "single": (
-        "snr: box depth / sqrt(sigma_w^2/n + sigma_r^2), golge.search.single; "
-        "configs/search.toml [single]"
+        "snr: search-pass box depth / sqrt(sigma_w^2/n + sigma_r^2), golge.search.single, "
+        "configs/search.toml [single]; t0, duration, depth: masked pass "
+        "(measurement_pass), configs/detrend.toml [masked]; search_* and masked_* "
+        "hold both passes"
     ),
     "duo": (
-        "snr: per event as for single; depth_z, duration_z: golge.search.duo; "
-        "aliases: golge.search.aliases"
+        "snr: hypot of the search-pass event SNRs; t0, duration, depth and depth_z, "
+        "duration_z: masked pass, golge.search.duo; alias pruning: search pass, "
+        "golge.search.aliases; event_measurements hold both passes"
     ),
     "periodic": "sde, snr: TLS (Hippke & Heller 2019); configs/search.toml [periodic]",
 }

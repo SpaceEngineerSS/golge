@@ -1,13 +1,20 @@
 # Masking and detrending before the search (Phase 2).
 
 [window]
-# Biweight window = k * T14_max, where T14_max is the longest transit duration
-# expected for the star: Seager & Mallen-Ornelas (2003, ApJ 585, 1038) Eq. 3
-# with b = 0, a circular orbit, P = p_max_days and Rp/R* = rp_rs_max.
+# The single-event search detrends once per trial duration d, with window
+# clip(k * d, floor_days, cap_days) and k per product (decided 2026-11-03).
+# Periodic search and alias pruning use one window per star,
+# clip(k * T14_max, floor_days, cap_days), where T14_max is the longest transit
+# duration expected for the star: Seager & Mallen-Ornelas (2003, ApJ 585, 1038)
+# Eq. 3 with b = 0, a circular orbit, P = p_max_days and Rp/R* = rp_rs_max.
 # Hippke et al. (2019, AJ 158, 143) Sec. VI find the optimal window "about three
-# times the transit duration"; k below is set from the Phase 2 window
-# benchmark (docs/reports/p2-window-benchmark.md), not from that prior alone.
-k = 3.0
+# times the transit duration"; that was the prior. k is the smallest value in
+# the window benchmark whose median retained depth is at least min_retained at
+# every duration up to max_duration_hours (docs/reports/p2-window-benchmark.md;
+# window_benchmark.parquet sha256 below). TGLC reached 0.885 at k = 12, the
+# largest value tested, so its k is 12 and it misses the target.
+k = { "TESS-SPOC" = 4.0, QLP = 10.0, TGLC = 12.0 }
+k_evidence_sha256 = "955a7d939e1098781927677f3afbe55a0628e157570fd7cc4277cd7c6d536342"
 # Longest period used for T14_max. Durations grow as P^(1/3), so the window for
 # a 1000 d period is only 1.4 times that for 365 d.
 p_max_days = 1000.0
@@ -16,10 +23,27 @@ rp_rs_max = 0.2
 # (1 + e sin w) / sqrt(1 - e^2) (Kipping 2010, MNRAS 407, 301); the benchmark
 # reports retained depth up to 1.5 T14_max to show the effect of that margin.
 eccentricity_margin = 1.0
-# Window limits. The cap keeps the window under a quarter of a TESS orbit
-# (about 13.7 d), so each orbit still constrains the trend.
+# Window limits. The cap is a quarter of a TESS orbit (13.7 d / 4), so each
+# orbit still constrains the trend in four or more independent windows
+# (decided 2026-11-03). Transits longer than cap_days / k still lose depth in
+# the search pass; the masked pass ([masked]) measures them.
 floor_days = 0.5
-cap_days = 3.0
+cap_days = 3.4
+
+[masked]
+# Second pass for every event at or above the detection threshold: the
+# segment is re-detrended with the event excluded from the trend fit (wotan
+# flatten mask), and depth, duration and SNR are measured again.
+# The masked span is width_factor * duration, centred on the event. The search
+# grid puts the true duration within a factor step_factor (1.25) of the trial
+# duration and the true centre within step_fraction * d / 2 (0.125 d) of the
+# trial centre, so 1.25 + 2 * 0.125 = 1.5 durations covers the transit; 2.0
+# adds margin for ingress and egress of a trapezoid.
+width_factor = 2.0
+# Refit grid around the event: durations within this many grid steps of the
+# trial duration, centres within t0_half_width * d at the search step.
+duration_steps = 2
+t0_half_width = 0.5
 
 [fallback]
 # Used when the TIC has no radius or mass; the star is flagged.
@@ -62,3 +86,8 @@ injections_per_segment = 3
 min_retained = 0.9
 max_duration_hours = 30.0
 seed = 20261103
+# Pass benchmark (golge detrend --benchmark --passes): retained depth versus
+# duration per product for the search pass (configured k, floor and cap) and
+# the masked pass. Durations reach 60 h, above the longest pilot T14_max
+# (56.7 h).
+pass_durations_hours = [2.0, 4.0, 6.0, 9.0, 12.0, 16.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0]

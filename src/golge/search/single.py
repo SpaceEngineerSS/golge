@@ -4,6 +4,11 @@ For a box of duration d centred at t, the depth is the mean deficit of the
 detrended flux inside the box, and its uncertainty follows Pont et al. (2006):
 sigma = sqrt(sigma_w^2 / n + sigma_r(d)^2), with sigma_w and sigma_r(d)
 measured per sector. SNR = depth / sigma.
+
+The search pass detrends once per trial duration (window k * d, clipped), so
+each duration is searched on its own residuals. Events at or above the
+detection threshold are then measured again by ``refine`` on residuals from a
+detrend that excludes the event from the trend fit (the masked pass).
 """
 
 from collections.abc import Mapping, Sequence
@@ -16,6 +21,7 @@ from golge.search.noise import red_noise, robust_sigma
 from golge.search.stitch import StarLightCurve
 
 HOURS_PER_DAY = 24.0
+MIN_POINTS = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +39,7 @@ class SingleEvent:
     product: str
     sigma_w: float
     sigma_r: float
+    window_days: float
 
 
 def duration_grid(cfg: Mapping[str, Any], t14_max_days: float) -> list[float]:
@@ -60,47 +67,134 @@ def box_statistics(
     return mean, n
 
 
+def _box_trials(
+    t: np.ndarray,
+    residual: np.ndarray,
+    noise: tuple[float, float],
+    boxes: tuple[np.ndarray, float],
+    cadence_days: float,
+) -> dict[str, np.ndarray]:
+    """Return depth, uncertainty, SNR, coverage and counts for boxes of one duration."""
+    sigma_w, sigma_r = noise
+    centres, d = boxes
+    mean, n = box_statistics(t, residual, centres, d)
+    sigma = np.sqrt(sigma_w**2 / np.maximum(n, 1) + sigma_r**2)
+    depth = -mean
+    return {
+        "depth": depth,
+        "sigma": sigma,
+        "snr": depth / sigma,
+        "coverage": n * cadence_days / d,
+        "n": n,
+    }
+
+
+def _trial(
+    box: Mapping[str, np.ndarray],
+    index: int,
+    centres: np.ndarray,
+    d: float,
+    noise: tuple[float, float],
+) -> dict[str, float]:
+    return {
+        "t0_btjd": float(centres[index]),
+        "duration_days": float(d),
+        "depth": float(box["depth"][index]),
+        "depth_err": float(box["sigma"][index]),
+        "snr": float(box["snr"][index]),
+        "coverage": float(min(box["coverage"][index], 1.0)),
+        "n_points": int(box["n"][index]),
+        "sigma_w": noise[0],
+        "sigma_r": noise[1],
+    }
+
+
 def search_sector(
     time: np.ndarray,
-    flux: np.ndarray,
+    flux_by_duration: Sequence[np.ndarray],
     cadence_days: float,
     durations: Sequence[float],
     cfg: Mapping[str, Any],
 ) -> list[dict[str, float]]:
-    """Return every trial above ``record_snr`` in one sector, before merging."""
-    finite = np.isfinite(flux)
-    t, residual = time[finite], flux[finite] - 1.0
-    if t.size < 10:  # noqa: PLR2004
-        return []
-    sigma_w = robust_sigma(residual)
+    """Return every trial above ``record_snr`` in one sector, before merging.
+
+    ``flux_by_duration[i]`` is the sector's detrended flux for ``durations[i]``.
+    """
     trials: list[dict[str, float]] = []
-    for d in durations:
-        sigma_r = red_noise(t, residual, d, sigma_w)
+    for d, flux in zip(durations, flux_by_duration, strict=True):
+        finite = np.isfinite(flux)
+        t, residual = time[finite], flux[finite] - 1.0
+        if t.size < MIN_POINTS:
+            continue
+        sigma_w = robust_sigma(residual)
+        noise = (sigma_w, red_noise(t, residual, d, sigma_w))
         step = d * float(cfg["step_fraction"])
         centres = np.arange(t.min() + d / 2, t.max() - d / 2 + step / 2, step)
         if centres.size == 0:
             continue
-        mean, n = box_statistics(t, residual, centres, d)
-        coverage = n * cadence_days / d
-        sigma = np.sqrt(sigma_w**2 / np.maximum(n, 1) + sigma_r**2)
-        depth = -mean
-        snr = depth / sigma
-        keep = (coverage >= float(cfg["min_coverage"])) & (snr >= float(cfg["record_snr"]))
-        trials.extend(
-            {
-                "t0_btjd": float(centres[index]),
-                "duration_days": float(d),
-                "depth": float(depth[index]),
-                "depth_err": float(sigma[index]),
-                "snr": float(snr[index]),
-                "coverage": float(min(coverage[index], 1.0)),
-                "n_points": int(n[index]),
-                "sigma_w": sigma_w,
-                "sigma_r": sigma_r,
-            }
-            for index in np.flatnonzero(keep)
+        box = _box_trials(t, residual, noise, (centres, d), cadence_days)
+        keep = (box["coverage"] >= float(cfg["min_coverage"])) & (
+            box["snr"] >= float(cfg["record_snr"])
         )
+        trials.extend(_trial(box, int(i), centres, d, noise) for i in np.flatnonzero(keep))
     return trials
+
+
+def refine(
+    sector_data: tuple[np.ndarray, np.ndarray, float],
+    event: SingleEvent,
+    durations: Sequence[float],
+    cfg: tuple[Mapping[str, Any], Mapping[str, Any]],
+) -> dict[str, float] | None:
+    """Measure an event again on masked-detrend flux of its sector.
+
+    Parameters
+    ----------
+    sector_data
+        The sector's cadences, its flux detrended with the event excluded from
+        the trend fit, and its cadence in days.
+    event
+        The search-pass event.
+    durations
+        The search duration grid.
+    cfg
+        The ``[single]`` table of ``configs/search.toml`` and the ``[masked]``
+        table of ``configs/detrend.toml``.
+
+    Returns
+    -------
+    dict or None
+        The highest-SNR box near the event, with its noise terms; None when no
+        box has enough coverage. Noise is measured outside the masked span, and
+        every box stays inside it.
+    """
+    time, flux, cadence_days = sector_data
+    single_cfg, masked_cfg = cfg
+    finite = np.isfinite(flux)
+    t, residual = time[finite], flux[finite] - 1.0
+    half_width = 0.5 * float(masked_cfg["width_factor"]) * event.duration_days
+    outside = np.abs(t - event.t0_btjd) >= half_width
+    if outside.sum() < MIN_POINTS:
+        return None
+    sigma_w = robust_sigma(residual[outside])
+    index = int(np.argmin(np.abs(np.asarray(durations) - event.duration_days)))
+    steps = int(masked_cfg["duration_steps"])
+    best: dict[str, float] | None = None
+    for d in durations[max(0, index - steps) : index + steps + 1]:
+        reach = min(float(masked_cfg["t0_half_width"]) * d, half_width - d / 2)
+        if reach < 0:
+            continue
+        step = d * float(single_cfg["step_fraction"])
+        centres = event.t0_btjd + np.arange(-reach, reach + step / 2, step)
+        noise = (sigma_w, red_noise(t[outside], residual[outside], d, sigma_w))
+        box = _box_trials(t, residual, noise, (centres, d), cadence_days)
+        ok = box["coverage"] >= float(single_cfg["min_coverage"])
+        if not ok.any():
+            continue
+        pick = int(np.flatnonzero(ok)[np.argmax(box["snr"][ok])])
+        if best is None or box["snr"][pick] > best["snr"]:
+            best = _trial(box, pick, centres, d, noise)
+    return best
 
 
 def merge(trials: list[dict[str, float]], merge_durations: float) -> list[dict[str, float]]:
@@ -119,21 +213,27 @@ def merge(trials: list[dict[str, float]], merge_durations: float) -> list[dict[s
 
 def search(
     lc: StarLightCurve,
-    flux: np.ndarray,
+    flux_by_duration: Sequence[np.ndarray],
     durations: Sequence[float],
+    windows: Mapping[int, Sequence[float]],
     cfg: Mapping[str, Any],
 ) -> list[SingleEvent]:
     """Run the matched filter sector by sector and return merged events.
 
-    Events are returned down to ``record_snr`` so the false-alarm curves can be
-    built; detection applies ``snr_threshold`` downstream.
+    ``flux_by_duration[i]`` is the star's detrended flux for ``durations[i]``
+    and ``windows[sector][i]`` the window that produced it. Events are
+    returned down to ``record_snr`` so the false-alarm curves can be built;
+    detection applies ``snr_threshold`` downstream.
     """
     events: list[SingleEvent] = []
     for value in np.unique(lc.sector):
         members = lc.sector == value
         cadence_days = float(np.median(lc.cadence_s[members])) / 86400.0
-        trials = search_sector(lc.time[members], flux[members], cadence_days, durations, cfg)
+        trials = search_sector(
+            lc.time[members], [f[members] for f in flux_by_duration], cadence_days, durations, cfg
+        )
         name = str(lc.product[members][0])
+        window_of = dict(zip(durations, windows[int(value)], strict=True))
         events.extend(
             SingleEvent(
                 t0_btjd=t["t0_btjd"],
@@ -147,6 +247,7 @@ def search(
                 product=name,
                 sigma_w=t["sigma_w"],
                 sigma_r=t["sigma_r"],
+                window_days=float(window_of[t["duration_days"]]),
             )
             for t in merge(trials, float(cfg["merge_durations"]))
         )
