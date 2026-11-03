@@ -14,7 +14,9 @@ seed = 20261104
 # A 3 deg cone returned 30,221 QLP stars for two sectors of field_ra150 in
 # 168 s (2026-11-04); 1.5 deg (a quarter of the area) is ample for the cap.
 cone_radius_deg = 1.5
-candidates_per_field = 900
+# Thinned candidates per field: 500 fills the cap of 300 on a field whose
+# cone lies mostly on one CCD (lookup cost about 1.6 s per star, 2 threads).
+candidates_per_field = 500
 # Stars kept per CCD-sector. Large enough for the subsampling ladder (up to
 # 160 stars plus held-out stars); 300 x 35 CCD-sectors is about 10,500 files,
 # about 6 GB at 0.71 MB per Sector 56+ QLP file (measured on the pilot cache).
@@ -35,9 +37,9 @@ ra_deg = 90.0
 dec_deg = -66.6
 sectors = [61, 62, 63, 64, 65, 66, 67, 68, 69, 87, 88, 89, 90, 93, 94, 95, 96]
 second_ccd_sectors = [61, 62, 63, 64, 65, 66]
-# The cone sits where camera 4's four CCDs meet, so each CCD gets about a
-# quarter of the candidates; 1500 keeps about 375 on CCD 2.
-candidates = 1500
+# About 80% of this cone lies on camera 4 CCD 2 and 17% on CCD 1 (measured on
+# the first 73 lookups); 1000 candidates fill CCD 2 and give CCD 1 about 170.
+candidates = 1000
 
 [[field]]
 # Northern continuous viewing zone, camera 4, CCD 2 (TESScut, 2026-11-04).

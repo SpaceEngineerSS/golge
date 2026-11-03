@@ -33,6 +33,7 @@ mast_min_interval_s = 1.0
 
 [cotrend]
 # Parallel TESScut queries for the cotrending sample's CCD lookup. One thread
-# took about 3.3 s per star (2026-11-04); four keep the request rate near one
-# per second per thread. Operational only.
-lookup_threads = 4
+# took about 3.3 s per star (2026-11-04). Four threads hit the MAST rate limit
+# (HTTP 429) within 27 s; two, each paced at mast_min_interval_s, with a 60 s
+# back-off on 429. Operational only.
+lookup_threads = 2

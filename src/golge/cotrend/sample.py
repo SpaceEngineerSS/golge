@@ -29,6 +29,7 @@ from astroquery.mast import Observations
 
 from golge.data import mast
 from golge.data.cache import fetch_mast_file
+from golge.net import EndpointError
 
 _LOG = logging.getLogger(__name__)
 
@@ -66,10 +67,24 @@ def thin(candidates: pd.DataFrame, n_stars: int, exclude: Iterable[int], seed: i
     return candidates[candidates["tic_id"].astype(int).isin(kept)]
 
 
+RATE_LIMIT_STATUS = 429
+RATE_LIMIT_WAIT_S = 60.0
+RATE_LIMIT_ATTEMPTS = 5
+
+
 def _placements(star: tuple[int, float, float], pause_s: float) -> pd.DataFrame:
+    """Return one star's placements; on HTTP 429 wait and retry (MAST rate limit)."""
     tic, ra, dec = star
-    started = time.monotonic()
-    placements = mast.observed_ccds(ra, dec)
+    for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
+        started = time.monotonic()
+        try:
+            placements = mast.observed_ccds(ra, dec)
+            break
+        except EndpointError as error:
+            if error.status != RATE_LIMIT_STATUS or attempt == RATE_LIMIT_ATTEMPTS:
+                raise
+            _LOG.warning("MAST rate limit (HTTP 429); waiting %.0f s", RATE_LIMIT_WAIT_S)
+            time.sleep(RATE_LIMIT_WAIT_S)
     time.sleep(max(0.0, pause_s - (time.monotonic() - started)))
     return pd.DataFrame(
         [{"tic_id": tic, "sector": s, "camera": c, "ccd": d} for s, c, d in placements]
