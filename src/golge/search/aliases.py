@@ -122,6 +122,43 @@ def _epoch_test(
     return "allows" if bool(np.any(reach >= needed)) else "prunes"
 
 
+def epoch_outcomes(
+    data: tuple[np.ndarray, np.ndarray, np.ndarray],
+    timing: tuple[tuple[float, float], tuple[float, float]],
+    n: int,
+    event_noise: tuple[tuple[float, float], tuple[float, float]],
+    cfg: Mapping[str, Any],
+) -> list[tuple[int, float, float, str]]:
+    """Return (m, t_m, sigma_m, outcome) for every predicted epoch of alias n.
+
+    timing is ((t1, t2), (sigma_1, sigma_2)) of the two events.
+
+    ``outcome`` is "prunes", "allows", "partial" or "none" (``_epoch_test``).
+    Epochs span the data and one period beyond each end; m = 0 and m = n are
+    the events themselves and are left out.
+    """
+    t_good = data[0]
+    (t1, t2), sigmas = timing
+    period = (t2 - t1) / n
+    if t_good.size:
+        m_lo = int(np.floor((float(t_good.min()) - period - t1) / period))
+        m_hi = int(np.ceil((float(t_good.max()) + period - t1) / period))
+    else:
+        m_lo = m_hi = 0
+    ms = np.array([m for m in range(m_lo, m_hi + 1) if m not in (0, n)])
+    sigma_m = epoch_sigma(ms, n, sigmas) if ms.size else np.zeros(0)
+    event, noise = event_noise
+    return [
+        (
+            int(m),
+            float(t1 + m * period),
+            float(sm),
+            _epoch_test(data, (t1 + m * period, float(sm)), event, noise, cfg),
+        )
+        for m, sm in zip(ms, sigma_m, strict=True)
+    ]
+
+
 def enumerate_aliases(
     events: tuple[Mapping[str, float], Mapping[str, float]],
     coverage: Mapping[str, np.ndarray],
@@ -165,26 +202,12 @@ def enumerate_aliases(
     noise = (sigma_w, float(sigma_r) if np.isfinite(sigma_r) else 0.0)
     n_max = int(np.floor(gap / float(cfg["p_min_days"])))
     out: list[Alias] = []
+    data = (t_good, residual, cadence)
     for n in range(1, n_max + 1):
         period = gap / n
-        if t_good.size:
-            m_lo = int(np.floor((float(t_good.min()) - period - t1) / period))
-            m_hi = int(np.ceil((float(t_good.max()) + period - t1) / period))
-        else:
-            m_lo = m_hi = 0
-        ms = np.array([m for m in range(m_lo, m_hi + 1) if m not in (0, n)])
-        epochs = t1 + ms * period
-        sigma_m = epoch_sigma(ms, n, sigmas) if ms.size else np.zeros(0)
-        outcomes = [
-            _epoch_test(
-                (t_good, residual, cadence),
-                (float(e), float(sm)),
-                (duration, depth),
-                noise,
-                cfg,
-            )
-            for e, sm in zip(epochs, sigma_m, strict=True)
-        ]
+        table = epoch_outcomes(data, ((t1, t2), sigmas), n, ((duration, depth), noise), cfg)
+        epochs = np.array([row[1] for row in table])
+        outcomes = [row[3] for row in table]
         pruned = "prunes" in outcomes
         constrained = sum(o in ("prunes", "allows") for o in outcomes)
         partial = outcomes.count("partial")
