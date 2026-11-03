@@ -71,7 +71,9 @@ def search_jobs(
     root: Path, selected: pd.DataFrame, variants: Sequence[str], step: str = "search"
 ) -> list[dict[str, Any]]:
     """Build one search job per selected star and variant."""
-    digest = config_hash(config_files(configs_dir()))
+    # runtime.toml holds operational settings only (workers, pacing, timeouts);
+    # leaving it out lets a resumed run use another worker count.
+    digest = config_hash(p for p in config_files(configs_dir()) if p.name != "runtime.toml")
     stellar = stellar_table(root, [int(t) for t in selected["tic_id"]]).set_index("ID")
     seed = int(load_config("search")["far"]["seed"])
     jobs: list[dict[str, Any]] = []
