@@ -76,21 +76,6 @@ golge() { uv run --no-sync golge --log-level WARNING "$@"; }
 py() { uv run --no-sync python "$@"; }
 win() { cygpath -m "$1"; }
 
-wait_stage1() {
-    local log="$runs/p3_stage1_study.log"
-    while true; do
-        if [ -f "$log" ] && grep -q "^### DONE" "$log"; then
-            tail -n 3 "$log"
-            return 0
-        fi
-        if [ -f "$log" ] && grep -q "^### FAILED" "$log"; then
-            tail -n 20 "$log"
-            return 1
-        fi
-        sleep 60
-    done
-}
-
 enable_apply() {
     local cfg=configs/cotrend.toml
     [ "$(grep -c '^enabled = false$' "$cfg")" -eq 1 ] || { echo "expected one 'enabled = false' in $cfg"; return 1; }
@@ -131,7 +116,16 @@ archive_benchmark() {
 }
 
 note "### CHAIN START (repo $(git rev-parse --short HEAD), free disk $(df -h "$data" | awk 'NR==2 {print $4}'))"
-run s00_wait_stage1   wait_stage1
+# Stage 1 order (operator decision, 2026-11-04): the cheapest decisive ADR 0004
+# criterion first. Timed on CCD-sector 59-4-2 (single thread): components and
+# method choice about 2 min, the retention test about 1 min, the minimum-N
+# subsampling 9 min (PCA) to 50 min (SysRem). If the pooled retention rule
+# fails, the subsampling cannot change the outcome, so it is not run. No
+# acceptance rule or threshold changed; every part is seeded as before, so
+# its numbers equal those of the full study (unit test).
+run s00a_stage1_retention golge cotrend-study --part retention
+run s00b_retention_check  golge cotrend-stage1-report --retention-only
+run s00c_stage1_ladder    golge cotrend-study --part ladder
 run s01_stage1_report golge cotrend-stage1-report
 run s02_bases         golge cotrend-bases
 run s03_enable_apply  enable_apply

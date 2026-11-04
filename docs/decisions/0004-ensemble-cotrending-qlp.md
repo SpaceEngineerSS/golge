@@ -110,3 +110,14 @@ The P3b TGLC re-extraction (ADR 0003 b) is the other fix for the south-pole fiel
 - Phase 3 starts with a pipeline change and a full recalibration. The Phase 2 numbers remain the comparison baseline.
 - More QLP data are downloaded if non-campaign stars are needed for the basis.
 - CCD-sectors with too few stars stay uncotrended and flagged, so false-alarm rates may differ between fields. The rates are reported per product, and per flag where the numbers allow.
+
+## Stage 1 execution order (2026-11-04)
+
+Stage 1 runs in two parts per CCD-sector, cheapest decisive criterion first:
+
+1. Components, method choice and the retention test, for every CCD-sector. Then the pooled retention rule (`configs/cotrend.toml [acceptance]`) is applied (`golge cotrend-stage1-report --retention-only`). If it fails, ADR 0004 fails and the Phase 3 chain stops there.
+2. Only if retention passes: the minimum-N subsampling for every CCD-sector, and then the full stage 1 report (minimum-stars rule and stage 2 choices).
+
+Rationale: timed on CCD-sector 59-4-2 (200 s cadence, 300 stars, single thread), the components and method choice take about 2 min and the retention test about 1 min, while the subsampling takes 9 min with PCA and 50 min with SysRem. A retention failure decides the outcome on its own, so the subsampling would not change it.
+
+What did not change: every acceptance rule and threshold (`[study]`, `[acceptance]`, `[stage2]`). Each part uses the same seeded generators as the single-pass study, so its numbers are identical to those of the single-pass study (`tests/unit/test_cotrend.py::test_study_parts_match_the_full_study`). The four CCD-sectors completed by the single-pass study before the reordering (Sectors 1, 9, 17, 58) are kept as they are.
