@@ -276,3 +276,39 @@ def campaign_tics(directories: Sequence[Path]) -> set[int]:
                 selection = selection[selection["selected"]]
             tics |= {int(t) for t in selection["tic_id"]}
     return tics
+
+
+def placed_candidates(candidates: pd.DataFrame, placements: pd.DataFrame) -> pd.DataFrame:
+    """Return the candidate observations with the camera and CCD of their placement."""
+    merged = candidates.merge(
+        placements[["tic_id", "sector", "camera", "ccd"]].drop_duplicates(["tic_id", "sector"]),
+        on=["tic_id", "sector"],
+        how="inner",
+    )
+    return merged[merged["camera"] >= 0]
+
+
+def extend_sample(current: pd.DataFrame, placed: pd.DataFrame, cap: int, seed: int) -> pd.DataFrame:
+    """Add random placed stars to each CCD-sector of ``current`` until it holds ``cap``.
+
+    ``current`` is the stage 1 sample (one row per star-sector, with sector,
+    camera, ccd and tic_id); ``placed`` the candidate observations with their
+    CCD (``placed_candidates``). Every stage 1 row is kept; the added stars
+    of a CCD-sector are a seeded random draw from the placed stars of that
+    CCD-sector not already in it (ADR 0004, extended minimum-N study).
+    """
+    rng = np.random.default_rng(seed)
+    keys = ["sector", "camera", "ccd"]
+    columns = list(current.columns.drop("path", errors="ignore"))
+    rows = [current[columns]]
+    groups = sorted(current.groupby(keys), key=lambda kv: tuple(int(str(v)) for v in kv[0]))
+    for key, group in groups:
+        sector, camera, ccd = (int(str(v)) for v in key)
+        here = placed[
+            (placed["sector"] == sector) & (placed["camera"] == camera) & (placed["ccd"] == ccd)
+        ].drop_duplicates("tic_id")
+        pool = here[~here["tic_id"].isin(set(group["tic_id"]))].sort_values("tic_id")
+        need = max(0, cap - len(group))
+        pick = rng.permutation(len(pool))[:need]
+        rows.append(pool.iloc[np.sort(pick)][columns])
+    return pd.concat(rows, ignore_index=True)

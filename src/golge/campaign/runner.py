@@ -46,6 +46,9 @@ from golge.process import background
 _LOG = logging.getLogger(__name__)
 MEMORY_POLL_S = 30.0
 GIB = 2**30
+# Set to "1" by a chain the operator runs in night mode: enables night mode
+# for that process only (configs/runtime.toml [campaign.night_mode]).
+NIGHT_MODE_ENV = "GOLGE_NIGHT_MODE"
 
 
 def free_memory_gb() -> float:
@@ -64,7 +67,8 @@ def worker_plan(cfg: Mapping[str, Any]) -> WorkerPlan:
     """Return the worker plan from ``runtime.toml [campaign]`` (module docstring)."""
     base = int(cfg["workers"])
     high = cfg.get("night_mode", {})
-    if not high.get("enabled", False):
+    enabled = bool(high.get("enabled", False)) or os.environ.get(NIGHT_MODE_ENV) == "1"
+    if not high or not enabled:
         return WorkerPlan(base)
     free = free_memory_gb()
     if free < float(high["start_min_free_gb"]):

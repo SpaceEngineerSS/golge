@@ -98,6 +98,12 @@ ladder = [5, 10, 20, 40, 80, 160]
 draws = 50
 correlation_tolerance = 0.02
 beta_tolerance = 0.05
+# A rung N is used only when N <= max_rung_fraction x the build stars. Stage 1
+# had its top rung (160) at two thirds of its 240 build stars; a rung close to
+# the reference size passes almost by construction (320 of 340 stars is 94 %).
+# 0.667 keeps stage 1's ratio (160 <= 0.667 x 240) and changes no stage 1 rung.
+# Added 2026-11-04 with the extended study (ADR 0004, B).
+max_rung_fraction = 0.667
 # Retention: labelled-synthetic transits in held-out stars, followed by the
 # QLP search-pass detrend (configs/detrend.toml). The acceptance limit is the
 # largest loss of search-pass retention, cotrended (unmasked fit) against
@@ -130,6 +136,32 @@ retention_pooled = true
 # threshold; the rates at 12 and 30 are reported, not gated.
 far_compare_snr = 20.0
 far_report_snr = [12.0, 20.0, 30.0]
+
+[stage1b]
+# Extended minimum-N study (ADR 0004, "Extended minimum-N study (B),
+# pre-registered", 2026-11-04). Stage 1 failed on the ladder ceiling: in 16 of
+# 29 CCD-sectors the minimum lay above its top rung (160). Same CCD-sectors,
+# rules and tolerances as [study] and [acceptance]; only the sample and the
+# ladder grow, keeping the stage 1 ratio of top rung to reference
+# (max_rung_fraction). Outputs in <data>/campaigns/cotrend/stage1b.
+directory = "stage1b"
+# 480 build stars + 60 held out: the top rung (320) at two thirds of the build.
+cap_per_ccd_sector = 540
+# Thinned candidates per field (fields with a larger "candidates" keep it).
+# Stage 1 confirmed 396-500 stars on the non-CVZ CCD-sectors from 500; their
+# cones hold 1,328-7,861 QLP stars.
+candidates_per_field = 1000
+ladder = [5, 10, 20, 40, 80, 160, 240, 320]
+# Seed of the draw of the stars added to each stage 1 CCD-sector.
+seed = 20261106
+# Outcome 2 (pre-registered): beta is "flat in N" when the median held-out
+# beta at a CCD-sector's largest rung differs from that at flat_from_n by at
+# most [study] beta_tolerance of the flat_from_n value. Cotrending is then
+# adopted with a basis of the available stars up to adopt_max_stars, at least
+# adopt_min_stars (fewer: not cotrended, flagged).
+flat_from_n = 80
+adopt_min_stars = 200
+adopt_max_stars = 320
 
 [stage2]
 # Stage 2: a basis for every CCD-sector holding a pilot QLP sector

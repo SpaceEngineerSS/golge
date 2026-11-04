@@ -1041,6 +1041,88 @@ def cotrend_sample_command() -> None:
     typer.echo(f"sample: {len(fetched)} star-sectors, {missing} without a file")
 
 
+def _stage_root(stage: str) -> Path:
+    """Return the output directory of stage 1 ("1") or the extended study ("b")."""
+    if stage == "1":
+        return _cotrend_root()
+    if stage == "b":
+        return _cotrend_root() / str(load_config("cotrend")["stage1b"]["directory"])
+    msg = f"stage must be 1 or b, not {stage!r}"
+    raise typer.BadParameter(msg)
+
+
+@app.command("cotrend-stage1b-sample")
+@locked(_cotrend_root)
+def cotrend_stage1b_sample_command() -> None:
+    """Extend the stage 1 sample for the extended minimum-N study (ADR 0004, B).
+
+    Per field, the candidates are thinned to ``[stage1b] candidates_per_field``
+    with the stage 1 seed (a superset of the stage 1 thinning, checked); new
+    stars get their CCD from the light-curve header. Each studied stage 1
+    CCD-sector keeps its stars and gains random placed stars up to
+    ``[stage1b] cap_per_ccd_sector``.
+    """
+    from golge.cotrend.sample import (  # noqa: PLC0415
+        campaign_tics,
+        extend_sample,
+        fetch_sample,
+        header_ccds,
+        placed_candidates,
+        thin,
+    )
+
+    root, out = _cotrend_root(), _stage_root("b")
+    out.mkdir(parents=True, exist_ok=True)
+    cfg = load_config("cotrend")
+    sample_cfg, b_cfg = cfg["sample"], cfg["stage1b"]
+    runtime = load_config("runtime")
+    pause = float(runtime["campaign"]["mast_min_interval_s"])
+    threads = int(runtime["cotrend"]["aws_threads"])
+    record_run(out, "cotrend-stage1b-sample")
+    studied = json.loads((root / "stage1_report.json").read_text(encoding="utf-8"))[
+        "minimum_stars_per_ccd_sector"
+    ]
+    exclude = campaign_tics([campaign_dir(name) for name in sample_cfg["exclude_campaigns"]])
+    tesscut = pd.read_parquet(root / "ccd_lookup.parquet")
+    known = {int(t) for t in tesscut["tic_id"]}
+    placed = []
+    for index, field in enumerate(cfg["field"]):
+        candidates = pd.read_parquet(root / f"candidates_{field['name']}.parquet")
+        seed = int(sample_cfg["seed"]) + index
+        n_stage1 = int(field.get("candidates", sample_cfg["candidates_per_field"]))
+        n_b = max(n_stage1, int(b_cfg["candidates_per_field"]))
+        before, after = (thin(candidates, n, exclude, seed) for n in (n_stage1, n_b))
+        if not set(before["tic_id"]) <= set(after["tic_id"]):
+            msg = f"{field['name']}: the extended thinning is not a superset of stage 1"
+            raise RuntimeError(msg)
+        new = after[~after["tic_id"].astype(int).isin(known)]
+        found = header_ccds(new, out / "ccd_header_lookup.parquet", pause, threads)
+        both = pd.concat([tesscut, found], ignore_index=True)
+        placed.append(placed_candidates(after, both))
+        typer.echo(
+            f"{field['name']}: {after['tic_id'].nunique()} thinned "
+            f"({new['tic_id'].nunique()} new, CCD from the header)"
+        )
+    current = pd.read_parquet(root / "sample.parquet")
+    keys = current[["sector", "camera", "ccd"]].astype(int).astype(str).agg("-".join, axis=1)
+    current = current[keys.isin(set(studied))]
+    plan = extend_sample(
+        current,
+        pd.concat(placed, ignore_index=True),
+        int(b_cfg["cap_per_ccd_sector"]),
+        int(b_cfg["seed"]),
+    )
+    plan.to_parquet(out / "sample_plan.parquet", index=False)
+    fetched = fetch_sample(plan, pause, threads)
+    fetched.to_parquet(out / "sample.parquet", index=False)
+    sizes = fetched.dropna(subset=["path"]).groupby(["sector", "camera", "ccd"]).size()
+    typer.echo(
+        f"stage1b sample: {len(fetched)} star-sectors in {len(sizes)} CCD-sectors "
+        f"({int(sizes.min())}-{int(sizes.max())} stars), "
+        f"{int(fetched['path'].isna().sum())} without a file"
+    )
+
+
 @app.command("cotrend-study")
 @locked(_cotrend_root)
 def cotrend_study_command(
@@ -1052,6 +1134,9 @@ def cotrend_study_command(
             "(minimum-N subsampling)."
         ),
     ] = "all",
+    stage: Annotated[
+        str, typer.Option(help='"1" (stage 1) or "b" (extended minimum-N study, ADR 0004 B).')
+    ] = "1",
 ) -> None:
     """Measure components, minimum stars and retention per CCD-sector (ADR 0004, stage 1).
 
@@ -1063,11 +1148,11 @@ def cotrend_study_command(
         typer.echo(f"unknown part {part}")
         raise typer.Exit(code=2)
     from golge.config import search_config_hash  # noqa: PLC0415
-    from golge.cotrend.study import sample_paths, study_job  # noqa: PLC0415
+    from golge.cotrend.study import sample_paths, study_config, study_job  # noqa: PLC0415
 
-    root = _cotrend_root()
-    cfg = load_config("cotrend")["study"]
-    record_run(root, f"cotrend-study --part {part}")
+    root = _stage_root(stage)
+    cfg = study_config(stage)
+    record_run(root, f"cotrend-study --part {part} --stage {stage}")
     study = root / "study"
     sample = pd.read_parquet(root / "sample.parquet")
     minimum = int(cfg["held_out"]) + max(int(n) for n in cfg["ladder"])
@@ -1090,8 +1175,9 @@ def cotrend_study_command(
                 "camera": camera,
                 "ccd": ccd,
                 "step": "cotrend-study",
-                "variant": "stage1" if part == "all" else f"stage1-{part}",
+                "variant": f"stage{stage}" if part == "all" else f"stage{stage}-{part}",
                 "part": part,
+                "stage": stage,
                 "config_hash": digest,
                 "paths": paths,
                 "out_dir": str(study),
@@ -1117,13 +1203,28 @@ def cotrend_stage1_report_command(
         bool,
         typer.Option(help="Apply only the pooled retention rule (before the subsampling)."),
     ] = False,
+    stage: Annotated[
+        str, typer.Option(help='"1" (stage 1) or "b" (extended minimum-N study, ADR 0004 B).')
+    ] = "1",
 ) -> None:
-    """Aggregate the stage 1 study and apply the ADR 0004 stage 1 criteria (exit 3 if unmet)."""
-    from golge.cotrend.stage2 import retention_verdict, stage1_report  # noqa: PLC0415
+    """Aggregate the stage 1 study and apply the ADR 0004 stage 1 criteria (exit 3 if unmet).
 
-    root = _cotrend_root()
-    cfg = load_config("cotrend")
-    record_run(root, "cotrend-stage1-report" + (" --retention-only" if retention_only else ""))
+    With ``--stage b`` the report also gives the pre-registered outcome of the
+    extended study (``extended_outcome.json``; ADR 0004, B).
+    """
+    from golge.cotrend.stage2 import (  # noqa: PLC0415
+        extended_outcome,
+        retention_verdict,
+        stage1_report,
+    )
+    from golge.cotrend.study import study_config  # noqa: PLC0415
+
+    root = _stage_root(stage)
+    cfg = {**load_config("cotrend"), "study": study_config(stage)}
+    record_run(
+        root,
+        f"cotrend-stage1-report --stage {stage}" + (" --retention-only" if retention_only else ""),
+    )
     if retention_only:
         verdict = retention_verdict(root / "study", cfg["study"])
         (root / "stage1_retention_report.json").write_text(
@@ -1138,6 +1239,11 @@ def cotrend_stage1_report_command(
     report = stage1_report(root / "study", cfg["study"], cfg)
     (root / "stage1_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     typer.echo(json.dumps(report, indent=2))
+    if stage == "b":
+        outcome = extended_outcome(report, root / "study", cfg["study"], cfg["stage1b"])
+        (root / "extended_outcome.json").write_text(json.dumps(outcome, indent=2), encoding="utf-8")
+        typer.echo(json.dumps(outcome, indent=2))
+        typer.echo(f"ADR 0004 B: pre-registered outcome {outcome['outcome']} ({outcome['reason']})")
     if not report["accepted"]:
         typer.echo("ADR 0004 stage 1 criteria NOT met")
         raise typer.Exit(code=3)

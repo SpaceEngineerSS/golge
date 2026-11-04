@@ -37,6 +37,9 @@ mast_min_interval_s = 1.0
 # (running jobs finish; none are killed). Off by default: during the day the
 # base count applies. Enabled only when the operator explicitly asks for
 # night mode (operator rule, 2026-11-04). Operational only.
+# A chain the operator runs in night mode sets GOLGE_NIGHT_MODE=1 for its
+# steps instead (golge.campaign.runner.NIGHT_MODE_ENV), so the switch ends
+# with the process and this file stays false.
 enabled = false
 workers = 4
 start_min_free_gb = 8.0

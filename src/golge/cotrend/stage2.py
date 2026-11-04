@@ -130,6 +130,84 @@ def stage1_report(
     }
 
 
+def ladder_shape(
+    steps: pd.DataFrame, study_cfg: Mapping[str, Any], flat_from_n: int
+) -> dict[str, Any]:
+    """Return the correlation and beta behaviour of one CCD-sector's ladder.
+
+    ``correlation_ok``: the median held-out correlation at the largest rung is
+    within ``correlation_tolerance`` of the reference; ``beta_flat``: the
+    median held-out beta at the largest rung differs from that at
+    ``flat_from_n`` by at most ``beta_tolerance`` of the latter (None when
+    either rung is missing).
+    """
+    reference = steps[steps["draw"] == -1].iloc[0]
+    rungs = steps[steps["draw"] >= 0].groupby("n_stars")
+    corr = {int(str(n)): float(v) for n, v in rungs["held_out_correlation"].median().items()}
+    betas = {int(str(n)): float(v) for n, v in rungs["held_out_beta"].median().items()}
+    top = max(betas)
+    correlation_ok = bool(
+        corr[top]
+        <= float(reference["held_out_correlation"]) + float(study_cfg["correlation_tolerance"])
+    )
+    base = betas.get(flat_from_n)
+    beta_flat = (
+        bool(abs(betas[top] - base) <= float(study_cfg["beta_tolerance"]) * base)
+        if base is not None and top > flat_from_n
+        else None
+    )
+    return {
+        "largest_rung": top,
+        "reference_beta": float(reference["held_out_beta"]),
+        "beta_at_largest": betas[top],
+        "beta_at_flat_from": base,
+        "correlation_ok": correlation_ok,
+        "beta_flat": beta_flat,
+    }
+
+
+def extended_outcome(
+    report: Mapping[str, Any],
+    study_dir: Path,
+    study_cfg: Mapping[str, Any],
+    b_cfg: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return the pre-registered outcome (1, 2 or 3) of the extended study (ADR 0004, B).
+
+    1: every stage 1 criterion met. 2: only the minimum-stars criterion fails,
+    retention passes, and every CCD-sector without a measured minimum meets
+    the correlation tolerance at its largest rung with beta flat in N
+    (``ladder_shape``). 3: anything else.
+    """
+    flat_from = int(b_cfg["flat_from_n"])
+    unmeasured = {}
+    for key, minimum in report["minimum_stars_per_ccd_sector"].items():
+        if minimum is not None:
+            continue
+        sector, camera, ccd = (int(v) for v in key.split("-"))
+        steps = pd.read_parquet(study_dir / f"ccd{sector * 100 + camera * 10 + ccd}_ladder.parquet")
+        unmeasured[key] = ladder_shape(steps, study_cfg, flat_from)
+    if report["accepted"]:
+        outcome, reason = 1, "all stage 1 criteria met"
+    elif not report["retention_ok"]:
+        outcome, reason = 3, "retention criterion not met"
+    elif report["minimum_stars_ok"]:
+        outcome, reason = 3, "minimum stars met but not accepted (no stage 2 size)"
+    elif not all(s["correlation_ok"] for s in unmeasured.values()):
+        outcome, reason = 3, "correlation tolerance not met at the largest rung"
+    elif not all(s["beta_flat"] is True for s in unmeasured.values()):
+        outcome, reason = 3, "beta still changes with N (or the flatness rungs are missing)"
+    else:
+        outcome, reason = 2, "only beta fails to converge; beta flat in N; retention met"
+    return {
+        "outcome": outcome,
+        "reason": reason,
+        "unmeasured": unmeasured,
+        "adopt_min_stars": int(b_cfg["adopt_min_stars"]) if outcome == 2 else None,  # noqa: PLR2004
+        "adopt_max_stars": int(b_cfg["adopt_max_stars"]) if outcome == 2 else None,  # noqa: PLR2004
+    }
+
+
 def pilot_ccd_sectors(
     stars: pd.DataFrame, qlp_sectors: Mapping[int, Iterable[int]]
 ) -> pd.DataFrame:

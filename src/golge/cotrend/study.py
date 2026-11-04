@@ -123,8 +123,9 @@ def ladder(
             "held_out_beta": float(np.nanmedian([beta(time, r, HOURS) for r in reference])),
         }
     )
+    top = float(cfg["max_rung_fraction"]) * build.shape[0]
     for n in cfg["ladder"]:
-        if int(n) >= build.shape[0]:
+        if int(n) >= build.shape[0] or int(n) > top:
             continue
         for draw in range(int(cfg["draws"])):
             pick = rng.choice(build.shape[0], int(n), replace=False)
@@ -315,6 +316,18 @@ def _retention_loss(kept: pd.DataFrame) -> float | None:
     return float((medians["none"] - medians["unmasked"]).max())
 
 
+def study_config(stage: str = "1") -> dict[str, Any]:
+    """Return ``[study]``, with the ladder of ``[stage1b]`` for the extended study ("b")."""
+    cotrend = load_config("cotrend")
+    cfg = dict(cotrend["study"])
+    if stage == "b":
+        cfg["ladder"] = list(cotrend["stage1b"]["ladder"])
+    elif stage != "1":
+        msg = f"unknown study stage {stage!r}"
+        raise ValueError(msg)
+    return cfg
+
+
 def study_job(job: Mapping[str, Any]) -> dict[str, Any]:
     """Run the study (or one part, ``job["part"]``) of one CCD-sector; write its tables.
 
@@ -324,7 +337,7 @@ def study_job(job: Mapping[str, Any]) -> dict[str, Any]:
     """
     import json  # noqa: PLC0415
 
-    cfg = load_config("cotrend")["study"]
+    cfg = study_config(str(job.get("stage", "1")))
     part = str(job.get("part", "all"))
     result = study_ccd_sector(job["paths"], cfg, part)
     out = Path(job["out_dir"])
