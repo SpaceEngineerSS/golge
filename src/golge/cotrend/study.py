@@ -35,22 +35,36 @@ HOURS = (6.0, 9.0, 12.0)
 
 
 def load_ccd_sector(paths: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
-    """Return the common time grid and the flux matrix (NaN where masked) of the stars."""
+    """Return the common time grid and the flux matrix (NaN where masked) of the stars.
+
+    Stars are aligned by QLP cadence number (``CADENCENO``), not by time:
+    barycentric times of one cadence differ between stars of a CCD by seconds
+    (2-12 s measured on Sectors 9 and 61, 2026-11-04). The grid time of a
+    cadence is the median of the stars' times.
+    """
     from datetime import UTC, datetime  # noqa: PLC0415
 
+    from astropy.io import fits  # noqa: PLC0415
+
     bad = int(load_config("detrend")["masks"]["bad_bits"]["QLP"])
-    series = []
+    fluxes, times = [], []
     for path in paths:
         segment = read_qlp(FileProvenance(Path(path), "", "", datetime.now(UTC)))
+        with fits.open(path, memmap=False) as hdul:
+            raw_time = np.asarray(hdul[1].data["TIME"], dtype=float)
+            cadence = np.asarray(hdul[1].data["CADENCENO"], dtype=np.int64)
+        cadence = cadence[np.isfinite(raw_time)]
+        if cadence.size != segment.time_btjd.size:
+            msg = f"{path}: {cadence.size} cadence numbers for {segment.time_btjd.size} times"
+            raise ValueError(msg)
         good = ((segment.quality & bad) == 0) & np.isfinite(segment.flux_norm)
-        series.append(
-            pd.Series(
-                np.where(good, segment.flux_norm, np.nan), index=np.round(segment.time_btjd, 4)
-            )
-        )
-    frame = pd.concat(series, axis=1).sort_index()
-    frame = frame[~frame.index.duplicated()]
-    return frame.index.to_numpy(dtype=float), frame.to_numpy(dtype=float).T
+        fluxes.append(pd.Series(np.where(good, segment.flux_norm, np.nan), index=cadence))
+        times.append(pd.Series(segment.time_btjd, index=cadence))
+    flux = pd.concat(fluxes, axis=1).sort_index()
+    flux = flux[~flux.index.duplicated()]
+    stacked = pd.concat(times, axis=1).sort_index()
+    grid = stacked[~stacked.index.duplicated()].median(axis=1)
+    return grid.to_numpy(dtype=float), flux.to_numpy(dtype=float).T
 
 
 def _corrected(
@@ -116,7 +130,11 @@ def ladder(
             pick = rng.choice(build.shape[0], int(n), replace=False)
             basis = builder(build[pick], k)
             both = defined & np.all(np.isfinite(basis), axis=0)
-            angle = float(np.degrees(np.max(subspace_angles(full[:, both].T, basis[:, both].T))))
+            angle = (
+                float(np.degrees(np.max(subspace_angles(full[:, both].T, basis[:, both].T))))
+                if both.sum() > k
+                else float("nan")
+            )
             corrected = _corrected(basis, held)
             rows.append(
                 {

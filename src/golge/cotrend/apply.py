@@ -6,8 +6,9 @@ method, number of components, number of stars and the sha256 of the sorted
 star list. A star's QLP sector is corrected by fitting the basis (matched to
 the star's cadences by time) to its residuals on its good cadences and
 dividing the flux by (1 + model). Cadences where the basis is undefined are
-set to NaN (dropped). A window can be excluded from the fit (the masked pass);
-the model is still evaluated there.
+set to NaN (dropped); times are matched to the nearest basis cadence within
+half a cadence (``_matched``). A window can be excluded from the fit (the
+masked pass); the model is still evaluated there.
 """
 
 import hashlib
@@ -22,7 +23,6 @@ from golge.cotrend.basis import fit
 from golge.search.stitch import StarLightCurve
 
 Key = tuple[int, int, int]
-TIME_DECIMALS = 4
 
 
 def basis_file(directory: Path, key: Key) -> Path:
@@ -68,13 +68,22 @@ def bases_digest(directory: Path) -> str:
 
 
 def _matched(basis: tuple[np.ndarray, np.ndarray], time: np.ndarray) -> np.ndarray:
-    """Return the basis vectors at the given times (NaN where the basis has no cadence)."""
+    """Return the basis vectors at the given times (NaN where the basis has no cadence).
+
+    A time takes the nearest basis cadence within half the basis cadence
+    spacing: barycentric times of one cadence differ between stars of a CCD
+    by seconds, much less than half a cadence (100 s at 200 s cadence).
+    """
     grid, vectors = basis
-    index = {round(float(t), TIME_DECIMALS): i for i, t in enumerate(grid)}
-    columns = np.array([index.get(round(float(t), TIME_DECIMALS), -1) for t in time])
     out = np.full((vectors.shape[0], time.size), np.nan)
-    hit = columns >= 0
-    out[:, hit] = vectors[:, columns[hit]]
+    if grid.size == 0 or time.size == 0:
+        return out
+    tolerance = 0.5 * float(np.median(np.diff(grid))) if grid.size > 1 else np.inf
+    right = np.clip(np.searchsorted(grid, time), 0, grid.size - 1)
+    left = np.clip(right - 1, 0, grid.size - 1)
+    nearest = np.where(np.abs(grid[left] - time) <= np.abs(grid[right] - time), left, right)
+    hit = np.abs(grid[nearest] - time) < tolerance
+    out[:, hit] = vectors[:, nearest[hit]]
     return out
 
 

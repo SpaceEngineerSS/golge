@@ -98,3 +98,42 @@ def test_apply_corrects_a_sector_and_round_trips_a_basis(tmp_path: object) -> No
     assert np.std(corrected[outside]) == pytest.approx(1e-3, rel=0.15)
     depth = np.median(corrected[outside]) - np.mean(corrected[transit])
     assert depth == pytest.approx(2e-3, rel=0.15)
+
+
+def test_basis_matching_tolerates_barycentric_time_offsets() -> None:
+    from golge.cotrend.apply import _matched  # noqa: PLC0415
+
+    vectors = np.vstack([np.arange(TIME.size, dtype=float)])
+    shifted = TIME[100:200] + 12.0 / 86400  # seconds, as between stars of one CCD
+    matched = _matched((TIME, vectors), shifted)
+    assert np.array_equal(matched[0], np.arange(100, 200, dtype=float))
+    far_off = TIME[100:110] + 0.6 * 200 / 86400  # more than half a cadence away
+    assert np.all(np.isnan(_matched((TIME, vectors), far_off + 1e3)))
+    assert np.all(np.isfinite(_matched((TIME, vectors), far_off)))  # nearest neighbour
+
+
+def test_ccd_sector_aligns_stars_by_cadence_number(tmp_path: object) -> None:
+    """Two copies of the QLP fixture, the second with times shifted by 10 s (synthetic)."""
+    from pathlib import Path  # noqa: PLC0415
+
+    from astropy.io import fits  # noqa: PLC0415
+
+    from golge.cotrend.study import load_ccd_sector  # noqa: PLC0415
+
+    source = (
+        Path(__file__).parents[1]
+        / "fixtures"
+        / ("hlsp_qlp_tess_ffi_s0013-0000000261136679_tess_v01_llc.fits")
+    )
+    first, second = Path(str(tmp_path)) / "a.fits", Path(str(tmp_path)) / "b.fits"
+    first.write_bytes(source.read_bytes())
+    with fits.open(source) as hdul:
+        hdul[1].data["TIME"] = hdul[1].data["TIME"] + 10.0 / 86400
+        hdul.writeto(second)
+    with fits.open(source) as hdul:
+        finite = int(np.isfinite(hdul[1].data["TIME"]).sum())
+    time, flux = load_ccd_sector([str(first), str(second)])
+    assert time.size == finite
+    assert flux.shape == (2, finite)
+    both = np.isfinite(flux).all(axis=0)
+    assert both.sum() == np.isfinite(flux[0]).sum()
