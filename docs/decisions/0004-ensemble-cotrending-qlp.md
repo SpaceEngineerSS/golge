@@ -1,6 +1,6 @@
 # 0004. Ensemble cotrending for QLP
 
-- Status: Proposed; not accepted (stage 1 minimum-stars criterion not met, 2026-11-04)
+- Status: Proposed; not accepted (stage 1 minimum-stars criterion not met, 2026-11-04); extended minimum-N study (B) and its outcomes pre-registered 2026-11-04
 - Date: 2026-11-03
 - Author: Mehmet Gümüş
 
@@ -168,3 +168,101 @@ At k = 0 (no correction) the cross-correlation is 0.32 (range 0.20-0.57) on the 
 Two 30-min-cadence CCD-sectors (9-2-2, 17-2-4) give no retention rows (too few cadences per segment).
 
 Next (operator decision, 2026-11-04): a diagnostic FAR with bases built by the stage 2 rules (SysRem, k = 9, 200 stars). It is labelled diagnostic, is not an acceptance decision and sets no threshold. Then a choice between P3b TGLC re-extraction (ADR 0003 b) and a re-registered, extended minimum-N study.
+
+## Diagnostic false-alarm rates (2026-11-04) — DIAGNOSTIC
+
+**DIAGNOSTIC ONLY.** These numbers are not an acceptance decision and set no threshold. They use bases built by the stage 2 rules although stage 1 failed: SysRem, k = 9, 200 stars per CCD-sector, for all 48 pilot QLP CCD-sectors (none without a basis). Chain `scripts/p3_diag_chain.sh` at `43d7104`; report `<data>/campaigns/cotrend/diagnostic/diagnostic_far_report.json` (`scripts/p3_diag_far.py`).
+
+Three arms, each running the same null families, realizations and seeds on the 33 pilot QLP stars:
+- **P2:** the Phase 2 baseline (Phase 2 code);
+- **off:** current code with cotrending off, the control for code changes since Phase 2;
+- **on:** current code with the diagnostic bases.
+
+**The control arm equals P2 at every reported threshold.**
+- Single events: every QLP event file of the off arm is identical to P2 on all shared columns. The only difference is the new `t0_err_days` column.
+- Duo pairs: the QLP-QLP pair counts at SNR 12, 20 and 40 are identical (inverted 5393, 1181 and 92; shuffled 1766, 314 and 119). The current code records fewer pairs overall (8,416 duo rows against 38,488), but every pair it drops is below SNR 12.
+- So the reductions below come from cotrending, not from code changes.
+
+Rates are QLP false events per star (33 stars). Intervals are star-bootstrap 95 %. Each rate is the adopted one, the larger of the two families.
+
+| | SNR | P2 | Off (control) | On |
+|---|---|---|---|---|
+| Single | 12 | 5.02 (2.48-8.14) | 5.02 (2.48-8.14) | 0.516 (0.116-1.06) |
+| Single | 20 | 3.12 (1.34-5.36) | 3.12 (1.34-5.36) | 0.172 (0.004-0.43) |
+| Single | 40 | 1.77 (0.55-3.43) | 1.77 (0.55-3.43) | 0.076 (0-0.23) |
+| QLP-QLP duo | 12 | 1.31 (0.23-2.73) | 1.31 (0.23-2.73) | 0.012 (0-0.036) |
+| QLP-QLP duo | 20 | 0.286 (0.013-0.63) | 0.286 (0.013-0.63) | 0 (no event) |
+| QLP-QLP duo | 40 | 0.029 (0-0.086) | 0.029 (0-0.086) | 0 (no event) |
+
+A count of zero is not a rate of zero: with 33 stars the bootstrap gives no upper bound, and the Poisson upper bound (0.0009) ignores clustering by star.
+
+**Cross-star flag** (`[cross_star]`, the threshold calibrated without cotrending):
+- stars flagged: 19 of 31 off (as in P2), against 2 of 31 on;
+- median over 208 star-sectors of each star-sector's largest |r| with a partner: 0.408 off, 0.263 on.
+
+**Concentration.** With cotrending on, the remaining single events at high SNR come from one star-sector:
+- TIC 31604227 in Sector 93 (CCD-sector 93-4-2) gives all of them at SNR >= 40 (313 inverted, 247 shuffled);
+- it also gives 467 of the 709 inverted events at SNR >= 20.
+
+The 49 QLP-QLP duo pairs at SNR 12 come from TIC 31604223 and TIC 31604227. TIC 31604227 Sector 93 is inspected by hand before any acceptance (see the B section below).
+
+**By stage 1 class of the CCD-sector.** Each QLP star-sector takes the class of its CCD-sector: minimum N measured (61 star-sectors, 25 stars), ladder ceiling (65, 13) or not studied in stage 1 (98, 28). Single events are counted per star-sector and realization by their sector. A duo pair takes the class of the worst of its star's QLP sectors (ceiling, then measured).
+
+| | SNR | Measured: P2 | Measured: on | Ceiling: P2 | Ceiling: on | Not studied: P2 | Not studied: on |
+|---|---|---|---|---|---|---|---|
+| Single | 12 | 1.20 (0.46-1.77) | 0.167 (0-0.35) | 0.953 (0.43-1.40) | 0.058 (0.017-0.12) | 0.437 (0.26-0.66) | 0.031 (0.001-0.068) |
+| Single | 20 | 0.889 (0.29-1.41) | 0.063 (0-0.19) | 0.468 (0.27-0.66) | 0.003 (0-0.010) | 0.187 (0.08-0.33) | 0.018 (0-0.048) |
+| Single | 40 | 0.547 (0.05-1.02) | 0.041 (0-0.13) | 0.283 (0.14-0.40) | 0 | 0.073 (0.006-0.18) | 0 |
+| Duo | 12 | 0.114 (0-0.34) | 0 | 3.20 (0.59-6.58) | 0.030 (0-0.091) | 0 | 0 |
+| Duo | 20 | 0 | 0 | 0.727 (0.04-1.50) | 0 | 0 | 0 |
+
+Off equals P2 in every cell. With cotrending on, the CCD-sectors at the ladder ceiling are not worse than those with a measured minimum. The measured class is the worse one at SNR 20 and 40, and only because of TIC 31604227 Sector 93 (CCD-sector 93-4-2, minimum 160). In this sample, whether the minimum was measured shows no effect on the false-alarm rate.
+
+## Extended minimum-N study (B), pre-registered (2026-11-04)
+
+Operator decision (2026-11-04): B, with the criterion unchanged. It was recorded and committed before any B result existed.
+
+**Design.**
+- **Ratio:** the ladder is extended while keeping stage 1's ratio between the largest rung and the reference. In stage 1 the top rung, 160, was two thirds of the 240 build stars. Extending to 320 with only 400 stars would compare N = 320 with a 340-star reference (94 %), which would pass almost by construction.
+- **CCD-sectors:** the same 29 as stage 1 (`stage1_report.json`).
+- **Stars:** up to 540 per CCD-sector (`[stage1b] cap_per_ccd_sector`): the 300 stage 1 stars plus extra stars from the same field cones.
+  - Campaign stars are still excluded.
+  - Each field's thinned candidates grow to `[stage1b] candidates_per_field`. Thinning uses the same seed, so it is a superset of stage 1's.
+  - The CCD of each new candidate comes from its QLP light-curve header, which agreed with TESScut on all 9,056 stage 1 files.
+  - The extra stars are drawn at random (seed `[stage1b] seed`) from those confirmed on the CCD-sector and not already in it.
+- **Split:** 60 held-out stars, as in `[study]`. The held-out set is drawn afresh from the larger sample, so it is not stage 1's.
+- **Ladder:** N in {5, 10, 20, 40, 80, 160, 240, 320}, 50 draws each.
+  - A rung is used only when N is at most `max_rung_fraction` (2/3) of the build stars. With 540 stars (480 build), all rungs are used. With fewer stars, only the rungs that fit are used.
+  - The reference is the basis from all build stars, as in stage 1.
+- **Unchanged from stage 1:** method and k by the stage 1 rules on the B sample; the retention test (20 held-out stars, same durations and depth, pooled); and every tolerance and rule:
+  - correlation within 0.02 absolute;
+  - beta within 5 % relative;
+  - minimum measured in at least 0.8 of the studied CCD-sectors;
+  - pooled retention loss at most 0.05.
+- **Outputs:** `<data>/campaigns/cotrend/stage1b/`. Stage 1 outputs are not touched.
+
+**What happens after B**, fixed now:
+
+1. **B passes all stage 1 criteria.** ADR 0004 is accepted normally:
+   - stage 2 bases by the `[stage2]` rules;
+   - the false-alarm acceptance comparison of `[acceptance]`.
+2. **B fails only because the beta criterion does not converge, and retention passes.** This outcome applies when all of the following hold:
+   - the minimum-stars criterion is not met;
+   - the pooled retention criterion is met;
+   - every studied CCD-sector without a measured minimum meets the correlation tolerance at its largest rung;
+   - in every such CCD-sector beta is flat in N: the median held-out beta at its largest rung differs from that at N = 80 by at most `beta_tolerance` (5 %) of the N = 80 value.
+
+   Cotrending is then adopted with a fixed basis size:
+   - the basis uses the CCD-sector's available stars up to 320, and needs at least 200;
+   - CCD-sectors with fewer than 200 stars are not cotrended and carry a flag;
+   - method and k follow the stage 1 rules applied to the B results.
+
+   This is recorded explicitly as a **post-hoc decision**, justified by the diagnostic false-alarm rates above. Its blind test is the validation gate on the held-out fold.
+3. **B fails on anything else** (retention; the correlation tolerance; or beta that still changes with N): stop and report. P3b TGLC re-extraction (ADR 0003 b) becomes the fallback.
+
+**Before any acceptance**, under outcome 1 or 2, TIC 31604227 Sector 93 is inspected by hand:
+- the light curve before and after cotrending;
+- its null events;
+- what drives them (scattered light, a neighbour, a basis artefact, or stellar).
+
+If it is a data defect that a general rule would catch, the rule is proposed and not applied without the operator's decision.
