@@ -35,6 +35,7 @@ def _summaries(study_dir: Path) -> list[dict[str, Any]]:
     return [
         json.loads(p.read_text(encoding="utf-8"))
         for p in sorted(study_dir.glob("ccd*_summary.json"))
+        if not p.name.endswith("_retention_summary.json")
     ]
 
 
@@ -42,6 +43,43 @@ def _retention(study_dir: Path) -> pd.DataFrame:
     frames = [pd.read_parquet(p) for p in sorted(study_dir.glob("ccd*_retention.parquet"))]
     frames = [f for f in frames if len(f)]
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+def retention_verdict(study_dir: Path, study_cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Apply the pre-registered pooled retention rule to every retention table.
+
+    At every injected duration the pooled median of the unmasked
+    (search-pass) arm may be at most ``max_retention_loss`` below the
+    detrend-only arm ([acceptance] retention_pooled).
+    """
+    kept = _retention(study_dir)
+    limit = float(study_cfg["max_retention_loss"])
+    by_duration: list[dict[str, Any]] = []
+    if len(kept):
+        medians = kept.pivot_table(
+            index="duration_hours", columns="arm", values="retained", aggfunc="median"
+        )
+        sizes = kept.groupby("duration_hours").size()
+        counts = {float(str(h)): int(n) // len(ARMS) for h, n in sizes.items()}
+        for hours, row in medians.iterrows():
+            by_duration.append(
+                {
+                    "duration_hours": float(str(hours)),
+                    **{arm: float(row[arm]) for arm in ARMS},
+                    "loss_unmasked": float(row["none"] - row["unmasked"]),
+                    "loss_masked": float(row["none"] - row["masked"]),
+                    "n": counts[float(str(hours))],
+                }
+            )
+    retention_ok = bool(by_duration) and all(d["loss_unmasked"] <= limit for d in by_duration)
+    return {
+        "retention_by_duration": by_duration,
+        "retention_limit": limit,
+        "retention_ok": retention_ok,
+        "n_ccd_sectors_with_retention": int(
+            kept.groupby(["sector", "camera", "ccd"]).ngroups if "sector" in kept else 0
+        ),
+    }
 
 
 def stage1_report(
@@ -67,26 +105,9 @@ def stage1_report(
         if measured
         else None
     )
-    kept = _retention(study_dir)
-    limit = float(study_cfg["max_retention_loss"])
-    by_duration: list[dict[str, Any]] = []
-    if len(kept):
-        medians = kept.pivot_table(
-            index="duration_hours", columns="arm", values="retained", aggfunc="median"
-        )
-        sizes = kept.groupby("duration_hours").size()
-        counts = {float(str(h)): int(n) // len(ARMS) for h, n in sizes.items()}
-        for hours, row in medians.iterrows():
-            by_duration.append(
-                {
-                    "duration_hours": float(str(hours)),
-                    **{arm: float(row[arm]) for arm in ARMS},
-                    "loss_unmasked": float(row["none"] - row["unmasked"]),
-                    "loss_masked": float(row["none"] - row["masked"]),
-                    "n": counts[float(str(hours))],
-                }
-            )
-    retention_ok = bool(by_duration) and all(d["loss_unmasked"] <= limit for d in by_duration)
+    retention = retention_verdict(study_dir, study_cfg)
+    by_duration, limit = retention["retention_by_duration"], retention["retention_limit"]
+    retention_ok = bool(retention["retention_ok"])
     minimum_ok = fraction >= float(accept["min_measured_fraction"])
     return {
         "n_ccd_sectors": len(rows),

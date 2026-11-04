@@ -1,6 +1,7 @@
 """Ensemble cotrending basis on synthetic data built for these tests."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from golge.cotrend.basis import beta, fit, median_cross_correlation, pca, residual_matrix, sysrem
@@ -137,3 +138,31 @@ def test_ccd_sector_aligns_stars_by_cadence_number(tmp_path: object) -> None:
     assert flux.shape == (2, finite)
     both = np.isfinite(flux).all(axis=0)
     assert both.sum() == np.isfinite(flux[0]).sum()
+
+
+def test_study_parts_match_the_full_study(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Running retention first and the subsampling second changes no number."""
+    from golge.config import load_config  # noqa: PLC0415
+    from golge.cotrend import study  # noqa: PLC0415
+
+    flux = _stars(70)
+    monkeypatch.setattr(study, "load_ccd_sector", lambda _paths: (TIME, flux))
+    cfg = {
+        **load_config("cotrend")["study"],
+        "k_max": 3,
+        "draws": 2,
+        "ladder": [5, 20],
+        "pairs": 40,
+        "held_out": 20,
+        "retention_stars": 2,
+        "retention_hours": [6.0],
+    }
+    full = study.study_ccd_sector([], cfg, "all")
+    first = study.study_ccd_sector([], cfg, "retention")
+    second = study.study_ccd_sector([], cfg, "ladder")
+    assert "ladder" not in first
+    assert "retention" not in second
+    assert first["chosen"] == second["chosen"] == full["chosen"]
+    assert first["method"] == second["method"] == full["method"]
+    pd.testing.assert_frame_equal(first["retention"], full["retention"])
+    pd.testing.assert_frame_equal(second["ladder"], full["ladder"])

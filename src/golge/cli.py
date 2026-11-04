@@ -930,14 +930,32 @@ def cotrend_sample_command() -> None:
 
 @app.command("cotrend-study")
 @locked(_cotrend_root)
-def cotrend_study_command() -> None:
-    """Measure components, minimum stars and retention per CCD-sector (ADR 0004, stage 1)."""
+def cotrend_study_command(
+    *,
+    part: Annotated[
+        str,
+        typer.Option(
+            help="all, retention (components, method and retention test) or ladder "
+            "(minimum-N subsampling)."
+        ),
+    ] = "all",
+) -> None:
+    """Measure components, minimum stars and retention per CCD-sector (ADR 0004, stage 1).
+
+    CCD-sectors whose full study is already complete (ccd<id>_summary.json)
+    are skipped by every part; "retention" also skips those with a
+    retention summary, so the parts can run in either order.
+    """
+    if part not in ("all", "retention", "ladder"):
+        typer.echo(f"unknown part {part}")
+        raise typer.Exit(code=2)
     from golge.config import search_config_hash  # noqa: PLC0415
     from golge.cotrend.study import sample_paths, study_job  # noqa: PLC0415
 
     root = _cotrend_root()
     cfg = load_config("cotrend")["study"]
-    record_run(root, "cotrend-study")
+    record_run(root, f"cotrend-study --part {part}")
+    study = root / "study"
     sample = pd.read_parquet(root / "sample.parquet")
     minimum = int(cfg["held_out"]) + max(int(n) for n in cfg["ladder"])
     digest = search_config_hash()
@@ -946,17 +964,24 @@ def cotrend_study_command() -> None:
         if len(paths) < minimum // 2:
             typer.echo(f"sector {sector} camera {camera} ccd {ccd}: {len(paths)} stars, skipped")
             continue
+        ident = sector * 100 + camera * 10 + ccd
+        done = [study / f"ccd{ident}_summary.json"]
+        if part == "retention":
+            done.append(study / f"ccd{ident}_retention_summary.json")
+        if any(path.is_file() for path in done):
+            continue
         jobs.append(
             {
-                "tic_id": sector * 100 + camera * 10 + ccd,
+                "tic_id": ident,
                 "sector": sector,
                 "camera": camera,
                 "ccd": ccd,
                 "step": "cotrend-study",
-                "variant": "stage1",
+                "variant": "stage1" if part == "all" else f"stage1-{part}",
+                "part": part,
                 "config_hash": digest,
                 "paths": paths,
-                "out_dir": str(root / "study"),
+                "out_dir": str(study),
                 "log_dir": str(root / "logs"),
             }
         )
@@ -973,13 +998,30 @@ def cotrend_study_command() -> None:
 
 @app.command("cotrend-stage1-report")
 @locked(_cotrend_root)
-def cotrend_stage1_report_command() -> None:
+def cotrend_stage1_report_command(
+    *,
+    retention_only: Annotated[
+        bool,
+        typer.Option(help="Apply only the pooled retention rule (before the subsampling)."),
+    ] = False,
+) -> None:
     """Aggregate the stage 1 study and apply the ADR 0004 stage 1 criteria (exit 3 if unmet)."""
-    from golge.cotrend.stage2 import stage1_report  # noqa: PLC0415
+    from golge.cotrend.stage2 import retention_verdict, stage1_report  # noqa: PLC0415
 
     root = _cotrend_root()
     cfg = load_config("cotrend")
-    record_run(root, "cotrend-stage1-report")
+    record_run(root, "cotrend-stage1-report" + (" --retention-only" if retention_only else ""))
+    if retention_only:
+        verdict = retention_verdict(root / "study", cfg["study"])
+        (root / "stage1_retention_report.json").write_text(
+            json.dumps(verdict, indent=2), encoding="utf-8"
+        )
+        typer.echo(json.dumps(verdict, indent=2))
+        if not verdict["retention_ok"]:
+            typer.echo("ADR 0004 stage 1 retention criterion NOT met")
+            raise typer.Exit(code=3)
+        typer.echo("ADR 0004 stage 1 retention criterion met")
+        return
     report = stage1_report(root / "study", cfg["study"], cfg)
     (root / "stage1_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     typer.echo(json.dumps(report, indent=2))

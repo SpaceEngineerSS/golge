@@ -221,35 +221,60 @@ def retention(
     return pd.DataFrame(rows)
 
 
-def study_ccd_sector(paths: Sequence[str], cfg: Mapping[str, Any]) -> dict[str, Any]:
-    """Run the whole stage 1 study for one CCD-sector and return its tables."""
+def _split(paths: Sequence[str], cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Load a CCD-sector and split it into build and held-out stars (seeded)."""
     time, flux = load_ccd_sector(paths)
     rng = np.random.default_rng(int(cfg["seed"]))
     order = rng.permutation(flux.shape[0])
     n_held = min(int(cfg["held_out"]), flux.shape[0] // 3)
     held_flux, build_flux = flux[order[:n_held]], flux[order[n_held:]]
-    build, held = residual_matrix(list(build_flux)), residual_matrix(list(held_flux))
-    curve, chosen = components(time, build, held, cfg)
-    method = str(cfg["ladder_method"])
-    if method == "auto":
-        at_k = {
-            m: float(
-                curve[(curve["method"] == m) & (curve["k"] == k)]["held_out_correlation"].iloc[0]
-            )
-            for m, k in chosen.items()
-        }
-        method = min(at_k, key=lambda m: at_k[m])
-    steps = ladder(time, build, held, (method, chosen[method]), cfg)
-    kept = retention(time, build, held_flux, (method, chosen[method]), cfg)
     return {
-        "components": curve,
-        "chosen": chosen,
-        "ladder": steps,
-        "method": method,
-        "retention": kept,
-        "n_build": build.shape[0],
+        "time": time,
+        "held_flux": held_flux,
+        "build": residual_matrix(list(build_flux)),
+        "held": residual_matrix(list(held_flux)),
         "n_held": n_held,
     }
+
+
+def _choose_method(curve: pd.DataFrame, chosen: Mapping[str, int], cfg: Mapping[str, Any]) -> str:
+    method = str(cfg["ladder_method"])
+    if method != "auto":
+        return method
+    at_k = {
+        m: float(curve[(curve["method"] == m) & (curve["k"] == k)]["held_out_correlation"].iloc[0])
+        for m, k in chosen.items()
+    }
+    return min(at_k, key=lambda m: at_k[m])
+
+
+def study_ccd_sector(
+    paths: Sequence[str], cfg: Mapping[str, Any], part: str = "all"
+) -> dict[str, Any]:
+    """Run the stage 1 study (or one part of it) for one CCD-sector; return its tables.
+
+    ``part``: "all"; "retention" (components, method choice and retention
+    test); or "ladder" (the minimum-N subsampling, after "retention" has
+    chosen method and k: they are recomputed here identically). Every part
+    draws from its own seeded generator, so the results do not depend on the
+    order in which the parts run.
+    """
+    data = _split(paths, cfg)
+    time, build, held = data["time"], data["build"], data["held"]
+    curve, chosen = components(time, build, held, cfg)
+    method = _choose_method(curve, chosen, cfg)
+    out: dict[str, Any] = {
+        "components": curve,
+        "chosen": chosen,
+        "method": method,
+        "n_build": build.shape[0],
+        "n_held": data["n_held"],
+    }
+    if part in ("all", "ladder"):
+        out["ladder"] = ladder(time, build, held, (method, chosen[method]), cfg)
+    if part in ("all", "retention"):
+        out["retention"] = retention(time, build, data["held_flux"], (method, chosen[method]), cfg)
+    return out
 
 
 def sample_paths(sample: pd.DataFrame) -> dict[tuple[int, int, int], list[str]]:
@@ -281,39 +306,56 @@ def minimum_stars(steps: pd.DataFrame, cfg: Mapping[str, Any]) -> int | None:
     return None
 
 
+def _retention_loss(kept: pd.DataFrame) -> float | None:
+    if not len(kept):
+        return None
+    medians = kept.pivot_table(
+        index="duration_hours", columns="arm", values="retained", aggfunc="median"
+    )
+    return float((medians["none"] - medians["unmasked"]).max())
+
+
 def study_job(job: Mapping[str, Any]) -> dict[str, Any]:
-    """Run the study of one CCD-sector and write its tables (a run_jobs worker)."""
+    """Run the study (or one part, ``job["part"]``) of one CCD-sector; write its tables.
+
+    The summary ``ccd<id>_summary.json`` is written by the part that
+    completes the CCD-sector ("all", or "ladder" after "retention");
+    "retention" writes ``ccd<id>_retention_summary.json``.
+    """
+    import json  # noqa: PLC0415
+
     cfg = load_config("cotrend")["study"]
-    result = study_ccd_sector(job["paths"], cfg)
+    part = str(job.get("part", "all"))
+    result = study_ccd_sector(job["paths"], cfg, part)
     out = Path(job["out_dir"])
     out.mkdir(parents=True, exist_ok=True)
     key = {"sector": job["sector"], "camera": job["camera"], "ccd": job["ccd"]}
     for name in ("components", "ladder", "retention"):
-        result[name].assign(**key).to_parquet(
-            out / f"ccd{job['tic_id']}_{name}.parquet", index=False
-        )
-    loss = None
-    kept = result["retention"]
-    if len(kept):
-        medians = kept.pivot_table(
-            index="duration_hours", columns="arm", values="retained", aggfunc="median"
-        )
-        loss = float((medians["none"] - medians["unmasked"]).max())
-    summary = {
+        if name in result:
+            result[name].assign(**key).to_parquet(
+                out / f"ccd{job['tic_id']}_{name}.parquet", index=False
+            )
+    summary: dict[str, Any] = {
         **key,
         "tic_id": job["tic_id"],
         "config_hash": job["config_hash"],
         "run_id": job.get("run_id"),
+        "part": part,
         "n_build": result["n_build"],
         "n_held": result["n_held"],
         "k_chosen": result["chosen"],
         "method": result["method"],
-        "minimum_stars": minimum_stars(result["ladder"], cfg),
-        "max_retention_loss": loss,
     }
-    import json  # noqa: PLC0415
-
-    (out / f"ccd{job['tic_id']}_summary.json").write_text(
-        json.dumps(summary, indent=2), encoding="utf-8"
-    )
+    if part == "retention":
+        summary["max_retention_loss"] = _retention_loss(result["retention"])
+        name = f"ccd{job['tic_id']}_retention_summary.json"
+    else:
+        kept_path = out / f"ccd{job['tic_id']}_retention.parquet"
+        kept = result.get("retention")
+        if kept is None:
+            kept = pd.read_parquet(kept_path) if kept_path.is_file() else pd.DataFrame()
+        summary["minimum_stars"] = minimum_stars(result["ladder"], cfg)
+        summary["max_retention_loss"] = _retention_loss(kept)
+        name = f"ccd{job['tic_id']}_summary.json"
+    (out / name).write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
