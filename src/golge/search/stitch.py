@@ -50,14 +50,17 @@ class StarLightCurve:
 
     def sectors(self) -> list[int]:
         """Return the sectors present, sorted."""
-        return sorted({int(s) for s in self.sector})
+        return [int(s) for s in np.unique(self.sector)]
 
     def product_by_sector(self) -> dict[int, str]:
-        """Return the product used in each sector."""
-        out: dict[int, str] = {}
-        for sector, product in zip(self.sector, self.product, strict=True):
-            out.setdefault(int(sector), str(product))
-        return out
+        """Return the product used in each sector (that of its first cadence).
+
+        Keys are in order of first appearance, as a loop over the cadences
+        would give.
+        """
+        values, first = np.unique(self.sector, return_index=True)
+        order = np.argsort(first, kind="stable")
+        return {int(values[i]): str(self.product[first[i]]) for i in order}
 
     def with_flux(self, flux: np.ndarray, *, synthetic: bool) -> "StarLightCurve":
         """Return a copy with a different flux array."""

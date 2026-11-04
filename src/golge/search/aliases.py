@@ -27,8 +27,8 @@ from typing import Any
 import numpy as np
 
 from golge.detrend.window import t14_days
-from golge.search.noise import red_noise, robust_sigma
-from golge.search.single import box_statistics
+from golge.search.noise import median, red_noise, robust_sigma
+from golge.search.single import box_statistics, cumulative_sum
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,14 +88,20 @@ def epoch_sigma(m: np.ndarray, n: int, sigmas: tuple[float, float]) -> np.ndarra
     return np.sqrt((1.0 - ratio) ** 2 * sigmas[0] ** 2 + ratio**2 * sigmas[1] ** 2)
 
 
-def _epoch_test(
+def _epoch_test(  # noqa: PLR0913 - one epoch of one alias, and the residual's running sum
     data: tuple[np.ndarray, np.ndarray, np.ndarray],
     epoch: tuple[float, float],
     event: tuple[float, float],
     noise: tuple[float, float],
     cfg: Mapping[str, Any],
+    *,
+    cumulative: np.ndarray | None = None,
 ) -> str:
-    """Classify one predicted epoch as "prunes", "allows", "partial" or "none"."""
+    """Classify one predicted epoch as "prunes", "allows", "partial" or "none".
+
+    ``cumulative`` is ``cumulative_sum`` of the residual, shared by all the
+    epochs of a duo instead of recomputed for each (profile, 2026-11-04).
+    """
     t_good, residual, cadence = data
     centre, sigma_m = epoch
     duration, depth = event
@@ -104,17 +110,16 @@ def _epoch_test(
     first, last = np.searchsorted(t_good, [lo, hi])
     if last <= first:
         return "none"
-    covered = (last - first) * float(np.median(cadence[first:last])) / (hi - lo)
+    step_days = median(cadence[first:last])
+    covered = (last - first) * step_days / (hi - lo)
     if covered < float(cfg["prune_min_coverage"]):
         return "partial"
     step = max(duration * float(cfg["scan_step_fraction"]), 1e-4)
     centres = np.arange(centre - half, centre + half + step / 2, step)
-    mean, count = box_statistics(t_good, residual, centres, duration)
+    mean, count = box_statistics(t_good, residual, centres, duration, cumulative)
     sigma_w, sigma_r = noise
     sigma = np.sqrt(sigma_w**2 / np.maximum(count, 1) + sigma_r**2)
-    usable = count * float(np.median(cadence[first:last])) / duration >= float(
-        cfg["prune_min_coverage"]
-    )
+    usable = count * step_days / duration >= float(cfg["prune_min_coverage"])
     if not usable.any():
         return "partial"
     reach = -mean[usable] + float(cfg["prune_n_sigma"]) * sigma[usable]
@@ -122,12 +127,14 @@ def _epoch_test(
     return "allows" if bool(np.any(reach >= needed)) else "prunes"
 
 
-def epoch_outcomes(
+def epoch_outcomes(  # noqa: PLR0913 - one alias, and the residual's running sum
     data: tuple[np.ndarray, np.ndarray, np.ndarray],
     timing: tuple[tuple[float, float], tuple[float, float]],
     n: int,
     event_noise: tuple[tuple[float, float], tuple[float, float]],
     cfg: Mapping[str, Any],
+    *,
+    cumulative: np.ndarray | None = None,
 ) -> list[tuple[int, float, float, str]]:
     """Return (m, t_m, sigma_m, outcome) for every predicted epoch of alias n.
 
@@ -148,12 +155,16 @@ def epoch_outcomes(
     ms = np.array([m for m in range(m_lo, m_hi + 1) if m not in (0, n)])
     sigma_m = epoch_sigma(ms, n, sigmas) if ms.size else np.zeros(0)
     event, noise = event_noise
+    if cumulative is None:
+        cumulative = cumulative_sum(data[1])
     return [
         (
             int(m),
             float(t1 + m * period),
             float(sm),
-            _epoch_test(data, (t1 + m * period, float(sm)), event, noise, cfg),
+            _epoch_test(
+                data, (t1 + m * period, float(sm)), event, noise, cfg, cumulative=cumulative
+            ),
         )
         for m, sm in zip(ms, sigma_m, strict=True)
     ]
@@ -203,9 +214,12 @@ def enumerate_aliases(
     n_max = int(np.floor(gap / float(cfg["p_min_days"])))
     out: list[Alias] = []
     data = (t_good, residual, cadence)
+    running = cumulative_sum(residual)
     for n in range(1, n_max + 1):
         period = gap / n
-        table = epoch_outcomes(data, ((t1, t2), sigmas), n, ((duration, depth), noise), cfg)
+        table = epoch_outcomes(
+            data, ((t1, t2), sigmas), n, ((duration, depth), noise), cfg, cumulative=running
+        )
         epochs = np.array([row[1] for row in table])
         outcomes = [row[3] for row in table]
         pruned = "prunes" in outcomes
