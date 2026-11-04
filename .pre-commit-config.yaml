@@ -1,19 +1,32 @@
+# Commit gate: every hook must pass or the commit is blocked.
+# Install once per clone: uv run pre-commit install
+# --no-sync: a hook never changes the virtual environment, which a running
+# campaign or chain may be using.
 repos:
   - repo: local
     hooks:
       - id: ruff-check
         name: ruff check
-        entry: uv run ruff check --fix
+        entry: uv run --no-sync ruff check --fix
         language: system
         types: [python]
       - id: ruff-format
         name: ruff format
-        entry: uv run ruff format
+        entry: uv run --no-sync ruff format
         language: system
         types: [python]
       - id: mypy
         name: mypy
-        entry: uv run mypy
+        entry: uv run --no-sync mypy
         language: system
         types: [python]
         pass_filenames: false
+      # The unit and default test suite (network and integration tests are
+      # skipped by pyproject addopts). Runs on every commit, because
+      # configuration and data files change test outcomes too.
+      - id: pytest
+        name: pytest
+        entry: uv run --no-sync pytest -q -p no:cacheprovider
+        language: system
+        pass_filenames: false
+        always_run: true
