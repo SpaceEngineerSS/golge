@@ -809,10 +809,10 @@ def veto_command(
 def star_flags_command() -> None:
     """Flag pilot stars whose residuals correlate with other stars on the same CCD."""
     from golge.detrend.biweight import detrend  # noqa: PLC0415
-    from golge.detrend.masks import build_masks  # noqa: PLC0415
     from golge.search.flags import binned, sector_correlations, star_flags  # noqa: PLC0415
     from golge.search.pipeline import (  # noqa: PLC0415
         _t14_max,
+        prepare_light_curve,
         star_windows,
         stellar_parameters,
     )
@@ -829,9 +829,11 @@ def star_flags_command() -> None:
     tested: set[int] = set()
     for job in search_jobs(root, selected, ["observed"], step="flags"):
         tic = int(job["tic_id"])
-        lc = load_star(root / "lightcurves", tic, priority)
-        veto = {int(k): [tuple(v) for v in vals] for k, vals in job["veto"].items()}
-        good = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto).good
+        # The same cleaning and (when enabled) cotrending as the search.
+        lc, masks, _ = prepare_light_curve(
+            load_star(root / "lightcurves", tic, priority), job, detrend_cfg
+        )
+        good = masks.good
         stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
         windows = star_windows(lc, _t14_max(stellar, detrend_cfg["window"]), detrend_cfg["window"])
         resid = detrend(lc.time, lc.flux, good, lc.sector, windows) - 1.0
@@ -963,6 +965,111 @@ def cotrend_study_command() -> None:
     )
     failed = [o for o in outcomes if o["status"] != "done"]
     typer.echo(f"{len(jobs)} CCD-sectors, {len(outcomes)} run now, {len(failed)} failed")
+
+
+@app.command("cotrend-stage1-report")
+@locked(_cotrend_root)
+def cotrend_stage1_report_command() -> None:
+    """Aggregate the stage 1 study and apply the ADR 0004 stage 1 criteria (exit 3 if unmet)."""
+    from golge.cotrend.stage2 import stage1_report  # noqa: PLC0415
+
+    root = _cotrend_root()
+    cfg = load_config("cotrend")
+    record_run(root, "cotrend-stage1-report")
+    report = stage1_report(root / "study", cfg["study"], cfg)
+    (root / "stage1_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    typer.echo(json.dumps(report, indent=2))
+    if not report["accepted"]:
+        typer.echo("ADR 0004 stage 1 criteria NOT met")
+        raise typer.Exit(code=3)
+    typer.echo("ADR 0004 stage 1 criteria met")
+
+
+@app.command("cotrend-bases")
+@locked(_cotrend_root)
+def cotrend_bases_command() -> None:
+    """Build stage 2 bases for every pilot QLP CCD-sector (ADR 0004)."""
+    from golge.cotrend.sample import (  # noqa: PLC0415
+        campaign_tics,
+        fetch_sample,
+        field_candidates,
+        lookup_ccds,
+    )
+    from golge.cotrend.stage2 import build_bases, find_stars, pilot_ccd_sectors  # noqa: PLC0415
+    from golge.search.stitch import load_star  # noqa: PLC0415
+
+    root = _cotrend_root()
+    cfg = load_config("cotrend")
+    stage2 = cfg["stage2"]
+    report = json.loads((root / "stage1_report.json").read_text(encoding="utf-8"))
+    if not report["accepted"]:
+        typer.echo("stage 1 not accepted (stage1_report.json); no bases built")
+        raise typer.Exit(code=3)
+    record_run(root, "cotrend-bases")
+    work = root / "stage2"
+    work.mkdir(parents=True, exist_ok=True)
+    pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
+    threads = int(load_config("runtime")["cotrend"]["lookup_threads"])
+    pilot = campaign_dir(load_config("selection")["sample"]["name"])
+    stars = _selected(pilot)
+    priority = load_config("search")["stitch"]["priority"]
+    qlp = {
+        int(t): [
+            s
+            for s, p in load_star(pilot / "lightcurves", int(t), priority)
+            .product_by_sector()
+            .items()
+            if p == "QLP"
+        ]
+        for t in stars["tic_id"]
+        if (pilot / "lightcurves" / f"tic{int(t)}_points.parquet").is_file()
+    }
+    places = pilot_ccd_sectors(stars, qlp)
+    places.to_parquet(work / "pilot_ccd_sectors.parquet", index=False)
+    n_stars = int(report["n_stars_stage2"])
+    targets: dict[tuple[int, int, int], int] = {
+        (int(a), int(b), int(c)): n_stars
+        for a, b, c in places[["sector", "camera", "ccd"]].drop_duplicates().to_numpy()
+    }
+    typer.echo(
+        f"{len(targets)} pilot QLP CCD-sectors; {n_stars} stars each; "
+        f"method {report['method']}, k {report['k']}"
+    )
+    exclude = campaign_tics([campaign_dir(n) for n in cfg["sample"]["exclude_campaigns"]])
+    frames = []
+    for tic, group in places.groupby("tic_id"):
+        path = work / f"candidates_tic{int(str(tic))}.parquet"
+        if not path.is_file():
+            field = {
+                "name": f"tic{int(str(tic))}",
+                "ra_deg": float(group["ra_deg"].iloc[0]),
+                "dec_deg": float(group["dec_deg"].iloc[0]),
+                "sectors": sorted({int(s) for s in group["sector"]}),
+            }
+            field_candidates(field, float(stage2["cone_radius_deg"])).to_parquet(path, index=False)
+        frames.append(pd.read_parquet(path))
+    candidates = pd.concat(frames, ignore_index=True).drop_duplicates(["tic_id", "sector"])
+    candidates = candidates[~candidates["tic_id"].astype(int).isin(exclude)]
+    typer.echo(f"{candidates['tic_id'].nunique()} candidate stars outside every campaign")
+    chosen = find_stars(
+        candidates,
+        targets,
+        lambda batch: lookup_ccds(batch, work / "ccd_lookup.parquet", pause, threads),
+        float(stage2["lookup_factor"]),
+        int(stage2["seed"]),
+    )
+    chosen.to_parquet(work / "sample_plan.parquet", index=False)
+    typer.echo(f"{len(chosen)} star-sectors chosen; fetching")
+    sample = fetch_sample(chosen, pause)
+    sample.to_parquet(work / "sample.parquet", index=False)
+    bases = root / cfg["apply"]["bases_dir"]
+    table = build_bases(sample, targets, (str(report["method"]), int(report["k"])), bases)
+    table.to_parquet(work / "bases_report.parquet", index=False)
+    typer.echo(table.to_string(index=False))
+    typer.echo(
+        f"{int(table['basis'].sum())} of {len(table)} CCD-sectors have a basis; "
+        f"{int((~table['basis']).sum())} without (too few stars), not cotrended"
+    )
 
 
 @app.command("benchmark")

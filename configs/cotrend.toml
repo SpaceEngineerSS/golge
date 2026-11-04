@@ -107,6 +107,51 @@ retention_hours = [2.0, 6.0, 12.0, 24.0, 40.0]
 injected_depth = 0.005
 max_retention_loss = 0.05
 
+[acceptance]
+# ADR 0004 acceptance rules, fixed on 2026-11-04 before any stage 1 result
+# was read (golge cotrend-stage1-report, scripts/p3_far_accept.py).
+#
+# Stage 1, minimum stars: measured (some N in the ladder within tolerance of
+# the full build basis) in at least min_measured_fraction of the studied
+# CCD-sectors.
+min_measured_fraction = 0.8
+# Stage 1, retention: the retained depth of each arm is pooled over all
+# studied CCD-sectors and held-out stars; at every injected duration the
+# median of the unmasked (search-pass) arm may be at most
+# [study] max_retention_loss below the detrend-only arm. Pooling, because a
+# median over 20 stars of one CCD-sector is too noisy to gate on; the per
+# CCD-sector loss is reported too.
+retention_pooled = true
+# False alarms: the adopted QLP single-event rate (larger of the two null
+# families) at far_compare_snr after cotrending must lie below the lower
+# star-bootstrap bound of the adopted Phase 2 rate at the same SNR
+# (Phase 2 baseline at SNR 20: 3.12 per star-equivalent, bootstrap
+# 1.34-5.36, docs/reports/p2-far.md). SNR 20 is the provisional Phase 2 QLP
+# threshold; the rates at 12 and 30 are reported, not gated.
+far_compare_snr = 20.0
+far_report_snr = [12.0, 20.0, 30.0]
+
+[stage2]
+# Stage 2: a basis for every CCD-sector holding a pilot QLP sector
+# (golge cotrend-bases), from stars of that CCD-sector that are in no
+# campaign. Fixed before any stage 1 result was read (2026-11-04):
+# - method: the one chosen (ladder_method "auto") in the most studied
+#   CCD-sectors, SysRem on a tie;
+# - k: the median of that method's chosen k over the studied CCD-sectors,
+#   rounded up;
+# - stars: n_margin times the largest measured minimum over the studied
+#   CCD-sectors, rounded up, at most max_stars. A CCD-sector with fewer
+#   stars available gets no basis and is listed in bases_report.parquet.
+n_margin = 1.25
+max_stars = 300
+# Candidates come from a QLP cone around each pilot star for its QLP
+# sectors; their CCD from TESScut (as for stage 1). Lookups run in batches of
+# lookup_factor times the stars still missing, until enough are confirmed or
+# the candidates run out.
+cone_radius_deg = 1.5
+lookup_factor = 1.5
+seed = 20261105
+
 [apply]
 # Cotrending in the search (golge.cotrend.apply). Off until ADR 0004 is
 # accepted on the stage 1 study and the recalibrated false-alarm rates
