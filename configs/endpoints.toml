@@ -62,3 +62,13 @@ target_list_sectors = [12, 55]
 doc = "https://heasarc.gsfc.nasa.gov/docs/tess/sector.html"
 checked = "2026-11-02"
 sector_table = "https://heasarc.gsfc.nasa.gov/docs/tess/sector.html"
+
+[aws]
+doc = "https://registry.opendata.aws/collab/stsci/"
+checked = "2026-11-04"
+# Public bucket of the STScI AWS Open Data copy of MAST (anonymous HTTPS).
+# HLSP files sit under mast/hlsp/<product>/ with the directory of their MAST
+# data URI (checked on QLP Sector 61, 2026-11-04); the exact key is taken
+# from the bucket listing (ListObjectsV2), never built.
+bucket = "https://stpubdata.s3.amazonaws.com"
+hlsp_prefix = "mast/hlsp/"

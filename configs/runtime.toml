@@ -48,6 +48,19 @@ floor_free_gb = 3.0
 # (HTTP 429) within 27 s; two, each paced at mast_min_interval_s, with a 60 s
 # back-off on 429. Operational only.
 lookup_threads = 2
+# Parallel downloads from the AWS Open Data copy (golge.data.cache): latency
+# bound (about 1.5 s per file, 2026-11-04), so threads add almost no CPU load.
+# Downloads that fall back to MAST stay paced at mast_min_interval_s.
+# Operational only.
+aws_threads = 8
+
+[download]
+# Light-curve files are taken from the AWS Open Data copy of MAST first, by
+# the key the bucket listing returns for the MAST data URI's directory, and
+# from MAST when the key is missing or the transfer fails its ETag check.
+# The copies are byte-identical (sha256, scripts/p3_aws_check.py). Operational
+# only: the files, and so the results, do not depend on it.
+aws_first = true
 
 [process]
 # Every golge process and job worker runs as a background workload

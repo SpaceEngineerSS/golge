@@ -3,14 +3,17 @@
 import hashlib
 import json
 import logging
-from collections.abc import Mapping
+import threading
+import time
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 from golge.config import load_config
 from golge.data.readers import FileProvenance
 from golge.endpoints import endpoint
-from golge.net import RetryPolicy, get
+from golge.net import EndpointError, RetryPolicy, get
 from golge.paths import data_dir
 
 _LOG = logging.getLogger(__name__)
@@ -34,12 +37,15 @@ def _cached(path: Path) -> FileProvenance | None:
     )
 
 
-def _download(
+def _download(  # noqa: PLR0913 - one file's location, its source and its check
     product: str,
     file_name: str,
     url: str,
     params: Mapping[str, str] | None,
     source_url: str,
+    *,
+    check: Callable[[bytes], bool] | None = None,
+    mirror_of: str | None = None,
 ) -> FileProvenance:
     path = cache_path(product, file_name)
     cached = _cached(path)
@@ -50,20 +56,29 @@ def _download(
     body = get(
         url, params=params, timeout_s=float(http["timeout_s"]), retry=RetryPolicy.from_config(http)
     )
+    if check is not None and not check(body):
+        msg = f"{url}: body fails its integrity check"
+        raise ValueError(msg)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(body)
+    # Written under a temporary name and renamed, so a stopped run leaves no
+    # partial file under the cache name.
+    partial = path.with_name(path.name + ".partial")
+    partial.write_bytes(body)
+    partial.replace(path)
     provenance = FileProvenance(
         path=path,
         source_url=source_url,
         sha256=hashlib.sha256(body).hexdigest(),
         retrieved_utc=retrieved,
     )
-    record = {
+    record: dict[str, object] = {
         "source_url": source_url,
         "sha256": provenance.sha256,
         "retrieved_utc": retrieved.isoformat(),
         "size_bytes": len(body),
     }
+    if mirror_of is not None:
+        record["mirror_of"] = mirror_of
     path.with_name(path.name + ".provenance.json").write_text(
         json.dumps(record, indent=2), encoding="utf-8"
     )
@@ -71,10 +86,87 @@ def _download(
     return provenance
 
 
+HLSP_URI_PREFIX = "mast:HLSP/"  # MAST data URIs of HLSP files (product list "dataURI")
+_S3_NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
+_MAST_PACE = threading.Lock()
+_MAST_LAST = [0.0]
+
+
+def aws_object(data_uri: str, file_name: str) -> tuple[str, str] | None:
+    """Return (URL, ETag) of a MAST HLSP file in the AWS Open Data copy, or None.
+
+    The bucket is listed under the directory of the MAST data URI; the URL is
+    the listed key whose name is ``file_name``, so nothing is guessed. None
+    for non-HLSP URIs and for keys the listing does not hold.
+    """
+    if not data_uri.startswith(HLSP_URI_PREFIX):
+        return None
+    directory = data_uri[len(HLSP_URI_PREFIX) :].rsplit("/", 1)[0]
+    bucket = endpoint("aws", "bucket")
+    prefix = f"{endpoint('aws', 'hlsp_prefix')}{directory}/"
+    http = load_config("runtime")["http"]
+    body = get(
+        bucket,
+        params={"list-type": "2", "prefix": prefix},
+        timeout_s=float(http["timeout_s"]),
+        retry=RetryPolicy.from_config(http),
+    )
+    root = ET.fromstring(body)  # noqa: S314 - the listing of a public bucket
+    for item in root.iter(f"{_S3_NS}Contents"):
+        key = item.findtext(f"{_S3_NS}Key") or ""
+        if key.rsplit("/", 1)[-1] == file_name:
+            return f"{bucket}/{key}", (item.findtext(f"{_S3_NS}ETag") or "").strip('"')
+    return None
+
+
+def _etag_ok(body: bytes, etag: str) -> bool:
+    """Return whether a single-part object's body matches its ETag (its MD5)."""
+    if "-" in etag or not etag:  # multipart upload: the ETag is not an MD5
+        return True
+    return hashlib.md5(body, usedforsecurity=False).hexdigest() == etag
+
+
+def _paced_mast(fetch: Callable[[], FileProvenance]) -> FileProvenance:
+    """Run one MAST download at most every ``mast_min_interval_s`` across threads."""
+    pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
+    with _MAST_PACE:
+        time.sleep(max(0.0, pause - (time.monotonic() - _MAST_LAST[0])))
+        try:
+            return fetch()
+        finally:
+            _MAST_LAST[0] = time.monotonic()
+
+
 def fetch_mast_file(product: str, data_uri: str, file_name: str) -> FileProvenance:
-    """Return a cached MAST file, downloading it by data URI if needed."""
+    """Return a cached MAST file, downloading it by data URI if needed.
+
+    With ``configs/runtime.toml [download] aws_first``, HLSP files come from
+    the AWS Open Data copy (``aws_object``), checked against the listing's
+    ETag; a missing key, an HTTP error or a failed check falls back to MAST,
+    paced. The sidecar records the URL used and the MAST data URI.
+    """
     base = endpoint("mast", "download")
-    return _download(product, file_name, base, {"uri": data_uri}, f"{base}?uri={data_uri}")
+    mast_url = f"{base}?uri={data_uri}"
+    cached = _cached(cache_path(product, file_name))
+    if cached is not None:
+        return cached
+    if bool(load_config("runtime")["download"]["aws_first"]):
+        try:
+            found = aws_object(data_uri, file_name)
+            if found is not None:
+                url, etag = found
+                return _download(
+                    product,
+                    file_name,
+                    url,
+                    None,
+                    url,
+                    check=lambda b: _etag_ok(b, etag),
+                    mirror_of=mast_url,
+                )
+        except (EndpointError, ET.ParseError, ValueError) as error:
+            _LOG.warning("AWS copy of %s failed (%s); using MAST", file_name, error)
+    return _paced_mast(lambda: _download(product, file_name, base, {"uri": data_uri}, mast_url))
 
 
 def fetch_url(product: str, url: str) -> FileProvenance:

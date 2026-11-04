@@ -1013,7 +1013,7 @@ def cotrend_sample_command() -> None:
         chosen.append(picked)
     sample = pd.concat(chosen, ignore_index=True)
     sample.to_parquet(root / "sample_plan.parquet", index=False)
-    fetched = fetch_sample(sample, pause)
+    fetched = fetch_sample(sample, pause, int(load_config("runtime")["cotrend"]["aws_threads"]))
     fetched.to_parquet(root / "sample.parquet", index=False)
     missing = int(fetched["path"].isna().sum())
     typer.echo(f"sample: {len(fetched)} star-sectors, {missing} without a file")
@@ -1135,7 +1135,7 @@ def cotrend_bases_command(
         campaign_tics,
         fetch_sample,
         field_candidates,
-        lookup_ccds,
+        header_ccds,
     )
     from golge.cotrend.stage2 import build_bases, find_stars, pilot_ccd_sectors  # noqa: PLC0415
 
@@ -1153,7 +1153,7 @@ def cotrend_bases_command(
     work = home / "stage2"
     work.mkdir(parents=True, exist_ok=True)
     pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
-    threads = int(load_config("runtime")["cotrend"]["lookup_threads"])
+    threads = int(load_config("runtime")["cotrend"]["aws_threads"])
     pilot = campaign_dir(load_config("selection")["sample"]["name"])
     stars = _selected(pilot)
     priority = load_config("search")["stitch"]["priority"]
@@ -1188,13 +1188,16 @@ def cotrend_bases_command(
     chosen = find_stars(
         candidates,
         targets,
-        lambda batch: lookup_ccds(batch, work / "ccd_lookup.parquet", pause, threads),
+        # The CCD from each candidate's light-curve header (golge.cotrend.sample
+        # header_ccds); it replaced the TESScut lookup on 2026-11-04 after
+        # agreeing on all 9,056 stage 1 sample files.
+        lambda batch: header_ccds(batch, work / "ccd_header_lookup.parquet", pause, threads),
         float(stage2["lookup_factor"]),
         int(stage2["seed"]),
     )
     chosen.to_parquet(work / "sample_plan.parquet", index=False)
     typer.echo(f"{len(chosen)} star-sectors chosen; fetching")
-    sample = fetch_sample(chosen, pause)
+    sample = fetch_sample(chosen, pause, threads)
     sample.to_parquet(work / "sample.parquet", index=False)
     bases = home / cfg["apply"]["bases_dir"]
     table = build_bases(sample, targets, (str(report["method"]), int(report["k"])), bases)

@@ -143,22 +143,96 @@ def choose(
     return pd.concat(rows, ignore_index=True) if rows else merged.iloc[0:0]
 
 
-def fetch_sample(sample: pd.DataFrame, pause_s: float, chunk: int = 200) -> pd.DataFrame:
-    """Fetch the QLP light curves of the sample; return their cache paths per row."""
+def _fetch_obsids(
+    obsids: Sequence[str], pause_s: float, threads: int, chunk: int = 200
+) -> dict[str, str]:
+    """Fetch the light curves of MAST observations; return the cache path per obsid.
+
+    Product queries go to MAST in chunks, paced at ``pause_s``. The files are
+    fetched in ``threads`` threads by ``fetch_mast_file`` (AWS copy first;
+    MAST fallbacks paced there), so only the query rate touches MAST.
+    """
+    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
     paths: dict[str, str] = {}
-    obsids = list(dict.fromkeys(sample["obsid"].astype(str)))
-    for start in range(0, len(obsids), chunk):
-        part = obsids[start : start + chunk]
+    unique = list(dict.fromkeys(str(o) for o in obsids))
+    for start in range(0, len(unique), chunk):
+        began = time.monotonic()
+        part = unique[start : start + chunk]
         products = mast.light_curve_products(Observations.query_criteria(obsid=part))
-        for row in products:
-            began = time.monotonic()
-            provenance = fetch_mast_file("qlp", str(row["dataURI"]), str(row["productFilename"]))
-            paths[str(row["obsID"])] = str(provenance.path)
-            time.sleep(max(0.0, pause_s - (time.monotonic() - began)))
-        _LOG.info("fetched %d of %d observations", len(paths), len(obsids))
+        rows = [(str(r["obsID"]), str(r["dataURI"]), str(r["productFilename"])) for r in products]
+        with ThreadPoolExecutor(max_workers=max(1, threads)) as pool:
+            done = pool.map(lambda r: (r[0], fetch_mast_file("qlp", r[1], r[2]).path), rows)
+            paths.update({obsid: str(path) for obsid, path in done})
+        _LOG.info("fetched %d of %d observations", len(paths), len(unique))
+        time.sleep(max(0.0, pause_s - (time.monotonic() - began)))
+    return paths
+
+
+def fetch_sample(sample: pd.DataFrame, pause_s: float, threads: int = 1) -> pd.DataFrame:
+    """Fetch the QLP light curves of the sample; return their cache paths per row."""
+    paths = _fetch_obsids(list(sample["obsid"].astype(str)), pause_s, threads)
     out = sample.copy()
     out["path"] = out["obsid"].astype(str).map(paths)
     return out
+
+
+HEADER_COLUMNS = ["tic_id", "sector", "camera", "ccd", "obsid"]
+
+
+def _header_placement(path: str) -> tuple[int, int, int, int]:
+    """Return (TICID, SECTOR, CAMERA, CCD) from a QLP light curve's primary header."""
+    from astropy.io import fits  # noqa: PLC0415
+
+    header = fits.getheader(path, 0)
+    return (int(header["TICID"]), int(header["SECTOR"]), int(header["CAMERA"]), int(header["CCD"]))
+
+
+def header_ccds(rows: pd.DataFrame, path: Path, pause_s: float, threads: int = 1) -> pd.DataFrame:
+    """Return (tic_id, sector, camera, ccd) of observations from their light-curve headers.
+
+    ``rows`` holds tic_id, sector and obsid. Each observation's file is
+    fetched (it is needed anyway if the star is chosen) and its primary
+    header gives the CCD QLP extracted it on; this replaces the TESScut
+    lookup of ``lookup_ccds`` (identical on all 9,056 stage 1 sample files,
+    2026-11-04). Observations without a light curve get camera = ccd = -1.
+    Results are appended to ``path``, so the step resumes.
+    """
+    done = pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=HEADER_COLUMNS)
+    seen = set(done["obsid"].astype(str)) if len(done) else set()
+    todo = rows[~rows["obsid"].astype(str).isin(seen)].drop_duplicates("obsid")
+    found = []
+    if len(todo):
+        files = _fetch_obsids(list(todo["obsid"].astype(str)), pause_s, threads)
+        for want_tic, want_sector, raw_obsid in zip(
+            todo["tic_id"].to_numpy(dtype=int),
+            todo["sector"].to_numpy(dtype=int),
+            todo["obsid"].astype(str),
+            strict=True,
+        ):
+            obsid = str(raw_obsid)
+            camera = ccd = -1
+            if obsid in files:
+                tic, sector, camera, ccd = _header_placement(files[obsid])
+                if (tic, sector) != (int(want_tic), int(want_sector)):
+                    msg = f"obsid {obsid}: header TIC {tic} sector {sector} != the query's"
+                    raise ValueError(msg)
+            found.append(
+                {
+                    "tic_id": int(want_tic),
+                    "sector": int(want_sector),
+                    "camera": camera,
+                    "ccd": ccd,
+                    "obsid": obsid,
+                }
+            )
+    table = pd.concat([done, pd.DataFrame(found, columns=HEADER_COLUMNS)], ignore_index=True)
+    if found:
+        partial = path.with_name(path.name + ".partial")
+        table.to_parquet(partial, index=False)
+        partial.replace(path)
+    wanted = set(rows["obsid"].astype(str))
+    return table[table["obsid"].astype(str).isin(wanted)][["tic_id", "sector", "camera", "ccd"]]
 
 
 def campaign_tics(directories: Sequence[Path]) -> set[int]:
