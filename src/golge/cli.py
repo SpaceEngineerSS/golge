@@ -64,6 +64,7 @@ from golge.paths import (
     find_repo_roots,
     sync_risk_reasons,
 )
+from golge.process import background
 from golge.vetting.triceratops_bridge import BridgeError, ping, worker_command
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -100,6 +101,9 @@ def main(
 ) -> None:
     """Search TESS full-frame-image light curves for long-period transits."""
     configure(log_level.upper())
+    # Every command, and every process it starts, runs at low priority with
+    # few library threads (configs/runtime.toml [process]).
+    background(load_config("runtime")["process"])
 
 
 def _import_status(module: str) -> str:

@@ -100,7 +100,7 @@ warn_unreachable = true
 # Libraries without type information. Listed explicitly; nothing is ignored globally.
 [[tool.mypy.overrides]]
 module = [
-    "astropy.*", "astroquery.*", "batman.*", "psutil.*", "pyarrow.*", "pyvo.*", "scipy.*", "transitleastsquares.*", "wotan.*",
+    "astropy.*", "astroquery.*", "batman.*", "psutil.*", "pyarrow.*", "pyvo.*", "scipy.*", "threadpoolctl.*", "transitleastsquares.*", "wotan.*",
 ]
 ignore_missing_imports = true
 

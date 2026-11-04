@@ -12,10 +12,14 @@ step and hash reuses it, so outputs written before and after an interruption
 carry the same run ID. Every attempt is recorded with its lock ID, process and
 start time (table ``run_attempts``).
 
-Worker count: ``worker_plan`` reads ``runtime.toml [campaign]``. When the
-optional high-memory plan is enabled and free memory at the start is at least
-its threshold, the run starts with more workers and a memory floor; if free
-memory falls below the floor during the run, no new jobs are submitted until
+Workers run at the low priority and thread limit of ``runtime.toml
+[process]`` (``golge.process.background``).
+
+Worker count: ``worker_plan`` reads ``runtime.toml [campaign]``. The base
+count is the day default. When night mode is enabled (only on the operator's
+explicit request) and free memory at the start is at least its threshold,
+the run starts with more workers and a memory floor; if free memory falls
+below the floor during the run, no new jobs are submitted until
 the running ones finish, and the run continues with the base worker count.
 Running jobs are never killed.
 """
@@ -36,6 +40,8 @@ import duckdb
 import psutil
 
 from golge.campaign.lock import new_run_id
+from golge.config import load_config
+from golge.process import background
 
 _LOG = logging.getLogger(__name__)
 MEMORY_POLL_S = 30.0
@@ -57,7 +63,7 @@ class WorkerPlan(NamedTuple):
 def worker_plan(cfg: Mapping[str, Any]) -> WorkerPlan:
     """Return the worker plan from ``runtime.toml [campaign]`` (module docstring)."""
     base = int(cfg["workers"])
-    high = cfg.get("high_memory", {})
+    high = cfg.get("night_mode", {})
     if not high.get("enabled", False):
         return WorkerPlan(base)
     free = free_memory_gb()
@@ -254,7 +260,12 @@ def _run_pending(
     limit, memory_floor = plan
     while queue:
         dropped = False
-        with ProcessPoolExecutor(max_workers=limit, mp_context=context) as pool:
+        with ProcessPoolExecutor(
+            max_workers=limit,
+            mp_context=context,
+            initializer=background,
+            initargs=(dict(load_config("runtime")["process"]),),
+        ) as pool:
             running: set[Future[dict[str, Any]]] = set()
             while queue or running:
                 while queue and not dropped and len(running) < limit:

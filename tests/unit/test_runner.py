@@ -88,11 +88,11 @@ def test_worker_plan_uses_more_workers_only_with_free_memory(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(runner, "free_memory_gb", lambda: 10.0)
-    assert worker_plan({"workers": 2, "high_memory": HIGH}) == (4, (2, 3.0))
-    assert worker_plan({"workers": 2, "high_memory": {**HIGH, "enabled": False}}) == (2, None)
+    assert worker_plan({"workers": 2, "night_mode": HIGH}) == (4, (2, 3.0))
+    assert worker_plan({"workers": 2, "night_mode": {**HIGH, "enabled": False}}) == (2, None)
     assert worker_plan({"workers": 2}) == (2, None)
     monkeypatch.setattr(runner, "free_memory_gb", lambda: 7.9)
-    assert worker_plan({"workers": 2, "high_memory": HIGH}) == (2, None)
+    assert worker_plan({"workers": 2, "night_mode": HIGH}) == (2, None)
 
 
 def test_runner_falls_back_below_the_memory_floor_and_finishes(
@@ -107,3 +107,41 @@ def test_runner_falls_back_below_the_memory_floor_and_finishes(
     assert sorted(o["tic_id"] for o in outcomes) == list(range(10, 18))
     assert all(o["status"] == "done" for o in outcomes)
     assert any("then 2 workers" in r.getMessage() for r in caplog.records)
+
+
+def report_priority(job: Mapping[str, Any]) -> dict[str, Any]:
+    import os  # noqa: PLC0415
+
+    import psutil  # noqa: PLC0415
+
+    return {
+        "tic": int(job["tic_id"]),
+        "nice": int(psutil.Process().nice()),
+        "blas": os.environ.get("OPENBLAS_NUM_THREADS"),
+    }
+
+
+def test_workers_run_at_background_priority_with_one_blas_thread(tmp_path: Path) -> None:
+
+    from golge.config import load_config  # noqa: PLC0415
+    from golge.process import _priority_value  # noqa: PLC0415
+
+    cfg = load_config("runtime")["process"]
+    outcomes = run_jobs(report_priority, _jobs(tmp_path, "h4")[:2], tmp_path / "p.duckdb", 2)
+    expected = _priority_value(str(cfg["priority"]))
+    assert {o["summary"]["nice"] for o in outcomes} == {expected}
+    assert {o["summary"]["blas"] for o in outcomes} == {str(cfg["blas_threads"])}
+
+
+def test_background_lowers_and_reports_this_process() -> None:
+    import psutil  # noqa: PLC0415
+
+    from golge.process import _priority_value, background, is_background  # noqa: PLC0415
+
+    before = psutil.Process().nice()
+    try:
+        background({"priority": "below_normal", "io_priority": "low", "blas_threads": 1})
+        assert is_background({"priority": "below_normal"})
+        assert psutil.Process().nice() == _priority_value("below_normal")
+    finally:
+        psutil.Process().nice(before)

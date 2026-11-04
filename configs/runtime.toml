@@ -31,13 +31,13 @@ workers = 2
 # rate modest. Operational only.
 mast_min_interval_s = 1.0
 
-[campaign.high_memory]
-# Operator choice (2026-11-04, workstation otherwise idle): start compute runs
-# (search, FAR, cotrending study) with four workers when at least 8 GiB is
-# free at the start, and fall back to the base count above when free memory
-# drops below 3 GiB during the run (running jobs finish; none are killed).
-# Set enabled = false to always use the base count. Operational only.
-enabled = true
+[campaign.night_mode]
+# Night mode: four workers when at least 8 GiB is free at a run's start, back
+# to the base count above when free memory drops below 3 GiB during it
+# (running jobs finish; none are killed). Off by default: during the day the
+# base count applies. Enabled only when the operator explicitly asks for
+# night mode (operator rule, 2026-11-04). Operational only.
+enabled = false
 workers = 4
 start_min_free_gb = 8.0
 floor_free_gb = 3.0
@@ -48,3 +48,17 @@ floor_free_gb = 3.0
 # (HTTP 429) within 27 s; two, each paced at mast_min_interval_s, with a 60 s
 # back-off on 429. Operational only.
 lookup_threads = 2
+
+[process]
+# Every golge process and job worker runs as a background workload
+# (golge.process.background), so the operator's own programs always come
+# first (operator rule, 2026-11-04, after detached jobs froze the machine).
+# priority: "idle" (Windows IDLE_PRIORITY_CLASS, "Low" in Task Manager;
+# nice 19 elsewhere) or "below_normal".
+priority = "idle"
+# I/O priority "low" (Windows IOPRIO_LOW; idle class elsewhere) or "normal".
+io_priority = "low"
+# Threads per process for numpy's OpenBLAS and similar libraries. OpenBLAS
+# otherwise starts one per core (16 here) in every worker: four workers ran
+# about 50 threads each and saturated the CPU (2026-11-04). Operational only.
+blas_threads = 1
