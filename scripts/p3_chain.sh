@@ -138,6 +138,11 @@ run s09_veto          golge veto --events-dir "$(win "$preveto")"
 run s10_search        golge search-campaign --variant observed
 run s11_flags         golge star-flags
 run s12_far           golge far
+# t0_err calibration check (operator request, 2026-11-04): labelled-synthetic
+# injections into pilot light curves, measured by the search's own masked
+# pass; reported for the pipeline-final review, never corrected here.
+run s12b_t0cal        golge t0-calibration
+run s12c_t0cal_report py scripts/p3_t0_calibration_report.py
 run s13_far_accept    py scripts/p3_far_accept.py "$(win "$p2/tables")"
 run s14_thresholds    py scripts/p3_thresholds.py
 run s15_bench_archive archive_benchmark
