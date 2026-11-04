@@ -73,7 +73,10 @@ def _star(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     quality = quality_mask(lc, masks_cfg)
     other = build_masks(lc, {**masks_cfg, "background_mask": False}).good
-    by_k = {k: background_excursions(lc, ~quality, k) for k in ks}
+    margin = float(masks_cfg["background_margin_hours"]) / 24.0
+    by_k = {k: background_excursions(lc, ~quality, k, margin) for k in ks}
+    # The excursions an event must fall in: the loosest candidate, no margin.
+    loosest = background_excursions(lc, ~quality, min(ks))
     losses = []
     for sector in lc.sectors():
         members = lc.sector == sector
@@ -83,7 +86,6 @@ def _star(
             row[f"loss_{k:g}"] = float((base & by_k[k]).sum() / max(int(base.sum()), 1))
         losses.append(row)
     hits = []
-    loosest = by_k[min(ks)]
     for t0, sector in zip(events["t0_btjd"], events["sector"], strict=True):
         idx = np.flatnonzero(lc.sector == int(sector))
         if not idx.size:

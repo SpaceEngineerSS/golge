@@ -100,7 +100,7 @@ background_mask = false
 #     the loosest candidate (k = 10); it is masked when that cadence is masked
 #     at k. Only the inverted family counts: it keeps every cadence at its
 #     real time, while the shuffle family moves flux away from the background
-#     it was observed with;
+#     it was observed with. The excursion itself is taken without margin;
 # (b) removes, per product, at most background_max_median_loss of the
 #     cadences at the median and at most background_max_p90_loss at the 90th
 #     percentile over pilot star-sectors (cadences passing the other masks);
@@ -111,6 +111,16 @@ background_event_snr = 20.0
 background_event_coverage = 0.95
 background_max_median_loss = 0.01
 background_max_p90_loss = 0.20
+# Margin around each excursion (operator decision, 2026-11-05, after the rule
+# above picked no candidate without one: k = 30 masked 85.5 % of the events
+# against 95 %, missing them on the rising part of each ramp; k = 10 removed
+# 11.2 % of QLP cadences at the median against 1 %). Cadences of the segment
+# within this margin of an excursion cadence are masked too, for every
+# candidate; the rule above is otherwise unchanged and is applied again. 6 h
+# is the existing orbit-edge trim (edge_trim_hours), chosen there because
+# thermal settling and scattered light concentrate near orbit edges; it was
+# fixed before the recomputation, not tuned on it.
+background_margin_hours = 6.0
 # Not selected yet (see background_mask); unused while the mask is off.
 background_k = 30.0
 

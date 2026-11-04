@@ -118,6 +118,7 @@ def test_build_masks_reports_the_background_mask_when_it_is_on() -> None:
     lc = _lc(time, np.full(time.size, 94), None, _ramp_background(time, 1.0))
     cfg = dict(load_config("detrend")["masks"])
     on = build_masks(lc, {**cfg, "background_mask": True, "background_k": 30.0})
+    assert cfg["background_margin_hours"] == 6.0
     off = build_masks(lc, {**cfg, "background_mask": False})
     assert on.removed["background"] > 0
     assert off.removed["background"] == 0
@@ -142,3 +143,21 @@ def test_stitch_refuses_points_tables_from_before_the_new_columns() -> None:
     segments = pd.DataFrame({"sector": [93], "source_product": ["QLP"]})
     with pytest.raises(ValueError, match="reingest"):
         stitch(points, segments, ["QLP"])
+
+
+def test_a_gap_inside_one_orbit_identifier_still_starts_an_orbit() -> None:
+    time = np.concatenate([np.arange(0, 5, CADENCE_D), np.arange(6, 10, CADENCE_D)])
+    orbit = np.full(time.size, 129, dtype=np.int64)
+    assert np.unique(orbit_numbers(time, np.full(time.size, 61), orbit, 0.5)).size == 2
+
+
+def test_background_margin_widens_each_excursion_inside_its_segment() -> None:
+    time = 3000.0 + np.arange(int(12 / CADENCE_D)) * CADENCE_D
+    lc = _lc(time, np.full(time.size, 94), None, _ramp_background(time, 1.0))
+    usable = np.ones(time.size, dtype=bool)
+    plain = background_excursions(lc, usable, 30.0)
+    wide = background_excursions(lc, usable, 30.0, 0.25)
+    last = time[plain].max()
+    assert wide[(time > last) & (time <= last + 0.25 - CADENCE_D)].all()
+    assert not wide[time > last + 0.25 + CADENCE_D].any()
+    assert (wide >= plain).all()

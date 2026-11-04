@@ -40,12 +40,14 @@ def orbit_numbers(
 ) -> np.ndarray:
     """Return an orbit number per cadence of a time-ordered light curve.
 
-    A new orbit starts at every change of sector. Within a sector whose
-    cadences all carry the product's orbit identifier (QLP ``ORBITID``), it
-    starts where the identifier changes value; otherwise, as before, where a
-    gap exceeds ``gap_days``. QLP keeps cadences continuous across the orbit
-    boundary, so the gap rule missed it in most QLP sectors (ADR 0004,
-    TIC 31604227 Sector 93 inspection, 2026-11-04).
+    A new orbit starts at every change of sector and, as before, where a gap
+    exceeds ``gap_days``. Within a sector whose cadences all carry the
+    product's orbit identifier (QLP ``ORBITID``), it also starts where the
+    identifier changes value: QLP keeps cadences continuous across the orbit
+    boundary, so the gap rule alone missed it in most QLP sectors (ADR 0004,
+    TIC 31604227 Sector 93 inspection, 2026-11-04). Gaps inside one
+    identifier orbit still count (operator decision, 2026-11-05), so the rule
+    only adds boundaries.
     """
     if time.size == 0:
         return np.zeros(0, dtype=int)
@@ -56,18 +58,22 @@ def orbit_numbers(
             by_id[members] = bool(np.all(orbit_id[members] != MISSING_ORBIT))
     step = np.diff(time) > gap_days
     if orbit_id is not None:
-        step = np.where(by_id[1:] & by_id[:-1], np.diff(orbit_id) != 0, step)
+        step |= by_id[1:] & by_id[:-1] & (np.diff(orbit_id) != 0)
     step |= np.diff(sector) != 0
     return np.concatenate([[0], np.cumsum(step)]).astype(int)
 
 
-def background_excursions(lc: StarLightCurve, usable: np.ndarray, k: float) -> np.ndarray:
+def background_excursions(
+    lc: StarLightCurve, usable: np.ndarray, k: float, margin_days: float = 0.0
+) -> np.ndarray:
     """Return the cadences whose background is more than k robust sigma above its segment median.
 
     A segment is one product in one sector. The median and the robust sigma
     (``MAD_TO_SIGMA`` x MAD) come from the ``usable`` cadences with a finite
     background; a segment without background (NaN, products without the
     column) or with zero spread is not masked (``[masks] background_k``).
+    Cadences of the segment within ``margin_days`` of an excursion cadence are
+    masked too (``background_margin_hours``).
     """
     out = np.zeros(lc.time.size, dtype=bool)
     if lc.background is None:
@@ -81,8 +87,19 @@ def background_excursions(lc: StarLightCurve, usable: np.ndarray, k: float) -> n
         values = lc.background[use]
         median = float(np.median(values))
         sigma = MAD_TO_SIGMA * float(np.median(np.abs(values - median)))
-        if sigma > 0:
-            out |= members & finite & (lc.background > median + k * sigma)
+        if sigma <= 0:
+            continue
+        hit = members & finite & (lc.background > median + k * sigma)
+        if margin_days > 0 and hit.any():
+            idx = np.flatnonzero(members)
+            times = np.sort(lc.time[hit])
+            pos = np.clip(np.searchsorted(times, lc.time[idx]), 1, times.size) - 1
+            nearest = np.minimum(
+                np.abs(lc.time[idx] - times[pos]),
+                np.abs(lc.time[idx] - times[np.minimum(pos + 1, times.size - 1)]),
+            )
+            hit[idx[nearest <= margin_days]] = True
+        out |= hit
     return out
 
 
@@ -197,7 +214,12 @@ def build_masks(
 
     finite = ~np.isfinite(lc.flux)
     background = (
-        background_excursions(lc, ~quality, float(cfg["background_k"]))
+        background_excursions(
+            lc,
+            ~quality,
+            float(cfg["background_k"]),
+            float(cfg["background_margin_hours"]) / HOURS_PER_DAY,
+        )
         if bool(cfg["background_mask"])
         else np.zeros(n, dtype=bool)
     )
