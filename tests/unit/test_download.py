@@ -188,3 +188,33 @@ def test_one_real_qlp_file_is_identical_on_aws_and_mast() -> None:
     aws = get(found[0], timeout_s=60.0)
     mast = get(endpoint("mast", "download"), params={"uri": URI}, timeout_s=60.0)
     assert hashlib.sha256(aws).digest() == hashlib.sha256(mast).digest()
+
+
+def test_mast_queries_are_retried_after_a_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    pauses: list[float] = []
+    monkeypatch.setattr(sample.time, "sleep", pauses.append)
+    calls = {"n": 0}
+
+    def flaky() -> str:
+        calls["n"] += 1
+        if calls["n"] < 3:
+            msg = "https://mast"
+            raise EndpointError(msg, None, "Timeout limit of 600 exceeded")
+        return "rows"
+
+    assert sample._with_retries(flaky) == "rows"  # noqa: SLF001
+    assert calls["n"] == 3
+    assert len(pauses) == 2
+
+
+def test_mast_queries_give_up_after_the_configured_attempts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sample.time, "sleep", lambda _s: None)
+
+    def down() -> str:
+        msg = "https://mast"
+        raise EndpointError(msg, None, "no response")
+
+    with pytest.raises(EndpointError):
+        sample._with_retries(down)  # noqa: SLF001

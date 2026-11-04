@@ -53,6 +53,11 @@ lookup_threads = 2
 # Downloads that fall back to MAST stay paced at mast_min_interval_s.
 # Operational only.
 aws_threads = 8
+# MAST product queries of the cotrending downloads are retried this many
+# times, query_retry_pause_s apart: a MAST outage on 2026-11-04 timed one out
+# after 600 s and stopped a 47-minute step. Operational only.
+query_attempts = 6
+query_retry_pause_s = 300.0
 
 [download]
 # Light-curve files are taken from the AWS Open Data copy of MAST first, by

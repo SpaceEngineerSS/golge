@@ -15,9 +15,10 @@ Campaign stars are excluded, so a basis never contains the transits of the
 stars it corrects.
 """
 
+import functools
 import logging
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -25,8 +26,10 @@ import astropy.units as u
 import numpy as np
 import pandas as pd
 from astropy.coordinates import SkyCoord
+from astropy.table import Table
 from astroquery.mast import Observations
 
+from golge.config import load_config
 from golge.data import mast
 from golge.data.cache import fetch_mast_file
 from golge.net import EndpointError
@@ -143,6 +146,33 @@ def choose(
     return pd.concat(rows, ignore_index=True) if rows else merged.iloc[0:0]
 
 
+def _products(obsids: list[str]) -> Table:
+    """Return the light-curve product rows of MAST observations."""
+    return mast.light_curve_products(Observations.query_criteria(obsid=obsids))
+
+
+def _with_retries[T](query: Callable[[], T]) -> T:
+    """Run a MAST query, retrying after a pause (``runtime.toml [cotrend]``)."""
+    cfg = load_config("runtime")["cotrend"]
+    attempts, pause = int(cfg["query_attempts"]), float(cfg["query_retry_pause_s"])
+    for attempt in range(1, attempts + 1):
+        try:
+            return query()
+        except (EndpointError, ConnectionError, TimeoutError) as error:
+            if attempt == attempts:
+                raise
+            _LOG.warning(
+                "MAST query failed (%s); retry %d of %d in %.0f s",
+                error,
+                attempt,
+                attempts - 1,
+                pause,
+            )
+            time.sleep(pause)
+    msg = "unreachable"
+    raise AssertionError(msg)
+
+
 def _fetch_obsids(
     obsids: Sequence[str], pause_s: float, threads: int, chunk: int = 200
 ) -> dict[str, str]:
@@ -159,7 +189,7 @@ def _fetch_obsids(
     for start in range(0, len(unique), chunk):
         began = time.monotonic()
         part = unique[start : start + chunk]
-        products = mast.light_curve_products(Observations.query_criteria(obsid=part))
+        products = _with_retries(functools.partial(_products, part))
         rows = [(str(r["obsID"]), str(r["dataURI"]), str(r["productFilename"])) for r in products]
         with ThreadPoolExecutor(max_workers=max(1, threads)) as pool:
             done = pool.map(lambda r: (r[0], fetch_mast_file("qlp", r[1], r[2]).path), rows)
