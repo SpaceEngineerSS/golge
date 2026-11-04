@@ -549,14 +549,21 @@ def prepare_light_curve(
     """
     veto = {int(k): [tuple(v) for v in values] for k, values in job.get("veto", {}).items()}
     masks = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto)
-    apply_cfg = load_config("cotrend")["apply"]
+    # A job may carry its own cotrending switch (``cotrend_apply``: enabled,
+    # products, bases_path); the ADR 0004 diagnostic runs use it so that the
+    # configured [apply] switch stays off.
+    apply_cfg = job.get("cotrend_apply") or load_config("cotrend")["apply"]
     extra: dict[str, Any] = {"cotrended": [], "raw_flux": lc.flux}
     if not apply_cfg["enabled"]:
         return lc, masks, extra
     from golge.campaign.store import campaign_dir  # noqa: PLC0415
     from golge.cotrend.apply import cotrend, load_bases  # noqa: PLC0415
 
-    bases = load_bases(campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"])
+    bases = load_bases(
+        Path(apply_cfg["bases_path"])
+        if "bases_path" in apply_cfg
+        else campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
+    )
     placements = {int(k): (int(v[0]), int(v[1])) for k, v in job.get("placements", {}).items()}
     flux, done = cotrend(lc, masks.good, bases, placements, list(apply_cfg["products"]))
     if not done:

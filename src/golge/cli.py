@@ -621,32 +621,40 @@ def far_command(
     analyse_only: Annotated[
         bool, typer.Option(help="Recompute the curves from existing null searches.")
     ] = False,
+    diagnostic: Annotated[
+        str | None,
+        typer.Option(help="ADR 0004 diagnostic arm, off or on (QLP stars, own outputs)."),
+    ] = None,
 ) -> None:
     """Search null realizations of every pilot star and write the false-alarm curves."""
     from golge.search.null import far_star  # noqa: PLC0415
 
     root = campaign_dir(load_config("selection")["sample"]["name"])
+    out = root if diagnostic is None else _diagnostic_root(diagnostic)
     far_cfg = load_config("search")["far"]
     families = list(far_cfg["families"])
-    record_run(root, "far" + (" --analyse-only" if analyse_only else ""))
+    command = "far" + (" --analyse-only" if analyse_only else "")
+    record_run(out, command + (f" --diagnostic {diagnostic}" if diagnostic else ""))
     if not analyse_only:
         jobs = search_jobs(root, _selected(root), families, step="far")
+        if diagnostic is not None:
+            jobs = _diagnostic_jobs(_qlp_jobs(root, jobs), diagnostic)
         for job in jobs:
             family = str(job["variant"])
-            job["out_dir"] = str(root / "far" / family)
+            job["out_dir"] = str(out / "far" / family)
             job["seed"] = int(job["seed"]) + 7919 * families.index(family)
             job["realizations"] = int(far_cfg["realizations"])
             job["periodic_realizations"] = int(far_cfg["periodic_realizations"])
         outcomes = run_jobs(
             far_star,
             jobs,
-            root / "manifest.duckdb",
+            out / "manifest.duckdb",
             _workers(),
             attempt_id=CURRENT_RUN_ID.get(),
         )
         failed = [o for o in outcomes if o["status"] != "done"]
         typer.echo(f"{len(jobs)} jobs, {len(outcomes)} run now, {len(failed)} failed")
-    _far_report(root, families)
+    _far_report(out, families, diagnostic=diagnostic is not None)
 
 
 def _far_frames(root: Path, family: str, suffix: str) -> pd.DataFrame:
@@ -658,11 +666,14 @@ def _far_frames(root: Path, family: str, suffix: str) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["tic_id"])
 
 
-def _write_far(root: Path, frames: dict[str, pd.DataFrame]) -> None:
+def _write_far(root: Path, frames: dict[str, pd.DataFrame], *, diagnostic: bool) -> None:
     for name, frame in frames.items():
-        frame.to_parquet(root / f"{name}.parquet", index=False)
+        labelled = frame.assign(diagnostic=True) if diagnostic else frame
+        labelled.to_parquet(root / f"{name}.parquet", index=False)
         digest = hashlib.sha256((root / f"{name}.parquet").read_bytes()).hexdigest()
         typer.echo(f"{name}.parquet sha256 {digest}")
+    if diagnostic:
+        typer.echo("DIAGNOSTIC (ADR 0004): no acceptance decision, no threshold from these curves")
 
 
 def _check_far(root: Path, families: list[str]) -> None:
@@ -672,7 +683,7 @@ def _check_far(root: Path, families: list[str]) -> None:
     typer.echo(f"consistency: {digest[:12]}, run {run_id} (overrides: configs/run_overrides.toml)")
 
 
-def _far_report(root: Path, families: list[str]) -> None:
+def _far_report(root: Path, families: list[str], *, diagnostic: bool = False) -> None:
     from golge.search.far import (  # noqa: PLC0415
         duo_pairs,
         product_targets,
@@ -745,7 +756,11 @@ def _far_report(root: Path, families: list[str]) -> None:
     adopted_sde = periodic.groupby("threshold")["rate"].max()
     passing_sde = adopted_sde[adopted_sde <= float(far_cfg["target_per_star"])]
     sde_threshold = float(passing_sde.index.min()) if len(passing_sde) else float("nan")
-    _write_far(root, {"far_single": single, "far_periodic": periodic, "far_duo": duo})
+    _write_far(
+        root,
+        {"far_single": single, "far_periodic": periodic, "far_duo": duo},
+        diagnostic=diagnostic,
+    )
     typer.echo(f"per-product single-event target {target:.5f} per star-equivalent")
     for product, threshold in chosen.items():
         typer.echo(f"  {product}: SNR threshold {threshold}")
@@ -810,7 +825,12 @@ def veto_command(
 
 @app.command("star-flags")
 @locked(_pilot_root)
-def star_flags_command() -> None:
+def star_flags_command(
+    *,
+    diagnostic: Annotated[
+        str | None, typer.Option(help="ADR 0004 diagnostic arm, off or on (own outputs).")
+    ] = None,
+) -> None:
     """Flag pilot stars whose residuals correlate with other stars on the same CCD."""
     from golge.detrend.biweight import detrend  # noqa: PLC0415
     from golge.search.flags import binned, sector_correlations, star_flags  # noqa: PLC0415
@@ -826,12 +846,16 @@ def star_flags_command() -> None:
     cfg = load_config("search")["cross_star"]
     detrend_cfg = load_config("detrend")
     priority = load_config("search")["stitch"]["priority"]
-    record_run(root, "star-flags")
+    out = root if diagnostic is None else _diagnostic_root(diagnostic)
+    record_run(out, "star-flags" + (f" --diagnostic {diagnostic}" if diagnostic else ""))
     selected = _selected(root)
     series: dict[tuple[int, int], pd.Series] = {}
     placement: dict[tuple[int, int], tuple[int, int]] = {}
     tested: set[int] = set()
-    for job in search_jobs(root, selected, ["observed"], step="flags"):
+    jobs = search_jobs(root, selected, ["observed"], step="flags")
+    if diagnostic is not None:
+        jobs = _diagnostic_jobs(jobs, diagnostic)
+    for job in jobs:
         tic = int(job["tic_id"])
         # The same cleaning and (when enabled) cotrending as the search.
         lc, masks, _ = prepare_light_curve(
@@ -854,8 +878,12 @@ def star_flags_command() -> None:
     )
     tested = {int(t) for t in correlations["tic_id"]}
     flags = star_flags(correlations, sorted(tested), cfg)
-    correlations.to_parquet(root / "cross_star_correlations.parquet", index=False)
-    flags.to_parquet(root / "star_flags.parquet", index=False)
+    if diagnostic is not None:
+        typer.echo("DIAGNOSTIC (ADR 0004): not a recalibration of the cross-star flag")
+        correlations = correlations.assign(diagnostic=True)
+        flags = flags.assign(diagnostic=True)
+    correlations.to_parquet(out / "cross_star_correlations.parquet", index=False)
+    flags.to_parquet(out / "star_flags.parquet", index=False)
     stars_with_product = len({t for t, _ in series})
     typer.echo(
         f"{stars_with_product} stars with {cfg['products']} data; {len(tested)} share a CCD "
@@ -866,6 +894,69 @@ def star_flags_command() -> None:
 
 def _cotrend_root() -> Path:
     return campaign_dir("cotrend")
+
+
+DIAGNOSTIC_ARMS = ("off", "on")
+
+
+def _diagnostic_root(arm: str) -> Path:
+    """Return the output directory of one ADR 0004 diagnostic arm."""
+    if arm not in DIAGNOSTIC_ARMS:
+        msg = f"diagnostic arm must be one of {DIAGNOSTIC_ARMS}, not {arm!r}"
+        raise typer.BadParameter(msg)
+    path = _cotrend_root() / "diagnostic" / arm
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _qlp_sectors(root: Path, tic: int, priority: list[str]) -> list[int]:
+    """Return the sectors of a star whose stitched product is QLP ([] without data)."""
+    from golge.search.stitch import load_star  # noqa: PLC0415
+
+    if not (root / "lightcurves" / f"tic{tic}_points.parquet").is_file():
+        return []
+    try:
+        products = load_star(root / "lightcurves", tic, priority).product_by_sector()
+    except ValueError:  # no usable sector (empty tables)
+        return []
+    return [int(s) for s, p in products.items() if p == "QLP"]
+
+
+def _qlp_jobs(root: Path, jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep the jobs of stars with at least one QLP sector."""
+    priority = load_config("search")["stitch"]["priority"]
+    qlp = {t for t in {int(j["tic_id"]) for j in jobs} if _qlp_sectors(root, t, priority)}
+    return [j for j in jobs if int(j["tic_id"]) in qlp]
+
+
+def _diagnostic_jobs(jobs: list[dict[str, Any]], arm: str) -> list[dict[str, Any]]:
+    """Mark jobs as one ADR 0004 diagnostic arm.
+
+    The cotrending switch travels with the job (``cotrend_apply``), so
+    ``configs/cotrend.toml [apply] enabled`` stays false. The bases are the
+    diagnostic ones (``golge cotrend-bases --diagnostic``), and the arm and
+    the bases digest enter the job hash, so diagnostic outputs never pass as
+    search outputs.
+    """
+    from golge.cotrend.apply import bases_digest  # noqa: PLC0415
+
+    _diagnostic_root(arm)
+    apply_cfg = load_config("cotrend")["apply"]
+    bases = _cotrend_root() / "diagnostic" / apply_cfg["bases_dir"]
+    digest = bases_digest(bases)
+    if arm == "on" and not digest:
+        msg = f"no diagnostic bases in {bases}; run golge cotrend-bases --diagnostic"
+        raise typer.BadParameter(msg)
+    switch = {
+        "enabled": arm == "on",
+        "products": list(apply_cfg["products"]),
+        "bases_path": str(bases),
+    }
+    tag = f"diagnostic:{arm}" + (f"|bases:{digest}" if arm == "on" else "")
+    for job in jobs:
+        job["cotrend_apply"] = switch
+        job["config_hash"] = hashlib.sha256(f"{job['config_hash']}|{tag}".encode()).hexdigest()
+    return jobs
 
 
 @app.command("cotrend-sample")
@@ -1033,7 +1124,12 @@ def cotrend_stage1_report_command(
 
 @app.command("cotrend-bases")
 @locked(_cotrend_root)
-def cotrend_bases_command() -> None:
+def cotrend_bases_command(
+    *,
+    diagnostic: Annotated[
+        bool, typer.Option(help="Build diagnostic bases although stage 1 was not accepted.")
+    ] = False,
+) -> None:
     """Build stage 2 bases for every pilot QLP CCD-sector (ADR 0004)."""
     from golge.cotrend.sample import (  # noqa: PLC0415
         campaign_tics,
@@ -1042,34 +1138,26 @@ def cotrend_bases_command() -> None:
         lookup_ccds,
     )
     from golge.cotrend.stage2 import build_bases, find_stars, pilot_ccd_sectors  # noqa: PLC0415
-    from golge.search.stitch import load_star  # noqa: PLC0415
 
     root = _cotrend_root()
     cfg = load_config("cotrend")
     stage2 = cfg["stage2"]
     report = json.loads((root / "stage1_report.json").read_text(encoding="utf-8"))
-    if not report["accepted"]:
+    if not report["accepted"] and not diagnostic:
         typer.echo("stage 1 not accepted (stage1_report.json); no bases built")
         raise typer.Exit(code=3)
-    record_run(root, "cotrend-bases")
-    work = root / "stage2"
+    # Diagnostic bases: the stage 2 rules applied to a stage 1 that was not
+    # accepted; kept apart from the search bases and never used by the search.
+    home = root / "diagnostic" if diagnostic else root
+    record_run(home, "cotrend-bases" + (" --diagnostic" if diagnostic else ""))
+    work = home / "stage2"
     work.mkdir(parents=True, exist_ok=True)
     pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
     threads = int(load_config("runtime")["cotrend"]["lookup_threads"])
     pilot = campaign_dir(load_config("selection")["sample"]["name"])
     stars = _selected(pilot)
     priority = load_config("search")["stitch"]["priority"]
-    qlp = {
-        int(t): [
-            s
-            for s, p in load_star(pilot / "lightcurves", int(t), priority)
-            .product_by_sector()
-            .items()
-            if p == "QLP"
-        ]
-        for t in stars["tic_id"]
-        if (pilot / "lightcurves" / f"tic{int(t)}_points.parquet").is_file()
-    }
+    qlp = {int(t): _qlp_sectors(pilot, int(t), priority) for t in stars["tic_id"]}
     places = pilot_ccd_sectors(stars, qlp)
     places.to_parquet(work / "pilot_ccd_sectors.parquet", index=False)
     n_stars = int(report["n_stars_stage2"])
@@ -1108,7 +1196,7 @@ def cotrend_bases_command() -> None:
     typer.echo(f"{len(chosen)} star-sectors chosen; fetching")
     sample = fetch_sample(chosen, pause)
     sample.to_parquet(work / "sample.parquet", index=False)
-    bases = root / cfg["apply"]["bases_dir"]
+    bases = home / cfg["apply"]["bases_dir"]
     table = build_bases(sample, targets, (str(report["method"]), int(report["k"])), bases)
     table.to_parquet(work / "bases_report.parquet", index=False)
     typer.echo(table.to_string(index=False))

@@ -166,3 +166,58 @@ def test_study_parts_match_the_full_study(monkeypatch: pytest.MonkeyPatch) -> No
     assert first["method"] == second["method"] == full["method"]
     pd.testing.assert_frame_equal(first["retention"], full["retention"])
     pd.testing.assert_frame_equal(second["ladder"], full["ladder"])
+
+
+def test_a_job_switch_cotrends_while_the_configured_switch_is_off(tmp_path: object) -> None:
+    from pathlib import Path  # noqa: PLC0415
+
+    from golge.config import load_config  # noqa: PLC0415
+    from golge.cotrend.apply import save_basis  # noqa: PLC0415
+    from golge.search.pipeline import prepare_light_curve  # noqa: PLC0415
+    from golge.search.stitch import StarLightCurve  # noqa: PLC0415
+
+    assert load_config("cotrend")["apply"]["enabled"] is False
+    directory = Path(str(tmp_path))
+    vectors = TRENDS / np.sqrt(np.mean(TRENDS**2, axis=1))[:, None]
+    save_basis(directory, (61, 4, 2), TIME, vectors, {"method": "pca", "k": 2})
+    n = TIME.size
+    lc = StarLightCurve(
+        tic_id=1,
+        time=TIME,
+        flux=1 + np.array([1.5, 0.5]) @ TRENDS + RNG.normal(0, 1e-3, n),
+        flux_err=np.full(n, 1e-3),
+        quality=np.zeros(n, dtype=np.int64),
+        flux_err_method=np.full(n, "product", dtype=object),
+        sector=np.full(n, 61),
+        product=np.full(n, "QLP", dtype=object),
+        cadence_s=np.full(n, 200.0),
+        photometry={"QLP": "TGLC"},
+        synthetic=True,
+    )
+    detrend_cfg = load_config("detrend")
+    base = {"placements": {61: (4, 2)}}
+    _, _, off = prepare_light_curve(lc, base, detrend_cfg)
+    switch = {"enabled": True, "products": ["QLP"], "bases_path": str(directory)}
+    out, _, on = prepare_light_curve(lc, {**base, "cotrend_apply": switch}, detrend_cfg)
+    assert off["cotrended"] == []
+    assert on["cotrended"] == [61]
+    assert out.synthetic
+    assert np.nanstd(out.flux) < 0.5 * np.nanstd(lc.flux)
+
+
+def test_diagnostic_jobs_carry_their_arm_and_need_bases(
+    tmp_path: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import typer  # noqa: PLC0415
+
+    from golge import cli  # noqa: PLC0415
+
+    monkeypatch.setenv("GOLGE_DATA_DIR", str(tmp_path))
+    with pytest.raises(typer.BadParameter):
+        cli._diagnostic_jobs([{"tic_id": 1, "config_hash": "h"}], "on")
+    with pytest.raises(typer.BadParameter):
+        cli._diagnostic_root("maybe")
+    off = cli._diagnostic_jobs([{"tic_id": 1, "config_hash": "h"}], "off")[0]
+    assert off["cotrend_apply"]["enabled"] is False
+    assert off["config_hash"] not in ("h", "")
+    assert (cli._cotrend_root() / "diagnostic" / "off").is_dir()
