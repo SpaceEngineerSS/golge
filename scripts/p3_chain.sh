@@ -13,14 +13,20 @@
 #   <data>/runs/p3_chain/<step>.done  marker; a rerun skips steps already done
 #
 # Worker counts follow configs/runtime.toml [campaign] (golge.campaign.runner
-# worker_plan): four when at least 8 GiB is free at a step's start, two below
-# 3 GiB during it.
+# worker_plan): two by day; four only in night mode ([campaign.night_mode],
+# enabled on the operator's explicit request), when at least 8 GiB is free at
+# a step's start, falling back to two below 3 GiB during it.
 #
 # The one configuration change it makes, after the stage 2 bases are built, is
 # configs/cotrend.toml [apply] enabled = true (left uncommitted for review).
 # Phase 2 outputs that the recalibration replaces are moved, never deleted, to
 # <data>/campaigns/pilot/stages/p2_final and <data>/campaigns/benchmark/stages/p2_search.
 set -u
+# Background workload (configs/runtime.toml [process]): this shell and every
+# process it starts run at Idle priority (inherited on Windows) with one
+# library thread each, so the operator's own programs always come first.
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+powershell.exe -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'Idle'" > /dev/null 2>&1
 repo=$(cd "$(dirname "$0")/.." && pwd)
 data=${GOLGE_DATA_DIR:-$(cygpath -u "$LOCALAPPDATA")/golge/Cache}
 runs="$data/runs"
