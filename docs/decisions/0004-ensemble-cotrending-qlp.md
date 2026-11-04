@@ -305,7 +305,7 @@ Evidence: a provisional table on QLP only. Cadences are those with quality bits 
 | 30 | 100 % | 18.4 % | 0.4 % (16.5 %) | 9.0 % |
 | 100 | 94.2 % | 14.5 % | 0.0 % (11.0 %) | 6.4 % |
 
-**Implementation and outcome (2026-11-05, branch `p3-masks`, merged for P3.0d).**
+**Implementation and outcome (2026-11-05, branch `p3-masks`; merged into main after the B chain ends, before P3.0d).**
 
 *Product columns.*
 - Background: QLP `SAP_BKG`, TESS-SPOC `SAP_BKG` and TGLC `background`. Only TESS-SPOC defines it, in its file header ("aperture phot. background flux", e-/s). The MAST HLSP pages and READMEs of all three define no columns, and the QLP data product description PDF could not be read. The QLP and TGLC meanings are tagged UNVERIFIED in `configs/products.toml`; the rule uses each only relative to its own segment.
