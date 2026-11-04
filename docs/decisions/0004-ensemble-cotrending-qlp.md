@@ -266,3 +266,41 @@ Operator decision (2026-11-04): B, with the criterion unchanged. It was recorded
 - what drives them (scattered light, a neighbour, a basis artefact, or stellar).
 
 If it is a data defect that a general rule would catch, the rule is proposed and not applied without the operator's decision.
+
+### Pre-acceptance check: TIC 31604227 Sector 93 (inspected 2026-11-04)
+
+**Finding: scattered light, not a basis artefact and not stellar.** Inspected by hand on QLP Sector 93, camera 4 CCD 2 (`hlsp_qlp_tess_ffi_s0093-0000000031604227_tess_v01_llc.fits`, Tmag 13.3). The figure (flux before and after cotrending, `SAP_BKG`, centroids, null events) was made in a scratch session and is not kept in the repository.
+
+- **Background excursions:**
+  - `SAP_BKG` is about 0-100 for most of the sector (median -23, MAD 89).
+  - It climbs to 10^4-10^5 in four windows: the start and end of both orbits (about BTJD 3829.9-3831.0, 3841.0-3842.2, 3843.4-3844.2 and 3854.5-3856.0).
+  - In the same windows the centroid moves by 0.3-0.6 px and the raw `SAP_FLUX` rises by up to about 60 %.
+- **Null events:** every null event at SNR >= 20 of both families and both arms falls in these windows. Of the cotrended inverted ones, 99.6 % lie on cadences in the top 10 % of the background.
+- **Not a basis artefact:** the same windows give events without cotrending (P2 and the control arm). Cotrending halves the scatter (std 0.045 to 0.022) but cannot model a star-specific background error of this size.
+- **Not stellar:** the excursions follow the background ramps and centroid shifts at both orbits.
+- **Neighbour:** neighbours were not queried, so a neighbour raising the background error cannot be excluded. The flux follows the background in time, not a constant contamination level.
+
+**Defect found on the way: mid-sector orbit boundaries are not trimmed in most QLP sectors.**
+- `[masks] edge_trim_hours` finds orbits from time gaps longer than 0.5 d, computed on all cadences.
+- QLP keeps cadences, flagged ones included, continuous across the orbit boundary. The `ORBITID` column changes there with a 200 s step.
+- So in 216 of 267 pilot QLP star-sectors the mid-sector boundary is never trimmed.
+- A 6 h trim would not cover these ramps of about 1 d anyway.
+
+**Rules adopted for the P3.0d recalibration** (operator decision, 2026-11-04). Not applied before P3.0d; both go into the single recalibration, so the gate runs on the final pipeline.
+
+1. **Orbit boundaries from the product's own orbit identifier** (QLP `ORBITID`) where the product has one, with the time-gap rule as the fallback. This is a bug fix.
+2. **Background-ramp mask** for every product with a per-cadence background column. Per segment, a cadence is masked when its background exceeds the segment median by more than k robust standard deviations (1.4826 x MAD). The rule is relative per segment, because the QLP sectors from Sector 94 on use TGLC photometry with a background level near 16,000.
+
+   **k is pre-registered in `configs/detrend.toml`** before the recalibration runs. It is the largest k in {10, 30, 100} that meets both conditions:
+   - (a) it masks at least 95 % of the pilot null events at SNR >= 20 that fall in background excursions;
+   - (b) it removes at most 1 % of pilot cadences at the median and at most 20 % at the 90th percentile, per product.
+
+   The injection retention test then has to confirm that the mask does not cost long-duration transits.
+
+Evidence: a provisional table on QLP only. Cadences are those with quality bits 23231 clear, from the raw files; this is not the final calibration.
+
+| k | Sector 93 events covered (cotrended inverted, SNR >= 20) | Sector 93 good cadences removed | Pilot QLP star-sectors: removed, median (90th percentile) | QLP from Sector 94: median |
+|---|---|---|---|---|
+| 10 | 100 % | 20.4 % | 9.3 % (21.5 %) | 10.6 % |
+| 30 | 100 % | 18.4 % | 0.4 % (16.5 %) | 9.0 % |
+| 100 | 94.2 % | 14.5 % | 0.0 % (11.0 %) | 6.4 % |
