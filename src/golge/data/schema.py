@@ -6,6 +6,9 @@ from datetime import datetime
 import numpy as np
 import pyarrow as pa
 
+# Orbit identifier of a cadence whose product has no orbit column.
+MISSING_ORBIT = -1
+
 # Cadence-level table. ``tic_id`` is added to the brief's column list so that
 # segments from many stars can live in one table.
 POINT_SCHEMA = pa.schema(
@@ -16,6 +19,10 @@ POINT_SCHEMA = pa.schema(
         ("flux_err", pa.float64()),
         ("flux_err_method", pa.string()),
         ("quality", pa.uint32()),
+        # Product orbit identifier (MISSING_ORBIT when the product has none) and
+        # per-cadence background (NaN when it has none); configs/products.toml.
+        ("orbit_id", pa.int32()),
+        ("background", pa.float64()),
         ("sector", pa.int16()),
         ("camera", pa.int8()),
         ("ccd", pa.int8()),
@@ -81,6 +88,9 @@ class Segment:
         Value the raw flux was divided by.
     flux_err_source
         Where the uncertainty came from (a column or header keyword name).
+    orbit_id, background
+        Per cadence: the product's orbit identifier (``MISSING_ORBIT`` when it
+        has none) and its background (NaN when it has none).
     notes
         Product-specific remarks, for example timing notices.
     """
@@ -105,6 +115,8 @@ class Segment:
     rows_in_file: int
     normalisation_flux: float
     flux_err_source: str
+    orbit_id: np.ndarray
+    background: np.ndarray
     notes: tuple[str, ...] = field(default=())
 
     def points(self) -> pa.Table:
@@ -127,6 +139,8 @@ class Segment:
             "flux_err": self.flux_err,
             "flux_err_method": self.flux_err_method.astype(str).tolist(),
             "quality": self.quality.astype(np.uint32),
+            "orbit_id": self.orbit_id.astype(np.int32),
+            "background": self.background.astype(np.float64),
         }
         return pa.Table.from_pydict({**constant, **arrays}, schema=POINT_SCHEMA)
 

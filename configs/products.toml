@@ -40,6 +40,20 @@ cadence_key = "TIMEDEL"
 # QLP switched from FIPHOT to TGLC photometry in Sector 94
 # (Petitpas et al. 2026, arXiv:2603.22236).
 tglc_photometry_from_sector = 94
+# Per-cadence orbit identifier and background (P3.0d, ADR 0004 inspection of
+# TIC 31604227 Sector 93, 2026-11-04). Neither column is defined on the MAST
+# QLP HLSP page or README (checked 2026-11-04); the data product description
+# PDF could not be read here, and the file headers carry no TTYPE comment or
+# unit. UNVERIFIED definitions, used only as inferred from the files:
+# - ORBITID changes value exactly at the orbit boundary in every pilot QLP
+#   sector (Sectors 1-26: two orbit numbers; from Sector 27 the first orbit's
+#   number, one cadence with the next number, then 0 for the second orbit);
+#   only a change of value is used, never the value itself.
+# - SAP_BKG rises by 2-4 orders of magnitude in scattered-light windows; the
+#   background mask uses it only relative to its own segment median, so its
+#   units do not matter.
+orbit_column = "ORBITID"
+background_column = "SAP_BKG"
 # Timing notices on https://archive.stsci.edu/hlsp/qlp (read 2026-11-02):
 # barycentric correction errors in Sectors 74-79 (up to about 3 minutes; the
 # page reports them corrected) and in Sectors 99-104 (the page says MAST is
@@ -55,6 +69,12 @@ flux_column = "PDCSAP_FLUX"
 flux_err_columns = ["PDCSAP_FLUX_ERR"]
 cadence_key = "TIMEDEL"
 
+# Background: SAP_BKG, "aperture phot. background flux" in e-/s (TTYPE comment
+# and TUNIT of the file header, checked 2026-11-04; the MAST TESS-SPOC HLSP
+# page and README define no columns). No per-cadence orbit identifier: orbits
+# come from time gaps ([masks] orbit_gap_days).
+background_column = "SAP_BKG"
+
 [tglc]
 mast_provenance = "TGLC"
 # Han & Brandt (2023): "aperture photometry has an edge in most conditions".
@@ -68,3 +88,8 @@ flux_err_header = "APER_ERR"
 # TIMEDEL in TGLC files does not match the FFI cadence (2111 s against an
 # XPTIME of 1800 s in a Sector 4 file), so the exposure keyword is used.
 cadence_key = "XPTIME"
+# Background: the "background" column. Not defined on the MAST TGLC HLSP page
+# or README, and the header has no TTYPE comment or unit (checked 2026-11-04):
+# UNVERIFIED definition. Used, as for QLP, only relative to its own segment
+# median. No per-cadence orbit identifier: orbits come from time gaps.
+background_column = "background"

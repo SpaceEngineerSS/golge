@@ -33,7 +33,7 @@ import pandas as pd
 
 from golge.config import load_config
 from golge.detrend.biweight import detrend
-from golge.detrend.masks import orbit_ids
+from golge.detrend.masks import orbit_numbers
 from golge.detrend.window import windows_by_duration
 from golge.search import single
 from golge.search.periodic import seasons
@@ -73,7 +73,8 @@ def scramble_layout(lc: StarLightCurve, finite: np.ndarray, gap_days: float) -> 
         if idx.size < 2:  # noqa: PLR2004
             layout.append((idx, None))
             continue
-        orbit = orbit_ids(lc.time[idx], gap_days)
+        ids = None if lc.orbit_id is None else lc.orbit_id[idx]
+        orbit = orbit_numbers(lc.time[idx], lc.sector[idx], ids, gap_days)
         layout.append((idx, [idx[orbit == o] for o in np.unique(orbit)]))
     return layout
 
