@@ -304,3 +304,30 @@ Evidence: a provisional table on QLP only. Cadences are those with quality bits 
 | 10 | 100 % | 20.4 % | 9.3 % (21.5 %) | 10.6 % |
 | 30 | 100 % | 18.4 % | 0.4 % (16.5 %) | 9.0 % |
 | 100 | 94.2 % | 14.5 % | 0.0 % (11.0 %) | 6.4 % |
+
+**Implementation and outcome (2026-11-05, branch `p3-masks`, merged for P3.0d).**
+
+*Product columns.*
+- Background: QLP `SAP_BKG`, TESS-SPOC `SAP_BKG` and TGLC `background`. Only TESS-SPOC defines it, in its file header ("aperture phot. background flux", e-/s). The MAST HLSP pages and READMEs of all three define no columns, and the QLP data product description PDF could not be read. The QLP and TGLC meanings are tagged UNVERIFIED in `configs/products.toml`; the rule uses each only relative to its own segment.
+- Orbit identifier: only QLP has one (`ORBITID`).
+- Re-ingest: the pilot tables were rebuilt from the cache with both columns (`golge reingest`, sha256 checked). All 119 stars are identical to the fetched tables on every existing column.
+
+*Orbit boundaries* (operator decision, 2026-11-05). A new orbit starts at a change of `ORBITID`, at a gap longer than 0.5 d, or at a change of sector, so the fix only adds boundaries. The same definition is used for the edge trim, the null shuffle blocks and the orbit-shift variant.
+- 188 of 224 pilot QLP star-sectors gain a trimmed boundary.
+- TESS-SPOC (43) and TGLC (111) are unchanged.
+- 63 QLP star-sectors keep their trims around gaps inside one `ORBITID` orbit.
+
+*Background-ramp mask: not adopted.* The pre-registered rule selected no k.
+- Inverted-family null events at SNR >= 20: 2,897 of 15,389 lie in background excursions (2,883 QLP, 14 TGLC).
+- At the operator's decision, the rule was applied a second time with a 6 h margin around each excursion. The margin was pre-registered (commit `4d093fa`) before that second computation.
+
+| k | Margin | Events masked (a) | QLP removed, median / 90th percentile | TESS-SPOC | TGLC | (a) | (b) |
+|---|---|---|---|---|---|---|---|
+| 10 | none | 100 % | 11.2 % / 20.6 % | 0.2 % / 13.3 % | 0 % / 9.6 % | met | not met |
+| 30 | none | 85.5 % | 0.9 % / 15.7 % | 0 % / 5.3 % | 0 % / 0 % | not met | met |
+| 100 | none | 63.9 % | 0 % / 9.6 % | 0 % / 0.6 % | 0 % / 0 % | not met | met |
+| 10 | 6 h | 100 % | 13.9 % / 24.5 % | 2.3 % / 15.5 % | 6.9 % / 15.8 % | met | not met |
+| 30 | 6 h | 94.3 % | 3.6 % / 18.8 % | 0.4 % / 8.9 % | 1.9 % / 14.0 % | not met | not met |
+| 100 | 6 h | 80.2 % | 0 % / 13.5 % | 0 % / 2.2 % | 0 % / 4.5 % | not met | met |
+
+As decided beforehand for this case, the mask stays off (`[masks] background_mask = false`), and the code stays in place. P3.0d runs with the orbit fix and cotrending. The injection retention check of the mask is therefore not run.
