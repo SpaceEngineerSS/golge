@@ -89,8 +89,12 @@ nonpositive_segment_limit = 0.005
 # cadences that pass the quality bits. Relative per segment because QLP from
 # Sector 94 (TGLC photometry) has a background level near 16,000. Products
 # without a background column are not masked.
-# Off: the selection rule below picked no candidate on the pilot (2026-11-05,
-# <pilot>/background_k_report.json); awaiting the operator's decision.
+# Off (operator decision, 2026-11-05): the selection rule below picked no
+# candidate on the pilot, without and then with the 6 h margin
+# (<pilot>/background_k_report.json; ADR 0004). With the margin, k = 30 masked
+# 94.3 % of the events (95 % needed) and removed 3.6 % of QLP and 1.9 % of
+# TGLC cadences at the median (1 % allowed); k = 100 met the cadence limits
+# but masked 80.2 %. The code stays, switched off.
 background_mask = false
 # Pre-registered selection rule (fixed before the P3.0d recalibration runs):
 # background_k is the largest candidate that
@@ -121,7 +125,7 @@ background_max_p90_loss = 0.20
 # thermal settling and scattered light concentrate near orbit edges; it was
 # fixed before the recomputation, not tuned on it.
 background_margin_hours = 6.0
-# Not selected yet (see background_mask); unused while the mask is off.
+# No candidate was selected (see background_mask); unused while the mask is off.
 background_k = 30.0
 
 [outliers]
