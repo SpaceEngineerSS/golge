@@ -1,6 +1,6 @@
 # 0004. Ensemble cotrending for QLP
 
-- Status: Proposed (draft; not implemented)
+- Status: Proposed; not accepted (stage 1 minimum-stars criterion not met, 2026-11-04)
 - Date: 2026-11-03
 - Author: Mehmet Gümüş
 
@@ -120,4 +120,51 @@ Stage 1 runs in two parts per CCD-sector, cheapest decisive criterion first:
 
 Rationale: timed on CCD-sector 59-4-2 (200 s cadence, 300 stars, single thread), the components and method choice take about 2 min and the retention test about 1 min, while the subsampling takes 9 min with PCA and 50 min with SysRem. A retention failure decides the outcome on its own, so the subsampling would not change it.
 
-What did not change: every acceptance rule and threshold (`[study]`, `[acceptance]`, `[stage2]`). Each part uses the same seeded generators as the single-pass study, so its numbers are identical to those of the single-pass study (`tests/unit/test_cotrend.py::test_study_parts_match_the_full_study`). The four CCD-sectors completed by the single-pass study before the reordering (Sectors 1, 9, 17, 58) are kept as they are.
+What did not change: every acceptance rule and threshold (`[study]`, `[acceptance]`, `[stage2]`). Each part uses the same seeded generators as the single-pass study, so its numbers are identical to those of the single-pass study (`tests/unit/test_cotrend.py::test_study_parts_match_the_full_study`). The CCD-sectors completed by the single-pass study before the reordering are kept as they are: six, not the four first reported, because Sectors 56 and 57 finished before that run was stopped (Sectors 1, 9, 17, 56, 57, 58).
+
+## Stage 1 results (2026-11-04)
+
+ADR 0004 is **not accepted**. The stage 1 minimum-stars criterion failed; the chain stopped at `s01_stage1_report` with exit 3 before stage 2, and `[apply] enabled` stays false. No rule or threshold was changed before or after reading the results.
+
+Study: 29 CCD-sectors, each with 240 stars building the reference basis and 60 held out (`[study]`). Report: `<data>/campaigns/cotrend/stage1_report.json`.
+
+| Criterion (`configs/cotrend.toml [acceptance]`, fixed before any result) | Result | Verdict |
+|---|---|---|
+| Pooled retention: unmasked-arm loss at most 0.05 at every duration | largest loss 0.028 (40 h); 27 CCD-sectors with retention rows | met |
+| Minimum stars measured in at least 0.8 of the CCD-sectors | 13 of 29 (0.45) | **not met** |
+| QLP FAR at SNR 20 below the P2 lower bound 1.34 | not run | not evaluated |
+
+Pooled retention (medians over CCD-sectors and held-out stars, about 505-533 injections per duration):
+
+| Duration | No cotrending | Unmasked (search pass) | Loss | Transit masked |
+|---|---|---|---|---|
+| 2 h | 0.914 | 0.913 | 0.001 | 1.000 |
+| 6 h | 0.908 | 0.903 | 0.006 | 1.000 |
+| 12 h | 0.862 | 0.849 | 0.012 | 1.000 |
+| 24 h | 0.710 | 0.693 | 0.017 | 1.000 |
+| 40 h | 0.505 | 0.477 | 0.028 | 1.000 |
+
+The stage 2 choices that the rules would have produced, not used because stage 1 failed: SysRem (17 votes against 12 for PCA), k = 9, 200 stars per CCD-sector (1.25 times the largest measured minimum, 160).
+
+**Why the minimum is missing: the ladder ceiling.** In all 16 CCD-sectors without a measured minimum, the median over 50 draws at the largest ladder size (N = 160) is still outside tolerance of the 240-star reference. The failing metric is the held-out beta (tolerance 5 % relative); the held-out cross-correlation is within its tolerance (0.02 absolute) at N = 160 almost everywhere. Examples: 56-4-2, reference beta 1.73 against 1.82 at N = 160 (limit 1.82); 58-4-2, 1.94 against 2.09; 59-4-2, 1.93 against 2.09. The basis keeps improving between 160 and 240 stars, so in these CCD-sectors the minimum lies above 160. It is a censored value, not an unmeasurable one. With the top of the ladder at two thirds of the reference size, the design could not resolve a minimum above 160. The measured minima are 160 in 11 CCD-sectors and 80 in two (9-2-2, 62-2-2).
+
+**Residual correlated noise with the full basis.** With the full 240-star reference basis, the held-out stars still show:
+- beta: median 1.97 (range 1.31-3.46);
+- median rank cross-correlation: 0.107 (range 0.073-0.190).
+
+At k = 0 (no correction) the cross-correlation is 0.32 (range 0.20-0.57) on the same held-out split, and at the chosen k it is 0.10. Cotrending reduces the shared signal by about a factor of three but does not remove it, and red noise remains. Whether the remaining shared signal still drives QLP false alarms is the FAR question, which stage 1 does not answer.
+
+**Per CCD-sector retention, separate from the pooled verdict.** The acceptance rule is pooled (`retention_pooled`), and the pooled verdict above is a pass. Six CCD-sectors exceed 0.05 on their own maximum loss over durations (20 held-out stars each, so these are noisy):
+
+| CCD-sector | Max loss |
+|---|---|
+| 1-1-2 | 0.135 |
+| 66-4-2 | 0.099 |
+| 56-4-2 | 0.068 |
+| 65-4-2 | 0.058 |
+| 88-4-2 | 0.056 |
+| 67-4-2 | 0.052 |
+
+Two 30-min-cadence CCD-sectors (9-2-2, 17-2-4) give no retention rows (too few cadences per segment).
+
+Next (operator decision, 2026-11-04): a diagnostic FAR with bases built by the stage 2 rules (SysRem, k = 9, 200 stars). It is labelled diagnostic, is not an acceptance decision and sets no threshold. Then a choice between P3b TGLC re-extraction (ADR 0003 b) and a re-registered, extended minimum-N study.
