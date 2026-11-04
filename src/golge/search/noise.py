@@ -10,12 +10,31 @@ import numpy as np
 MAD_TO_SIGMA = 1.4826
 
 
+def median(values: np.ndarray) -> float:
+    """Return the median of a non-empty array without NaN, exactly as ``np.median``.
+
+    The same selection (``np.partition``) and, for an even count, the same
+    mean of the two middle values in float64, without ``np.median``'s
+    general-axis overhead, which dominated the many small calls of the
+    search (profile, 2026-11-04).
+    """
+    data = np.asarray(values)
+    if data.dtype.kind != "f":
+        data = data.astype(np.float64)
+    n = data.size
+    k = n // 2
+    if n % 2:
+        return float(np.partition(data, k)[k])
+    part = np.partition(data, (k - 1, k))
+    return float((part[k - 1] + part[k]) / 2.0)
+
+
 def robust_sigma(values: np.ndarray) -> float:
     """Return 1.4826 times the median absolute deviation (Gaussian-equivalent sigma)."""
     finite = values[np.isfinite(values)]
     if finite.size < 2:  # noqa: PLR2004
         return float("nan")
-    return float(MAD_TO_SIGMA * np.median(np.abs(finite - np.median(finite))))
+    return float(MAD_TO_SIGMA * median(np.abs(finite - median(finite))))
 
 
 def red_noise(
@@ -34,11 +53,11 @@ def red_noise(
     index = np.floor((t - t.min()) / duration_days).astype(int)
     counts = np.bincount(index)
     sums = np.bincount(index, weights=r)
-    populated = counts >= max(2, int(np.median(counts[counts > 0]) // 2))
+    populated = counts >= max(2, int(median(counts[counts > 0]) // 2))
     if populated.sum() < 3:  # noqa: PLR2004
         return 0.0
     means = sums[populated] / counts[populated]
     sigma_bin = robust_sigma(means)
-    n = float(np.median(counts[populated]))
+    n = median(counts[populated])
     excess = sigma_bin**2 - sigma_w**2 / n
     return float(np.sqrt(excess)) if excess > 0 else 0.0

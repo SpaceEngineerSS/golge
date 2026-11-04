@@ -55,28 +55,80 @@ from golge.search.stitch import StarLightCurve, load_star
 FAMILIES = ("shuffle", "inverted")
 
 
-def scramble(lc: StarLightCurve, detrended: np.ndarray, seed: int, gap_days: float) -> np.ndarray:
-    """Return residuals with orbits shuffled and rolled within each sector."""
-    rng = np.random.default_rng(seed)
-    out = np.full(detrended.shape, np.nan)
+# Per sector: the finite cadences, and their index blocks per orbit (None when
+# fewer than two cadences, which are copied as they are).
+Layout = list[tuple[np.ndarray, list[np.ndarray] | None]]
+
+
+def scramble_layout(lc: StarLightCurve, finite: np.ndarray, gap_days: float) -> Layout:
+    """Return the sector and orbit index blocks ``scramble`` rearranges.
+
+    They depend only on the cadences and on which values are finite, not on
+    the realization, so a star's realizations share one layout per detrended
+    flux (computed once instead of per realization).
+    """
+    layout: Layout = []
     for value in np.unique(lc.sector):
-        idx = np.flatnonzero((lc.sector == value) & np.isfinite(detrended))
+        idx = np.flatnonzero((lc.sector == value) & finite)
         if idx.size < 2:  # noqa: PLR2004
-            out[idx] = detrended[idx]
+            layout.append((idx, None))
             continue
         orbit = orbit_ids(lc.time[idx], gap_days)
-        blocks = [detrended[idx[orbit == o]] for o in np.unique(orbit)]
-        rolled = [np.roll(b, int(rng.integers(0, b.size))) for b in blocks]
+        layout.append((idx, [idx[orbit == o] for o in np.unique(orbit)]))
+    return layout
+
+
+def scramble(
+    lc: StarLightCurve,
+    detrended: np.ndarray,
+    seed: int,
+    gap_days: float,
+    *,
+    layout: Layout | None = None,
+) -> np.ndarray:
+    """Return residuals with orbits shuffled and rolled within each sector.
+
+    ``layout`` (``scramble_layout`` of ``np.isfinite(detrended)``) is
+    computed here when not given; the random draws are the same either way.
+    """
+    rng = np.random.default_rng(seed)
+    out = np.full(detrended.shape, np.nan)
+    if layout is None:
+        layout = scramble_layout(lc, np.isfinite(detrended), gap_days)
+    for idx, blocks in layout:
+        if blocks is None:
+            out[idx] = detrended[idx]
+            continue
+        rolled = [np.roll(detrended[b], int(rng.integers(0, b.size))) for b in blocks]
         order = rng.permutation(len(rolled))
         out[idx] = np.concatenate([rolled[i] for i in order])
     return out
 
 
-def null_flux(
-    lc: StarLightCurve, detrended: np.ndarray, family: str, seed: int, gap_days: float
+def _layouts(lc: StarLightCurve, fluxes: list[np.ndarray], gap_days: float) -> list[Layout]:
+    """Return the scramble layout of each flux, one per distinct finite mask."""
+    shared: dict[bytes, Layout] = {}
+    out = []
+    for flux in fluxes:
+        finite = np.isfinite(flux)
+        key = np.packbits(finite).tobytes()
+        if key not in shared:
+            shared[key] = scramble_layout(lc, finite, gap_days)
+        out.append(shared[key])
+    return out
+
+
+def null_flux(  # noqa: PLR0913 - one realization of one family, with its layout
+    lc: StarLightCurve,
+    detrended: np.ndarray,
+    family: str,
+    seed: int,
+    gap_days: float,
+    *,
+    layout: Layout | None = None,
 ) -> np.ndarray:
     """Return one realization of a null family."""
-    flux = scramble(lc, detrended, seed, gap_days)
+    flux = scramble(lc, detrended, seed, gap_days, layout=layout)
     if family == "inverted":
         return 2.0 - flux
     if family == "shuffle":
@@ -143,9 +195,13 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
     detection_frames: list[pd.DataFrame] = []
     periodic_rows: list[dict[str, Any]] = []
     duo_rows: list[dict[str, Any]] = []
+    *layouts, periodic_layout = _layouts(lc, [*raw_by_duration, periodic_raw], gap)
     for r in range(int(job["realizations"])):
         r_seed = seed + 1_000_003 * r
-        flux_by_duration = [null_flux(lc, f, family, r_seed, gap) for f in raw_by_duration]
+        flux_by_duration = [
+            null_flux(lc, f, family, r_seed, gap, layout=layout)
+            for f, layout in zip(raw_by_duration, layouts, strict=True)
+        ]
         context: dict[str, Any] = {
             "spans": spans,
             "search_cfg": search_cfg,
@@ -180,7 +236,7 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
             for row in _duos(lc, detections, job, context)
         )
         if r < int(job["periodic_realizations"]):
-            flux = null_flux(lc, periodic_raw, family, r_seed, gap)
+            flux = null_flux(lc, periodic_raw, family, r_seed, gap, layout=periodic_layout)
             periodic_rows.extend(
                 {**asdict(result), "season": list(result.season), "realization": r}
                 for result in _periodic(lc, flux, season_list, context)

@@ -55,10 +55,19 @@ def duration_grid(cfg: Mapping[str, Any], t14_max_days: float) -> list[float]:
 
 
 def box_statistics(
-    time: np.ndarray, residual: np.ndarray, centres: np.ndarray, duration_days: float
+    time: np.ndarray,
+    residual: np.ndarray,
+    centres: np.ndarray,
+    duration_days: float,
+    cumulative: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return the mean residual and the point count in boxes around each centre."""
-    cumulative = np.concatenate([[0.0], np.cumsum(residual)])
+    """Return the mean residual and the point count in boxes around each centre.
+
+    ``cumulative`` (``cumulative_sum(residual)``) may be passed when one
+    residual is boxed many times.
+    """
+    if cumulative is None:
+        cumulative = cumulative_sum(residual)
     lo = np.searchsorted(time, centres - duration_days / 2, side="left")
     hi = np.searchsorted(time, centres + duration_days / 2, side="right")
     n = hi - lo
@@ -66,6 +75,11 @@ def box_statistics(
     with np.errstate(invalid="ignore", divide="ignore"):
         mean = np.where(n > 0, sums / np.maximum(n, 1), np.nan)
     return mean, n
+
+
+def cumulative_sum(residual: np.ndarray) -> np.ndarray:
+    """Return the running sum of a residual with a leading zero, for ``box_statistics``."""
+    return np.concatenate([[0.0], np.cumsum(residual)])
 
 
 def _box_trials(
