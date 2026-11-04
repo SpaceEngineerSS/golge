@@ -210,14 +210,14 @@ def test_diagnostic_jobs_carry_their_arm_and_need_bases(
 ) -> None:
     import typer  # noqa: PLC0415
 
-    from golge import cli  # noqa: PLC0415
+    from golge.cli import _cotrend_root, _diagnostic_jobs, _diagnostic_root  # noqa: PLC0415
 
     monkeypatch.setenv("GOLGE_DATA_DIR", str(tmp_path))
     with pytest.raises(typer.BadParameter):
-        cli._diagnostic_jobs([{"tic_id": 1, "config_hash": "h"}], "on")
+        _diagnostic_jobs([{"tic_id": 1, "config_hash": "h"}], "on")
     with pytest.raises(typer.BadParameter):
-        cli._diagnostic_root("maybe")
-    off = cli._diagnostic_jobs([{"tic_id": 1, "config_hash": "h"}], "off")[0]
+        _diagnostic_root("maybe")
+    off = _diagnostic_jobs([{"tic_id": 1, "config_hash": "h"}], "off")[0]
     assert off["cotrend_apply"]["enabled"] is False
     assert off["config_hash"] not in ("h", "")
-    assert (cli._cotrend_root() / "diagnostic" / "off").is_dir()
+    assert (_cotrend_root() / "diagnostic" / "off").is_dir()
