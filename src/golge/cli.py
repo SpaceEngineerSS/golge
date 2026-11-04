@@ -767,6 +767,28 @@ def _far_report(root: Path, families: list[str], *, diagnostic: bool = False) ->
     typer.echo(f"periodic SDE threshold {sde_threshold} at {far_cfg['target_per_star']} per star")
 
 
+@app.command("t0-calibration")
+@locked(_pilot_root)
+def t0_calibration_command() -> None:
+    """Measure the calibration of the masked-pass t0_err on injected transits (synthetic)."""
+    from golge.search.t0_calibration import measure_star  # noqa: PLC0415
+
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    record_run(root, "t0-calibration")
+    jobs = search_jobs(root, _selected(root), ["injected"], step="t0cal")
+    for job in jobs:
+        job["out_dir"] = str(root / "t0_calibration")
+    outcomes = run_jobs(
+        measure_star, jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
+    )
+    failed = [o for o in outcomes if o["status"] != "done"]
+    typer.echo(f"{len(jobs)} stars, {len(outcomes)} run now, {len(failed)} failed (synthetic)")
+    for outcome in failed[:5]:
+        typer.echo(f"  TIC {outcome['tic_id']}: {outcome['error'].splitlines()[-1]}")
+    if failed:
+        raise typer.Exit(code=1)
+
+
 @app.command("veto")
 @locked(_pilot_root)
 def veto_command(

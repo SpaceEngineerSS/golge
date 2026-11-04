@@ -366,6 +366,40 @@ def masked_pass(
 ) -> single.SingleEvent | None:
     """Re-detrend around the event with the event excluded and measure it again.
 
+    The masked flux is ``masked_sector``; the measurement is ``single.refine``.
+    """
+    found = single.refine(
+        masked_sector(lc, good, variant_flat, event, context),
+        event,
+        context["durations"],
+        (context["search_cfg"]["single"], context["masked_cfg"]),
+    )
+    if found is None:
+        return None
+    return replace(
+        event,
+        t0_btjd=found["t0_btjd"],
+        duration_days=found["duration_days"],
+        depth=found["depth"],
+        depth_err=found["depth_err"],
+        snr=found["snr"],
+        coverage=found["coverage"],
+        n_points=int(found["n_points"]),
+        sigma_w=found["sigma_w"],
+        sigma_r=found["sigma_r"],
+        t0_err_days=found["t0_err_days"],
+    )
+
+
+def masked_sector(
+    lc: StarLightCurve,
+    good: np.ndarray,
+    variant_flat: tuple[np.ndarray, np.ndarray],
+    event: single.SingleEvent,
+    context: Mapping[str, Any],
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Return (time, masked-pass flux, cadence in days) of the event's sector.
+
     ``variant_flat`` holds the search-pass flux at the event's duration before
     and after the variant transform. The variant residuals are put back on the
     search-pass trend, so the same masked detrend applies to the observed and
@@ -402,27 +436,7 @@ def masked_pass(
         event.window_days,
     )
     cadence_days = float(np.median(lc.cadence_s[members])) / SECONDS_PER_DAY
-    found = single.refine(
-        (time, flux, cadence_days),
-        event,
-        context["durations"],
-        (context["search_cfg"]["single"], context["masked_cfg"]),
-    )
-    if found is None:
-        return None
-    return replace(
-        event,
-        t0_btjd=found["t0_btjd"],
-        duration_days=found["duration_days"],
-        depth=found["depth"],
-        depth_err=found["depth_err"],
-        snr=found["snr"],
-        coverage=found["coverage"],
-        n_points=int(found["n_points"]),
-        sigma_w=found["sigma_w"],
-        sigma_r=found["sigma_r"],
-        t0_err_days=found["t0_err_days"],
-    )
+    return time, flux, cadence_days
 
 
 def _duos(
