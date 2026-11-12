@@ -1,6 +1,6 @@
 # 0004. Ensemble cotrending for QLP
 
-- Status: Proposed; not accepted (stage 1 minimum-stars criterion not met, 2026-11-04); extended minimum-N study (B) and its outcomes pre-registered 2026-11-04
+- Status: Not accepted. Stage 1 minimum-stars criterion not met (2026-11-04); extended minimum-N study (B) ended in pre-registered outcome 3 (2026-11-05); fallback is P3b TGLC re-extraction (ADR 0003 b)
 - Date: 2026-11-03
 - Author: Mehmet Gümüş
 
@@ -331,3 +331,38 @@ Evidence: a provisional table on QLP only. Cadences are those with quality bits 
 | 100 | 6 h | 80.2 % | 0 % / 13.5 % | 0 % / 2.2 % | 0 % / 4.5 % | not met | met |
 
 As decided beforehand for this case, the mask stays off (`[masks] background_mask = false`), and the code stays in place. P3.0d runs with the orbit fix and cotrending. The injection retention check of the mask is therefore not run.
+
+## Extended minimum-N study (B): results (2026-11-05)
+
+**Pre-registered outcome 3. ADR 0004 is not accepted.** The chain `scripts/p3_stage1b_chain.sh` (repo `11f51b9`) ran from 2026-11-04 20:42Z to 2026-11-05 06:21Z without errors. Outputs: `<data>/campaigns/cotrend/stage1b/` (`stage1_report.json`, `stage1_retention_report.json`, `extended_outcome.json`).
+
+*Sample.* 15,660 star-sectors: all 29 CCD-sectors at 540 stars, none without a light-curve file. Method and k by the stage 1 rules: SysRem (18 of 29 CCD-sectors; PCA 11), k = 9.
+
+*Minimum stars.* Measured in 18 of 29 CCD-sectors (0.62; criterion 0.8): N = 40 in 1, 80 in 3, 160 in 6, 240 in 2, 320 in 6. Not reached by N = 320 in 11, all in the southern continuous viewing zone: 57-4-2, 59-4-2, 61-4-2, 62-2-2, 62-4-2, 64-4-2, 67-4-2, 68-4-2, 69-4-2, 87-4-2, 88-4-2.
+
+*Beta in the 11 unmeasured CCD-sectors.* Median held-out beta still falls with N in every one; it is not flat in any.
+
+| CCD-sector | beta at N = 80 | beta at N = 320 | change | beta, all 480 build stars | correlation at N = 320 |
+|---|---|---|---|---|---|
+| 57-4-2 | 1.75 | 1.34 | -23 % | 1.27 | met |
+| 59-4-2 | 3.08 | 2.42 | -21 % | 2.21 | not met |
+| 61-4-2 | 2.73 | 1.94 | -29 % | 1.73 | not met |
+| 62-2-2 | 3.85 | 3.33 | -13 % | 3.24 | not met |
+| 62-4-2 | 2.32 | 1.82 | -22 % | 1.69 | met |
+| 64-4-2 | 2.14 | 1.58 | -26 % | 1.47 | met |
+| 67-4-2 | 2.67 | 2.05 | -23 % | 1.94 | met |
+| 68-4-2 | 2.97 | 2.60 | -12 % | 2.40 | not met |
+| 69-4-2 | 2.60 | 2.36 | -9 % | 2.13 | met |
+| 87-4-2 | 2.81 | 2.32 | -17 % | 2.20 | met |
+| 88-4-2 | 2.54 | 1.96 | -23 % | 1.80 | met |
+
+The flat-beta tolerance is 5 %. At N = 320 beta is still 3-13 % above its value from all 480 build stars.
+
+*Retention.* The pooled criterion is met: the loss without masking the transit from the fit is -0.2, 0.6, 1.4, 2.7 and 3.1 % at 2, 6, 12, 24 and 40 h (limit 5 %). With the transit masked, depth is kept at every duration. Per CCD-sector (not the criterion), the largest loss exceeds 5 % in 11 of the 27 CCD-sectors with retention stars; the largest are 66-4-2 (10.7 %), 67-4-2 (7.9 %) and 88-4-2 (7.7 %).
+
+*Outcome.* Outcome 2 needs, in every unmeasured CCD-sector, the correlation tolerance met at the largest rung and beta flat. Beta is flat in none of the 11, and the correlation tolerance fails in 4. So outcome 3 applies: stop and report; P3b TGLC re-extraction (ADR 0003 b) becomes the fallback. The chain names the first failing check ("correlation tolerance not met at the largest rung"); the beta failure applies as well.
+
+*Consequences.*
+- No cotrending basis size is fixed, and P3.0d does not run with cotrending. The statement above that P3.0d runs with cotrending no longer holds.
+- The fallback needs its own plan and the operator's decision before any work starts.
+- The `p3-masks` branch (orbit-boundary fix; background mask off) stays unmerged until the pipeline for P3.0d is decided.
