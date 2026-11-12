@@ -289,6 +289,32 @@ def match_gaia(
     )
 
 
+@app.command("reingest")
+@locked(_pilot_root)
+def reingest(
+    *,
+    out_dir: Annotated[
+        Path | None,
+        typer.Option(help="Write here instead of replacing <campaign>/lightcurves."),
+    ] = None,
+) -> None:
+    """Rebuild every fetched star's tables from the cache with the current readers (P3.0d).
+
+    No network; each file's sha256 is checked against its fetch record. Used
+    to add the orbit identifier and background columns to tables fetched
+    before P3.0d.
+    """
+    from golge.campaign.fetch import reingest_star  # noqa: PLC0415
+
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    src = root / "lightcurves"
+    out = out_dir or src
+    record_run(root, "reingest" + (f" --out-dir {out}" if out_dir else ""))
+    tics = sorted(int(p.name[3:].split("_")[0]) for p in src.glob("tic*_segments.parquet"))
+    total = sum(reingest_star(tic, src, out) for tic in tics)
+    typer.echo(f"{len(tics)} stars, {total} segments rebuilt in {out}")
+
+
 @app.command("fetch")
 @locked(_pilot_root)
 def fetch(

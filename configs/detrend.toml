@@ -81,6 +81,53 @@ edge_trim_hours = { "TESS-SPOC" = 6.0, QLP = 6.0, TGLC = 6.0 }
 # none of 224 QLP or 43 TESS-SPOC segments.
 nonpositive_segment_limit = 0.005
 
+# Background-ramp mask (ADR 0004, TIC 31604227 Sector 93 inspection; operator
+# decision 2026-11-04, for the P3.0d recalibration). Per segment (one product
+# in one sector), a cadence is masked when the product's background
+# (configs/products.toml background_column) exceeds the segment median by
+# more than background_k robust sigma (1.4826 x MAD), both taken over the
+# cadences that pass the quality bits. Relative per segment because QLP from
+# Sector 94 (TGLC photometry) has a background level near 16,000. Products
+# without a background column are not masked.
+# Off (operator decision, 2026-11-05): the selection rule below picked no
+# candidate on the pilot, without and then with the 6 h margin
+# (<pilot>/background_k_report.json; ADR 0004). With the margin, k = 30 masked
+# 94.3 % of the events (95 % needed) and removed 3.6 % of QLP and 1.9 % of
+# TGLC cadences at the median (1 % allowed); k = 100 met the cadence limits
+# but masked 80.2 %. The code stays, switched off.
+background_mask = false
+# Pre-registered selection rule (fixed before the P3.0d recalibration runs):
+# background_k is the largest candidate that
+# (a) masks at least background_event_coverage of the pilot null events at
+#     SNR >= background_event_snr in background excursions. An event is in an
+#     excursion when the cadence nearest its mid-time has a background above
+#     the loosest candidate (k = 10); it is masked when that cadence is masked
+#     at k. Only the inverted family counts: it keeps every cadence at its
+#     real time, while the shuffle family moves flux away from the background
+#     it was observed with. The excursion itself is taken without margin;
+# (b) removes, per product, at most background_max_median_loss of the
+#     cadences at the median and at most background_max_p90_loss at the 90th
+#     percentile over pilot star-sectors (cadences passing the other masks);
+# and the injection retention test must then confirm that the mask does not
+# cost long-duration transits. scripts/p3_background_k.py applies the rule.
+background_k_candidates = [10.0, 30.0, 100.0]
+background_event_snr = 20.0
+background_event_coverage = 0.95
+background_max_median_loss = 0.01
+background_max_p90_loss = 0.20
+# Margin around each excursion (operator decision, 2026-11-05, after the rule
+# above picked no candidate without one: k = 30 masked 85.5 % of the events
+# against 95 %, missing them on the rising part of each ramp; k = 10 removed
+# 11.2 % of QLP cadences at the median against 1 %). Cadences of the segment
+# within this margin of an excursion cadence are masked too, for every
+# candidate; the rule above is otherwise unchanged and is applied again. 6 h
+# is the existing orbit-edge trim (edge_trim_hours), chosen there because
+# thermal settling and scattered light concentrate near orbit edges; it was
+# fixed before the recomputation, not tuned on it.
+background_margin_hours = 6.0
+# No candidate was selected (see background_mask); unused while the mask is off.
+background_k = 30.0
+
 [outliers]
 # Symmetric cut of isolated single cadences (both signs, so the inverted
 # false-alarm search sees the same cleaning). A cadence is cut when its

@@ -26,7 +26,6 @@ import json
 import math
 import time as clock
 from collections.abc import Mapping
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -79,18 +78,7 @@ def transit_model(
 
 def sector_curve(lc: StarLightCurve, sector: int) -> StarLightCurve:
     """Return the cadences of one sector."""
-    keep = lc.sector == sector
-    return replace(
-        lc,
-        time=lc.time[keep],
-        flux=lc.flux[keep],
-        flux_err=lc.flux_err[keep],
-        quality=lc.quality[keep],
-        flux_err_method=lc.flux_err_method[keep],
-        sector=lc.sector[keep],
-        product=lc.product[keep],
-        cadence_s=lc.cadence_s[keep],
-    )
+    return lc.subset(lc.sector == sector)
 
 
 def _log_uniform(rng: np.random.Generator, bounds: list[float]) -> float:

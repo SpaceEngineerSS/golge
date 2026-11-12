@@ -57,6 +57,8 @@ def _segment_lc(points: pd.DataFrame) -> StarLightCurve:
         cadence_s=points["cadence_s"].to_numpy(dtype=float),
         photometry={},
         synthetic=n > 0,
+        orbit_id=points["orbit_id"].to_numpy(dtype=np.int64),
+        background=points["background"].to_numpy(dtype=float),
     )
 
 

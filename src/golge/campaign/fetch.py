@@ -90,3 +90,45 @@ def fetch_star(
         fetch_s=fetched - start,
         normalise_s=done - fetched,
     )
+
+
+def reingest_star(tic_id: int, src_dir: Path, out_dir: Path) -> int:
+    """Rebuild a star's tables from the cached files its segments table lists.
+
+    No network: every file of ``tic<id>_segments.parquet`` in ``src_dir`` is
+    read from the cache (``golge.data.cache.cache_path``), its sha256 is
+    checked against the segment row, and the current readers write fresh
+    points and segments tables to ``out_dir`` (P3.0d: the orbit identifier
+    and background columns). Returns the number of segments.
+    """
+    import hashlib  # noqa: PLC0415
+
+    import pandas as pd  # noqa: PLC0415
+
+    from golge.data.cache import cache_path  # noqa: PLC0415
+    from golge.data.readers import FileProvenance  # noqa: PLC0415
+
+    old = pd.read_parquet(src_dir / f"tic{tic_id}_segments.parquet")
+    points, summaries = [], []
+    for row in old.to_dict("records"):
+        product = str(row["source_product"])
+        path = cache_path(product, str(row["file_name"]))
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest != row["sha256"]:
+            msg = f"{path}: sha256 {digest} != {row['sha256']} recorded at fetch"
+            raise ValueError(msg)
+        provenance = FileProvenance(
+            path=path,
+            source_url=str(row["source_url"]),
+            sha256=digest,
+            retrieved_utc=pd.Timestamp(row["retrieved_utc"]).to_pydatetime(),
+        )
+        segment = READERS[product](provenance)
+        points.append(segment.points())
+        summaries.append(segment.summary())
+    point_table = pa.concat_tables(points) if points else POINT_SCHEMA.empty_table()
+    segment_table = pa.concat_tables(summaries) if summaries else SEGMENT_SCHEMA.empty_table()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pq.write_table(point_table, out_dir / f"tic{tic_id}_points.parquet")
+    pq.write_table(segment_table, out_dir / f"tic{tic_id}_segments.parquet")
+    return int(segment_table.num_rows)

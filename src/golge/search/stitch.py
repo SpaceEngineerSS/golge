@@ -34,6 +34,10 @@ class StarLightCurve:
         Product to photometry method, for provenance.
     synthetic
         True when synthetic signals were injected.
+    orbit_id, background
+        Per cadence, the product's orbit identifier (``MISSING_ORBIT`` when it
+        has none) and background (NaN when it has none); None when unknown
+        (light curves built in tests), which the masks treat as missing.
     """
 
     tic_id: int
@@ -47,6 +51,8 @@ class StarLightCurve:
     cadence_s: np.ndarray
     photometry: dict[str, str]
     synthetic: bool = False
+    orbit_id: np.ndarray | None = None
+    background: np.ndarray | None = None
 
     def sectors(self) -> list[int]:
         """Return the sectors present, sorted."""
@@ -76,6 +82,26 @@ class StarLightCurve:
             cadence_s=self.cadence_s,
             photometry=self.photometry,
             synthetic=self.synthetic or synthetic,
+            orbit_id=self.orbit_id,
+            background=self.background,
+        )
+
+    def subset(self, keep: np.ndarray) -> "StarLightCurve":
+        """Return the cadences selected by the boolean array ``keep``."""
+        return StarLightCurve(
+            tic_id=self.tic_id,
+            time=self.time[keep],
+            flux=self.flux[keep],
+            flux_err=self.flux_err[keep],
+            quality=self.quality[keep],
+            flux_err_method=self.flux_err_method[keep],
+            sector=self.sector[keep],
+            product=self.product[keep],
+            cadence_s=self.cadence_s[keep],
+            photometry=self.photometry,
+            synthetic=self.synthetic,
+            orbit_id=None if self.orbit_id is None else self.orbit_id[keep],
+            background=None if self.background is None else self.background[keep],
         )
 
 
@@ -111,6 +137,13 @@ def stitch(points: pd.DataFrame, segments: pd.DataFrame, priority: Sequence[str]
     if len(tics) != 1:
         msg = f"points table holds {len(tics)} stars"
         raise ValueError(msg)
+    missing = [c for c in ("orbit_id", "background") if c not in points.columns]
+    if missing:
+        msg = (
+            f"points table lacks {missing}: it predates P3.0d; rebuild it from the cache "
+            "with golge reingest"
+        )
+        raise ValueError(msg)
     chosen = choose_products(segments, priority)
     if not chosen:
         msg = "no sector has a product from the priority list"
@@ -139,6 +172,8 @@ def stitch(points: pd.DataFrame, segments: pd.DataFrame, priority: Sequence[str]
         product=table["source_product"].to_numpy(dtype=object),
         cadence_s=table["cadence_s"].to_numpy(dtype=float),
         photometry=photometry,
+        orbit_id=table["orbit_id"].to_numpy(dtype=np.int64),
+        background=table["background"].to_numpy(dtype=float),
     )
 
 

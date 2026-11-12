@@ -162,10 +162,16 @@ def test_one_product_per_sector() -> None:
             "source_product": ["QLP", "TESS-SPOC", "TESS-SPOC", "TGLC"],
             "cadence_s": [600.0] * 4,
             "photometry_method": ["FIPHOT", "SPOC PDCSAP", "SPOC PDCSAP", "TGLC aperture"],
+            "orbit_id": [61, -1, -1, -1],
+            "background": [1.0, 2.0, 3.0, 4.0],
         }
     )
     lc = stitch(points, segments, ["TESS-SPOC", "QLP", "TGLC"])
     assert lc.product.tolist() == ["TESS-SPOC", "TESS-SPOC", "TGLC"]
+    assert lc.orbit_id is not None
+    assert lc.orbit_id.tolist() == [-1, -1, -1]
+    assert lc.background is not None
+    assert lc.background.tolist() == [2.0, 3.0, 4.0]
 
 
 def test_tce_rows_must_state_synthetic() -> None:

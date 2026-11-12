@@ -17,7 +17,7 @@ import numpy as np
 from astropy.io import fits
 
 from golge.config import load_config
-from golge.data.schema import Segment
+from golge.data.schema import MISSING_ORBIT, Segment
 
 SECONDS_PER_DAY = 86400.0
 _VERSION = re.compile(r"_(v\d+)_[a-z]+\.fits$")
@@ -119,6 +119,8 @@ class _Parsed:
     version: str
     photometry_method: str
     flux_err_source: str
+    orbit_id: np.ndarray
+    background: np.ndarray
     notes: tuple[str, ...] = ()
 
 
@@ -151,8 +153,33 @@ def _build(
         rows_in_file=len(parsed.time),
         normalisation_flux=reference,
         flux_err_source=parsed.flux_err_source,
+        orbit_id=parsed.orbit_id[keep],
+        background=parsed.background[keep],
         notes=parsed.notes,
     )
+
+
+def _orbit_and_background(
+    data: fits.FITS_rec, cfg: Mapping[str, Any], n: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the per-cadence orbit identifier and background named in ``cfg``.
+
+    A product without an orbit column gets ``MISSING_ORBIT``, one without a
+    background column NaN (``configs/products.toml``).
+    """
+    names = {name.lower(): name for name in data.columns.names}
+    orbit_name, background_name = cfg.get("orbit_column"), cfg.get("background_column")
+    orbit = (
+        np.asarray(data[names[orbit_name.lower()]], dtype=np.int64)
+        if orbit_name
+        else np.full(n, MISSING_ORBIT, dtype=np.int64)
+    )
+    background = (
+        np.asarray(data[names[background_name.lower()]], dtype=float)
+        if background_name
+        else np.full(n, np.nan)
+    )
+    return orbit, background
 
 
 def read_qlp(provenance: FileProvenance) -> Segment:
@@ -167,6 +194,7 @@ def read_qlp(provenance: FileProvenance) -> Segment:
         quality = np.asarray(data["QUALITY"], dtype=np.int64)
         cadence_s = float(hdul[1].header[cfg["cadence_key"]]) * SECONDS_PER_DAY
         time = np.asarray(data["TIME"], dtype=float)
+        orbit, background = _orbit_and_background(data, cfg, time.size)
         method = "TGLC" if sector >= int(cfg["tglc_photometry_from_sector"]) else "FIPHOT"
         notes = (
             ("QLP timing notice for this sector (configs/products.toml)",)
@@ -182,6 +210,8 @@ def read_qlp(provenance: FileProvenance) -> Segment:
             version=_file_version(provenance.path.name),
             photometry_method=method,
             flux_err_source=err_name,
+            orbit_id=orbit,
+            background=background,
             notes=notes,
         )
         return _build("QLP", provenance, header, parsed)
@@ -199,6 +229,7 @@ def read_tess_spoc(provenance: FileProvenance) -> Segment:
             f"{_file_version(provenance.path.name)};{header.get('PROCVER', 'unknown')};"
             f"DR{header.get('DATA_REL', 'unknown')}"
         )
+        orbit, background = _orbit_and_background(data, cfg, flux.size)
         parsed = _Parsed(
             time=np.asarray(data["TIME"], dtype=float),
             flux=flux,
@@ -208,6 +239,8 @@ def read_tess_spoc(provenance: FileProvenance) -> Segment:
             version=version,
             photometry_method="SPOC PDCSAP",
             flux_err_source=err_name,
+            orbit_id=orbit,
+            background=background,
         )
         return _build("TESS-SPOC", provenance, header, parsed)
 
@@ -227,6 +260,7 @@ def read_tglc(provenance: FileProvenance) -> Segment:
         tglc_flags = np.asarray(data[bits["tglc_column"]], dtype=np.int64) & 0x1
         quality = tess_flags | (tglc_flags << int(bits["tglc_shift"]))
         notes = () if np.isfinite(error_value) else (f"{cfg['flux_err_header']} is not finite",)
+        orbit, background = _orbit_and_background(data, cfg, flux.size)
         parsed = _Parsed(
             time=np.asarray(data["time"], dtype=float),
             flux=flux,
@@ -236,6 +270,8 @@ def read_tglc(provenance: FileProvenance) -> Segment:
             version=_file_version(provenance.path.name),
             photometry_method="TGLC aperture",
             flux_err_source=f"header {cfg['flux_err_header']}",
+            orbit_id=orbit,
+            background=background,
             notes=notes,
         )
         return _build("TGLC", provenance, header, parsed)

@@ -28,7 +28,7 @@ from astropy.time import Time
 from golge import __version__
 from golge.config import load_config, search_config_hash
 from golge.detrend.biweight import detrend
-from golge.detrend.masks import build_masks, orbit_ids
+from golge.detrend.masks import build_masks, orbit_numbers
 from golge.detrend.window import k_for, t14_days, window_days, windows_by_duration
 from golge.search import single
 from golge.search.aliases import Alias, enumerate_aliases
@@ -94,7 +94,8 @@ def apply_variant(lc: StarLightCurve, detrended: np.ndarray, variant: str, seed:
     if variant == "orbit_shift":
         rng = np.random.default_rng(seed)
         out = detrended.copy()
-        orbit = orbit_ids(lc.time, 0.5)
+        gap = float(load_config("detrend")["masks"]["orbit_gap_days"])
+        orbit = orbit_numbers(lc.time, lc.sector, lc.orbit_id, gap)
         for index in np.unique(orbit):
             idx = np.flatnonzero((orbit == index) & np.isfinite(detrended))
             if idx.size > 1:

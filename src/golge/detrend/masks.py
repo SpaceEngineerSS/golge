@@ -7,9 +7,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from golge.data.schema import MISSING_ORBIT
 from golge.search.stitch import StarLightCurve
 
 HOURS_PER_DAY = 24.0
+# 1.4826 x MAD estimates the standard deviation of Gaussian data.
+MAD_TO_SIGMA = 1.4826
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +33,74 @@ def orbit_ids(time: np.ndarray, gap_days: float) -> np.ndarray:
     if time.size == 0:
         return np.zeros(0, dtype=int)
     return np.concatenate([[0], np.cumsum(np.diff(time) > gap_days)]).astype(int)
+
+
+def orbit_numbers(
+    time: np.ndarray, sector: np.ndarray, orbit_id: np.ndarray | None, gap_days: float
+) -> np.ndarray:
+    """Return an orbit number per cadence of a time-ordered light curve.
+
+    A new orbit starts at every change of sector and, as before, where a gap
+    exceeds ``gap_days``. Within a sector whose cadences all carry the
+    product's orbit identifier (QLP ``ORBITID``), it also starts where the
+    identifier changes value: QLP keeps cadences continuous across the orbit
+    boundary, so the gap rule alone missed it in most QLP sectors (ADR 0004,
+    TIC 31604227 Sector 93 inspection, 2026-11-04). Gaps inside one
+    identifier orbit still count (operator decision, 2026-11-05), so the rule
+    only adds boundaries.
+    """
+    if time.size == 0:
+        return np.zeros(0, dtype=int)
+    by_id = np.zeros(time.size, dtype=bool)
+    if orbit_id is not None:
+        for value in np.unique(sector):
+            members = sector == value
+            by_id[members] = bool(np.all(orbit_id[members] != MISSING_ORBIT))
+    step = np.diff(time) > gap_days
+    if orbit_id is not None:
+        step |= by_id[1:] & by_id[:-1] & (np.diff(orbit_id) != 0)
+    step |= np.diff(sector) != 0
+    return np.concatenate([[0], np.cumsum(step)]).astype(int)
+
+
+def background_excursions(
+    lc: StarLightCurve, usable: np.ndarray, k: float, margin_days: float = 0.0
+) -> np.ndarray:
+    """Return the cadences whose background is more than k robust sigma above its segment median.
+
+    A segment is one product in one sector. The median and the robust sigma
+    (``MAD_TO_SIGMA`` x MAD) come from the ``usable`` cadences with a finite
+    background; a segment without background (NaN, products without the
+    column) or with zero spread is not masked (``[masks] background_k``).
+    Cadences of the segment within ``margin_days`` of an excursion cadence are
+    masked too (``background_margin_hours``).
+    """
+    out = np.zeros(lc.time.size, dtype=bool)
+    if lc.background is None:
+        return out
+    finite = np.isfinite(lc.background)
+    for value in np.unique(lc.sector):
+        members = lc.sector == value
+        use = members & usable & finite
+        if not use.any():
+            continue
+        values = lc.background[use]
+        median = float(np.median(values))
+        sigma = MAD_TO_SIGMA * float(np.median(np.abs(values - median)))
+        if sigma <= 0:
+            continue
+        hit = members & finite & (lc.background > median + k * sigma)
+        if margin_days > 0 and hit.any():
+            idx = np.flatnonzero(members)
+            times = np.sort(lc.time[hit])
+            pos = np.clip(np.searchsorted(times, lc.time[idx]), 1, times.size) - 1
+            nearest = np.minimum(
+                np.abs(lc.time[idx] - times[pos]),
+                np.abs(lc.time[idx] - times[np.minimum(pos + 1, times.size - 1)]),
+            )
+            hit[idx[nearest <= margin_days]] = True
+        out |= hit
+    return out
 
 
 def isolated_outliers(
@@ -95,6 +166,12 @@ def nonpositive_segments(lc: StarLightCurve, good: np.ndarray, limit: float) -> 
     return out
 
 
+def quality_mask(lc: StarLightCurve, cfg: Mapping[str, Any]) -> np.ndarray:
+    """Return the cadences with a bad quality bit of their product (``[masks] bad_bits``)."""
+    bad_bits = np.array([int(cfg["bad_bits"].get(str(p), 0)) for p in lc.product], dtype=np.int64)
+    return np.asarray((lc.quality & bad_bits) != 0)
+
+
 def build_masks(
     lc: StarLightCurve,
     cfg: Mapping[str, Any],
@@ -116,8 +193,7 @@ def build_masks(
         on (``golge.search.veto``); none when None.
     """
     n = lc.time.size
-    bad_bits = np.array([int(cfg["bad_bits"].get(str(p), 0)) for p in lc.product], dtype=np.int64)
-    quality = (lc.quality & bad_bits) != 0
+    quality = quality_mask(lc, cfg)
 
     dump = (lc.quality & int(cfg["dump_bit"])) != 0
     near_dump = np.zeros(n, dtype=bool)
@@ -125,7 +201,7 @@ def build_masks(
     for t in lc.time[dump]:
         near_dump |= np.abs(lc.time - t) <= buffer
 
-    orbit = orbit_ids(lc.time, float(cfg["orbit_gap_days"]))
+    orbit = orbit_numbers(lc.time, lc.sector, lc.orbit_id, float(cfg["orbit_gap_days"]))
     trim_cfg = cfg["edge_trim_hours"]
     edge = np.zeros(n, dtype=bool)
     for index in np.unique(orbit):
@@ -137,11 +213,21 @@ def build_masks(
         edge |= members & ((lc.time < start + trim) | (lc.time > stop - trim))
 
     finite = ~np.isfinite(lc.flux)
+    background = (
+        background_excursions(
+            lc,
+            ~quality,
+            float(cfg["background_k"]),
+            float(cfg["background_margin_hours"]) / HOURS_PER_DAY,
+        )
+        if bool(cfg["background_mask"])
+        else np.zeros(n, dtype=bool)
+    )
     vetoed = np.zeros(n, dtype=bool)
     for sector, intervals in (veto or {}).items():
         members = lc.sector == sector
         vetoed[members] = in_intervals(lc.time[members], intervals)
-    before = ~(quality | near_dump | edge | finite | vetoed)
+    before = ~(quality | near_dump | edge | finite | background | vetoed)
     outlier = (
         isolated_outliers(lc.flux, lc.sector, before, outlier_cfg)
         if outlier_cfg is not None
@@ -154,6 +240,7 @@ def build_masks(
         "quality": float(quality.sum() / denominator),
         "momentum_dump": float(near_dump.sum() / denominator),
         "orbit_edge": float(edge.sum() / denominator),
+        "background": float(background.sum() / denominator),
         "non_finite": float(finite.sum() / denominator),
         "veto": float(vetoed.sum() / denominator),
         "outlier": float(outlier.sum() / denominator),
