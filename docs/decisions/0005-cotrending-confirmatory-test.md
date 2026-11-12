@@ -92,6 +92,10 @@ The same test stars and sectors are searched with cotrending off and on.
 - That median must be at most 0.05 at every duration.
 - A CCD-sector above the limit is not cotrended and is flagged. Its stars stay uncotrended in the on arm too, so the on arm is the pipeline as it would be adopted.
 - If more than a third of the CCD-sectors fail, the test fails.
+- **Retention not measurable** (operator decision, 2026-11-13, before the field list was committed). A CCD-sector where the retention study records no injection is "retention not measurable": no retention star has enough usable cadences (the study needs 1,000; B recorded none in its 30-min Sectors 9 and 17).
+  - It is not cotrended and is flagged, and its stars are searched uncotrended in both arms.
+  - It is not a retention failure: it is left out of both the numerator and the denominator of the one-third limit.
+  - If more than half of all the test's CCD-sectors are not measurable, the test stops after the retention step, before any null search, and is reported as "inconclusive on retention".
 - The pooled loss is reported, not gated.
 
 **(b) Single events at SNR 20.**
@@ -113,7 +117,7 @@ The same test stars and sectors are searched with cotrending off and on.
 **Outcome:**
 - **Pass:** cotrending is adopted with this configuration. Flagged CCD-sectors stay uncotrended, and P3.0d runs with it.
 - **Fail:** the fallback is P3b TGLC re-extraction (ADR 0003 b). No rule is loosened after the fact.
-- **Inconclusive:** reported for the operator's decision; nothing is adopted.
+- **Inconclusive** (both strata of (b), or retention not measurable in more than half of the CCD-sectors): reported for the operator's decision; nothing is adopted.
 
 ### Sample-size argument
 
