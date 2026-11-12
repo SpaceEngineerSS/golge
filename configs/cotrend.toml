@@ -193,3 +193,95 @@ enabled = false
 products = ["QLP"]
 bases_campaign = "cotrend"
 bases_dir = "bases"
+
+[confirm]
+# ADR 0005, confirmatory test of ensemble cotrending on held-out QLP stars.
+# Every value here was fixed on 2026-11-13, before any light curve for the
+# test was downloaded. Outputs in <data>/campaigns/cotrend/<directory>.
+directory = "confirm"
+seed = 20261113
+# Configuration under test: SysRem with k = 9, the method and k of the B
+# study by the stage 1 rules (ADR 0004, B results).
+method = "sysrem"
+k = 9
+# Basis: every QLP star confirmed on the CCD-sector (light-curve header), no
+# magnitude cut (as stage 1 and B), campaign, earlier-study, test and
+# retention stars excluded, at most basis_cap drawn at random. B showed
+# held-out beta still falling at 480 stars (no size converges), so the cap is
+# a cost choice: 1.25 x B's 480-star reference (operator decision). Fewer
+# than basis_min available: no basis, flagged, searched uncotrended in both
+# arms (the ADR 0004 outcome-2 floor).
+basis_cap = 600
+basis_min = 200
+# Candidates per CCD-sector come from a QLP cone around the field centre.
+# 2 deg holds about 3,000 QLP stars per sector at the median density of the
+# diagnostic cones (1,794 in 1.5 deg), enough for 600 + 60 + test stars when
+# about 80 % fall on the CCD (stage 1 field cones). The CCD of each candidate
+# comes from its light-curve header, looked up in batches of lookup_factor
+# times the stars still missing (golge.cotrend.stage2.find_stars).
+cone_radius_deg = 2.0
+lookup_factor = 1.25
+# Retention per CCD-sector: retention_stars labelled-synthetic injections per
+# duration ([study] retention_hours, injected_depth), in stars of the
+# CCD-sector that are in no basis and are not test stars. With 60 the median
+# paired loss has an SE of about 0.6-0.9 % at 24-40 h (B: SE 1.1-1.6 % with 20).
+# A CCD-sector whose median paired loss (detrend only minus cotrended,
+# unmasked fit) exceeds max_retention_loss at any duration is not cotrended
+# and is flagged; more than max_failed_fraction of CCD-sectors failing fails
+# the test.
+retention_stars = 60
+max_retention_loss = 0.05
+max_failed_fraction = 0.3333
+# Test stars: per group, drawn with the seed; half in each Tmag bin (header
+# TESSMAG), the campaign's QLP bins (pilot QLP stars span Tmag 10.5-13.4).
+# A test star needs QLP light curves on the listed CCD-sectors of its field
+# in at least min_seasons different years (so it can form duos). Fewer
+# eligible stars than asked: all are taken and the shortfall is reported.
+test_tmag_bins = [10.0, 12.0, 13.5]
+min_seasons = 2
+test_stars_cvz = 40
+test_stars_field = 20
+# Field rule (golge.cotrend.confirm, scripts/p3_confirm_fields.py), metadata
+# only (TESScut sector lists, MAST QLP observation counts).
+# CVZ groups: the CCD-sectors on which TESScut puts the field centre on
+# cvz_camera / cvz_ccd; cvz_per_year of them from the earliest and from the
+# latest observing year of that list. At both poles TESScut lists only
+# Sector 56 and later at these centres (2026-11-13), so the CVZ pairs are
+# years apart, not photometry eras.
+cvz_camera = 4
+cvz_ccd = 2
+cvz_per_year = 3
+# Non-CVZ fields: centres drawn uniformly on the sky within the ecliptic
+# latitude band, kept when at least min_separation_deg from every stage 1
+# field centre and pilot star, observed at the centre in a sector before and
+# one from era_sector on (QLP FIPHOT and the later photometry), and holding
+# at least min_qlp_stars QLP observations within cone_radius_deg in each
+# chosen sector. One sector per era is drawn per field.
+n_fields = 6
+ecliptic_lat_min_deg = 15.0
+ecliptic_lat_max_deg = 60.0
+min_separation_deg = 5.0
+era_sector = 56
+min_qlp_stars = 1000
+max_field_draws = 200
+# Within each choice, CCD-sectors of no pilot star and not in the stage 1 or
+# B samples come first, then those of no pilot star, then any.
+
+[confirm.gate]
+# Acceptance of ADR 0005, fixed before any download. Null families,
+# realizations, bootstrap and seed are those of configs/search.toml [far]
+# (the Phase 2 settings). Rates are per star-equivalent; the adopted rate of
+# an arm is the larger of the two families.
+# (b) Single events at single_snr: the on-arm upper 95 % star-bootstrap bound
+# below the off-arm lower bound, on all test stars and on the stars outside
+# excluded_group. A stratum whose off-arm lower bound is zero, or whose
+# off-arm rate is at or below [far] target_per_star, is "inconclusive: no
+# false-alarm rate to remove" and cannot fail (b); both strata inconclusive
+# makes the verdict inconclusive (operator decisions, 2026-11-13).
+single_snr = 20.0
+excluded_group = "south_cvz"
+# (c) QLP-QLP duos at each duo_snr: the on-arm rate at most the off-arm upper
+# 95 % bootstrap bound; zero in both arms passes.
+duo_snr = [12.0, 20.0]
+# Reported, not gated.
+report_snr = [12.0, 20.0, 40.0]
