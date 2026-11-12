@@ -238,7 +238,10 @@ lookup_factor = 1.25
 # field list was committed).
 retention_stars = 60
 max_retention_loss = 0.05
-max_failed_fraction = 0.3333
+# ADR 0005 fails the test on more than a third; 0.3333 (as first committed)
+# would also fail exactly a third (for example 1 of 3), so the value sits just
+# above 1/3 (corrected 2026-11-13, before the field list and any download).
+max_failed_fraction = 0.33334
 max_not_measurable_fraction = 0.5
 # Test stars: per group, drawn with the seed; half in each Tmag bin (header
 # TESSMAG), the campaign's QLP bins (pilot QLP stars span Tmag 10.5-13.4).
