@@ -207,15 +207,20 @@ def fetch_sample(sample: pd.DataFrame, pause_s: float, threads: int = 1) -> pd.D
     return out
 
 
-HEADER_COLUMNS = ["tic_id", "sector", "camera", "ccd", "obsid"]
+HEADER_COLUMNS = ["tic_id", "sector", "camera", "ccd", "obsid", "tmag"]
 
 
-def _header_placement(path: str) -> tuple[int, int, int, int]:
-    """Return (TICID, SECTOR, CAMERA, CCD) from a QLP light curve's primary header."""
+def _header_placement(path: str) -> tuple[int, int, int, int, float]:
+    """Return (TICID, SECTOR, CAMERA, CCD, TESSMAG) from a QLP light curve's primary header.
+
+    TESSMAG is NaN when the header lacks it.
+    """
     from astropy.io import fits  # noqa: PLC0415
 
     header = fits.getheader(path, 0)
-    return (int(header["TICID"]), int(header["SECTOR"]), int(header["CAMERA"]), int(header["CCD"]))
+    tmag = float(header.get("TESSMAG", float("nan")))
+    placement = (int(header["TICID"]), int(header["SECTOR"]), int(header["CAMERA"]))
+    return (*placement, int(header["CCD"]), tmag)
 
 
 def header_ccds(rows: pd.DataFrame, path: Path, pause_s: float, threads: int = 1) -> pd.DataFrame:
@@ -226,7 +231,8 @@ def header_ccds(rows: pd.DataFrame, path: Path, pause_s: float, threads: int = 1
     header gives the CCD QLP extracted it on; this replaces the TESScut
     lookup of ``lookup_ccds`` (identical on all 9,056 stage 1 sample files,
     2026-11-04). Observations without a light curve get camera = ccd = -1.
-    Results are appended to ``path``, so the step resumes.
+    Results are appended to ``path``, so the step resumes; the table also
+    keeps each header's TESSMAG (ADR 0005 test stars are binned by it).
     """
     done = pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=HEADER_COLUMNS)
     seen = set(done["obsid"].astype(str)) if len(done) else set()
@@ -242,8 +248,9 @@ def header_ccds(rows: pd.DataFrame, path: Path, pause_s: float, threads: int = 1
         ):
             obsid = str(raw_obsid)
             camera = ccd = -1
+            tmag = float("nan")
             if obsid in files:
-                tic, sector, camera, ccd = _header_placement(files[obsid])
+                tic, sector, camera, ccd, tmag = _header_placement(files[obsid])
                 if (tic, sector) != (int(want_tic), int(want_sector)):
                     msg = f"obsid {obsid}: header TIC {tic} sector {sector} != the query's"
                     raise ValueError(msg)
@@ -254,6 +261,7 @@ def header_ccds(rows: pd.DataFrame, path: Path, pause_s: float, threads: int = 1
                     "camera": camera,
                     "ccd": ccd,
                     "obsid": obsid,
+                    "tmag": tmag,
                 }
             )
     table = pd.concat([done, pd.DataFrame(found, columns=HEADER_COLUMNS)], ignore_index=True)
