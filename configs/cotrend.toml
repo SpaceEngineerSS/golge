@@ -229,9 +229,17 @@ lookup_factor = 1.25
 # unmasked fit) exceeds max_retention_loss at any duration is not cotrended
 # and is flagged; more than max_failed_fraction of CCD-sectors failing fails
 # the test.
+# A CCD-sector with no recorded injection (no retention star with the
+# study's 1,000 usable cadences, as B's 30-min Sectors 9 and 17) is "retention
+# not measurable": not cotrended, flagged, and left out of both sides of
+# max_failed_fraction. More than max_not_measurable_fraction of all
+# CCD-sectors not measurable stops the test before the null searches as
+# "inconclusive on retention" (operator decision, 2026-11-13, before the
+# field list was committed).
 retention_stars = 60
 max_retention_loss = 0.05
 max_failed_fraction = 0.3333
+max_not_measurable_fraction = 0.5
 # Test stars: per group, drawn with the seed; half in each Tmag bin (header
 # TESSMAG), the campaign's QLP bins (pilot QLP stars span Tmag 10.5-13.4).
 # A test star needs QLP light curves on the listed CCD-sectors of its field
