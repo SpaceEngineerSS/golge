@@ -10,6 +10,7 @@ from typing import Any
 
 import astropy.units as u
 import numpy as np
+import pandas as pd
 from astropy.coordinates import BarycentricMeanEcliptic, SkyCoord
 
 Key = tuple[int, int, int]
@@ -146,3 +147,299 @@ def draw_fields(
         accepted.append({"name": name, "ra_deg": ra, "dec_deg": dec, "ccd_sectors": keys})
         taken.append((ra, dec))
     return accepted, log
+
+
+def eligible_test_rows(
+    candidates: pd.DataFrame,
+    listed: Mapping[str, Sequence[Key]],
+    year_of: Mapping[int, int],
+    exclude: Iterable[int],
+    min_seasons: int,
+) -> pd.DataFrame:
+    """Return the cone observations of stars that could be test stars.
+
+    ``candidates`` holds tic_id, sector, obsid and field; ``listed`` the
+    CCD-sectors of each field. Kept: observations in a listed sector of the
+    star's field, of stars outside ``exclude`` with such observations in at
+    least ``min_seasons`` different years.
+    """
+    banned = {int(t) for t in exclude}
+    sectors = {(f, int(k[0])) for f, keys in listed.items() for k in keys}
+    keep_row = [
+        (str(f), int(s)) in sectors and int(t) not in banned
+        for f, s, t in zip(
+            candidates["field"], candidates["sector"], candidates["tic_id"], strict=True
+        )
+    ]
+    rows = candidates[keep_row].drop_duplicates(["tic_id", "sector"])
+    years = rows["sector"].map(lambda s: year_of[int(s)])
+    seasons = years.groupby(rows["tic_id"]).nunique()
+    keep = set(seasons[seasons >= min_seasons].index)
+    return rows[rows["tic_id"].isin(keep)].reset_index(drop=True)
+
+
+def _on_listed(placed: pd.DataFrame, keys: Mapping[int, tuple[int, int]]) -> pd.DataFrame:
+    """Return the placements that lie on the listed CCD of their sector."""
+    on = [
+        keys.get(int(s)) == (int(c), int(d))
+        for s, c, d in zip(placed["sector"], placed["camera"], placed["ccd"], strict=True)
+    ]
+    return placed[on]
+
+
+def draw_test_stars(
+    eligible: pd.DataFrame,
+    field: Mapping[str, Any],
+    lookup: Callable[[pd.DataFrame], pd.DataFrame],
+    year_of: Mapping[int, int],
+    cfg: Mapping[str, Any],
+) -> pd.DataFrame:
+    """Return the test-star rows of one field: confirmed star-sectors with their Tmag.
+
+    ``field`` holds name, index, ccd_sectors and n (stars wanted, an equal
+    share per Tmag bin of ``cfg`` ``test_tmag_bins``). Stars are taken in
+    seeded random order and looked up (``lookup`` returns tic_id, sector,
+    camera, ccd and tmag from the light-curve headers) in batches of
+    ``lookup_factor`` times the stars still missing. A star qualifies when its
+    confirmed sectors on the listed CCD-sectors span at least ``min_seasons``
+    years and its median header Tmag falls in a bin that is not yet full.
+    """
+    keys = {int(k[0]): (int(k[1]), int(k[2])) for k in field["ccd_sectors"]}
+    bins = [float(b) for b in cfg["test_tmag_bins"]]
+    quota = int(field["n"]) // (len(bins) - 1)
+    rows = eligible[eligible["field"] == field["name"]]
+    stars = np.array(sorted({int(t) for t in rows["tic_id"]}))
+    rng = np.random.default_rng(int(cfg["seed"]) + int(field["index"]))
+    order = rng.permutation(stars)
+    taken: dict[int, list[int]] = {i: [] for i in range(len(bins) - 1)}
+    found: list[pd.DataFrame] = []
+    start = 0
+    while start < order.size and any(len(v) < quota for v in taken.values()):
+        missing = sum(quota - len(v) for v in taken.values())
+        size = max(1, int(np.ceil(float(cfg["lookup_factor"]) * missing)))
+        batch = order[start : start + size]
+        start += size
+        placed = _on_listed(lookup(rows[rows["tic_id"].isin(set(batch.tolist()))]), keys)
+        for tic in batch:
+            on = placed[placed["tic_id"] == tic]
+            if len({year_of[int(s)] for s in on["sector"]}) < int(cfg["min_seasons"]):
+                continue
+            tmag = float(np.nanmedian(on["tmag"].to_numpy(dtype=float)))
+            slot = int(np.searchsorted(bins, tmag, side="right")) - 1
+            if not np.isfinite(tmag) or slot not in taken or len(taken[slot]) >= quota:
+                continue
+            taken[slot].append(int(tic))
+            found.append(on.assign(field=str(field["name"]), tmag_star=tmag, tmag_bin=slot))
+    columns = ["tic_id", "sector", "camera", "ccd", "tmag", "field", "tmag_star", "tmag_bin"]
+    return pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=columns)
+
+
+def split_roles(chosen: pd.DataFrame, n_retention: int, seed: int) -> pd.DataFrame:
+    """Mark ``n_retention`` random stars per CCD-sector as retention stars, the rest as basis."""
+    rng = np.random.default_rng(seed)
+    parts = []
+    for _, group in chosen.groupby(["sector", "camera", "ccd"], sort=True):
+        ordered = group.sort_values("tic_id").reset_index(drop=True)
+        pick = set(rng.permutation(len(ordered))[:n_retention].tolist())
+        parts.append(
+            ordered.assign(
+                role=["retention" if i in pick else "basis" for i in range(len(ordered))]
+            )
+        )
+    return pd.concat(parts, ignore_index=True) if parts else chosen.assign(role=[])
+
+
+def paired_losses(retention: pd.DataFrame) -> pd.DataFrame:
+    """Return the per-injection paired loss (none minus unmasked) per duration.
+
+    ``retention`` is the table of ``golge.cotrend.study.retention``: for each
+    star and duration the arms none, unmasked and masked, in that order. It
+    is empty (no columns) when no star had enough usable cadences.
+    """
+    if retention.empty:
+        return pd.DataFrame(columns=["duration_hours", "loss", "synthetic"])
+    arms = retention["arm"].to_numpy()
+    triples = (
+        len(arms) % 3 == 0
+        and bool(np.all(arms[0::3] == "none"))
+        and bool(np.all(arms[1::3] == "unmasked"))
+        and bool(np.all(arms[2::3] == "masked"))
+    )
+    if not triples:
+        msg = "retention rows are not in (none, unmasked, masked) triples"
+        raise ValueError(msg)
+    none = retention.iloc[0::3]
+    unmasked = retention.iloc[1::3]
+    return pd.DataFrame(
+        {
+            "duration_hours": none["duration_hours"].to_numpy(dtype=float),
+            "loss": none["retained"].to_numpy(dtype=float)
+            - unmasked["retained"].to_numpy(dtype=float),
+            "synthetic": True,
+        }
+    )
+
+
+def retention_verdict(losses: pd.DataFrame, limit: float) -> dict[str, Any]:
+    """Return the median paired loss per duration and whether each is within ``limit``."""
+    if losses.empty:
+        return {"median_loss": {}, "n_injections": 0, "passed": False}
+    median = losses.groupby("duration_hours")["loss"].median()
+    return {
+        "median_loss": {f"{h:g}": float(v) for h, v in median.items()},
+        "n_injections": len(losses),
+        "passed": bool((median <= limit).all()),
+    }
+
+
+def adopted_rates(
+    curves: Sequence[pd.DataFrame], snrs: Sequence[float], tolerance: float = 1e-6
+) -> dict[float, dict[str, Any]]:
+    """Return, per SNR, the row of the family with the larger rate (the adopted rate)."""
+    both = pd.concat(curves, ignore_index=True)
+    out: dict[float, dict[str, Any]] = {}
+    for snr in snrs:
+        rows = both[(both["threshold"] - float(snr)).abs() < tolerance]
+        row = rows.loc[rows["rate"].idxmax()]
+        out[float(snr)] = {
+            "family": str(row["family"]),
+            "count": int(row["count"]),
+            **{
+                k: float(row[k]) for k in ("rate", "poisson_lo", "poisson_hi", "boot_lo", "boot_hi")
+            },
+        }
+    return out
+
+
+def single_gate(off: Mapping[str, float], on: Mapping[str, float], target: float) -> str:
+    """Return "pass", "fail" or "inconclusive" for one stratum of gate (b).
+
+    Inconclusive ("no false-alarm rate to remove") when the off arm's lower
+    bound is zero or its rate is at or below ``target`` (ADR 0005).
+    """
+    if float(off["boot_lo"]) <= 0.0 or float(off["rate"]) <= target:
+        return "inconclusive"
+    return "pass" if float(on["boot_hi"]) < float(off["boot_lo"]) else "fail"
+
+
+def duo_gate(off: Mapping[str, float], on: Mapping[str, float]) -> bool:
+    """Return whether the on-arm duo rate is at most the off arm's upper bound (gate c)."""
+    if float(off["rate"]) == 0.0 and float(on["rate"]) == 0.0:
+        return True
+    return float(on["rate"]) <= float(off["boot_hi"])
+
+
+def verdict(*, retention_ok: bool, singles: Mapping[str, str], duos: Mapping[float, bool]) -> str:
+    """Return the ADR 0005 verdict: "pass", "fail" or "inconclusive".
+
+    ``singles`` holds the gate (b) result per stratum, ``duos`` the gate (c)
+    result per SNR. A failed gate fails the test; with none failed, both
+    strata inconclusive make the verdict inconclusive.
+    """
+    if not retention_ok or "fail" in singles.values() or not all(duos.values()):
+        return "fail"
+    if all(v == "inconclusive" for v in singles.values()):
+        return "inconclusive"
+    return "pass"
+
+
+def basis_job(job: Mapping[str, Any]) -> dict[str, Any]:
+    """Run the retention test of one CCD-sector and, if it passes, write its basis.
+
+    ``job`` holds the CCD-sector (sector, camera, ccd, tic_id as its ID), the
+    light-curve paths of its basis and retention stars, ``out_dir`` (tables),
+    ``bases_dir`` and ``cfg`` (``[confirm]`` with the ``[study]`` retention
+    settings). Retention: labelled-synthetic transits in the retention stars,
+    against a basis of the basis stars (``golge.cotrend.study.retention``).
+    The basis is written only when the CCD-sector has ``basis_min`` stars and
+    passes the retention limit (ADR 0005, gate a).
+    """
+    import hashlib  # noqa: PLC0415
+    import json  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    from golge.cotrend.apply import save_basis  # noqa: PLC0415
+    from golge.cotrend.basis import residual_matrix  # noqa: PLC0415
+    from golge.cotrend.study import BUILDERS, load_ccd_sector, retention  # noqa: PLC0415
+
+    cfg = job["cfg"]
+    key = (int(job["sector"]), int(job["camera"]), int(job["ccd"]))
+    basis_paths, retention_paths = list(job["basis_paths"]), list(job["retention_paths"])
+    time, flux = load_ccd_sector(basis_paths + retention_paths)
+    build = residual_matrix(list(flux[: len(basis_paths)]))
+    method_k = (str(cfg["method"]), int(cfg["k"]))
+    kept = retention(time, build, flux[len(basis_paths) :], method_k, cfg)
+    out = Path(job["out_dir"])
+    out.mkdir(parents=True, exist_ok=True)
+    name = f"s{key[0]:04d}_c{key[1]}_{key[2]}"
+    kept.assign(sector=key[0], camera=key[1], ccd=key[2]).to_parquet(
+        out / f"{name}_retention.parquet", index=False
+    )
+    result = retention_verdict(paired_losses(kept), float(cfg["max_retention_loss"]))
+    enough = len(basis_paths) >= int(cfg["basis_min"])
+    summary: dict[str, Any] = {
+        "sector": key[0],
+        "camera": key[1],
+        "ccd": key[2],
+        "n_basis": len(basis_paths),
+        "n_retention": len(retention_paths),
+        "enough_stars": enough,
+        "retention": result,
+        "basis": False,
+        "synthetic_injections": True,
+        "config_hash": job["config_hash"],
+        "run_id": job.get("run_id"),
+    }
+    if enough and result["passed"]:
+        stars = ",".join(sorted(Path(p).name for p in basis_paths))
+        save_basis(
+            Path(job["bases_dir"]),
+            key,
+            time,
+            BUILDERS[method_k[0]](build, method_k[1]),
+            {
+                "method": method_k[0],
+                "k": method_k[1],
+                "n_stars": len(basis_paths),
+                "stars_sha256": hashlib.sha256(stars.encode()).hexdigest(),
+            },
+        )
+        summary["basis"] = True
+    (out / f"{name}_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
+
+
+def selection_table(test_rows: pd.DataFrame, candidates: pd.DataFrame) -> pd.DataFrame:
+    """Return the selection table of the test-star campaign.
+
+    One row per test star: position (from the cone), header Tmag and bin,
+    field ("group"), and its confirmed sectors and placements on the listed
+    CCD-sectors, in the columns ``golge.campaign.jobs.search_jobs`` reads.
+    """
+    ra = dict(
+        zip(candidates["tic_id"].astype(int), candidates["ra_deg"].astype(float), strict=False)
+    )
+    dec = dict(
+        zip(candidates["tic_id"].astype(int), candidates["dec_deg"].astype(float), strict=False)
+    )
+    rows = []
+    for tic, group in test_rows.groupby("tic_id"):
+        star = int(str(tic))
+        ordered = group.sort_values("sector")
+        rows.append(
+            {
+                "tic_id": star,
+                "ra_deg": ra[star],
+                "dec_deg": dec[star],
+                "tmag": float(ordered["tmag_star"].iloc[0]),
+                "tmag_bin": int(ordered["tmag_bin"].iloc[0]),
+                "group": str(ordered["field"].iloc[0]),
+                "observed_sectors": [int(s) for s in ordered["sector"]],
+                "observed_ccds": [
+                    [int(s), int(c), int(d)]
+                    for s, c, d in ordered[["sector", "camera", "ccd"]].to_numpy()
+                ],
+                "selected": True,
+            }
+        )
+    return pd.DataFrame(rows)
