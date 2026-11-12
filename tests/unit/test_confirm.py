@@ -15,6 +15,7 @@ from golge.cotrend.confirm import (
     duo_gate,
     eligible_test_rows,
     paired_losses,
+    retention_gate,
     retention_verdict,
     selection_table,
     single_gate,
@@ -142,7 +143,48 @@ def test_retention_is_judged_per_ccd_sector_on_the_median_paired_loss() -> None:
     assert ok["median_loss"]["40"] == pytest.approx(0.049)
     bad = retention_verdict(paired_losses(_retention({40.0: [0.06, 0.07, 0.0]})), 0.05)
     assert not bad["passed"]
-    assert not retention_verdict(paired_losses(_retention({})), 0.05)["passed"]
+    empty = retention_verdict(paired_losses(_retention({})), 0.05)
+    assert not empty["passed"]
+    assert not empty["measurable"]
+
+
+def _report(rows: list[tuple[bool, bool, bool]]) -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {
+                "sector": 60 + i,
+                "camera": 4,
+                "ccd": 2,
+                "enough_stars": e,
+                "retention_measurable": m,
+                "retention_passed": p,
+            }
+            for i, (e, m, p) in enumerate(rows)
+        ]
+    )
+
+
+def test_not_measurable_ccd_sectors_count_on_neither_side_of_the_failure_limit() -> None:
+    cfg = load_config("cotrend")["confirm"]
+    # 3 measured (1 failed, a third) and 3 not measurable: passes.
+    rows = [(True, True, True)] * 2 + [(True, True, False)] + [(True, False, False)] * 3
+    gate = retention_gate(_report(rows), cfg)
+    assert gate["tested"] == 3
+    assert gate["failed_fraction"] == pytest.approx(1 / 3)
+    assert gate["passed"]
+    assert not gate["inconclusive"]
+    assert len(gate["not_measurable"]) == 3
+    # Two of three measured failing: fails.
+    rows = [(True, True, True)] + [(True, True, False)] * 2
+    assert not retention_gate(_report(rows), cfg)["passed"]
+
+
+def test_more_than_half_not_measurable_is_inconclusive() -> None:
+    cfg = load_config("cotrend")["confirm"]
+    rows = [(True, True, True)] * 3 + [(True, False, False)] * 4
+    gate = retention_gate(_report(rows), cfg)
+    assert gate["inconclusive"]
+    assert not gate["passed"]
 
 
 def test_paired_losses_refuse_rows_out_of_order() -> None:

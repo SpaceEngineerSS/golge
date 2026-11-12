@@ -86,8 +86,14 @@ night() {
 
 note "### CHAIN START CONFIRM (repo $(git rev-parse --short HEAD), free disk $(df -h "$data" | awk 'NR==2 {print $4}'))"
 run c01_sample    0     golge cotrend-confirm-sample
-run c02_bases     0     night cotrend-confirm-bases
+# Exit 4: retention not measurable in more than half of the CCD-sectors; the
+# test stops before the null searches, inconclusive on retention (ADR 0005).
+run c02_bases     0,4   night cotrend-confirm-bases
 note "day mode"
+if [ "$(cat "$steps/c02_bases.done")" = "4" ]; then
+    run c06_report 4 uv run --no-sync python scripts/p3_confirm_report.py
+    finish DONE "ADR 0005 verdict: inconclusive on retention (more than half not measurable); no null search run; day mode" 0
+fi
 run c03_flags_off 0     golge cotrend-confirm-flags --arm off
 run c03_flags_on  0     golge cotrend-confirm-flags --arm on
 run c04_far_off   0     night cotrend-confirm-far --arm off

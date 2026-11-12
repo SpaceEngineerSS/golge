@@ -281,14 +281,52 @@ def paired_losses(retention: pd.DataFrame) -> pd.DataFrame:
 
 
 def retention_verdict(losses: pd.DataFrame, limit: float) -> dict[str, Any]:
-    """Return the median paired loss per duration and whether each is within ``limit``."""
+    """Return the median paired loss per duration and whether each is within ``limit``.
+
+    Without any injection the retention is "not measurable" (ADR 0005): not
+    passed, and not counted as a failure either.
+    """
     if losses.empty:
-        return {"median_loss": {}, "n_injections": 0, "passed": False}
+        return {"median_loss": {}, "n_injections": 0, "measurable": False, "passed": False}
     median = losses.groupby("duration_hours")["loss"].median()
     return {
         "median_loss": {f"{h:g}": float(v) for h, v in median.items()},
         "n_injections": len(losses),
+        "measurable": True,
         "passed": bool((median <= limit).all()),
+    }
+
+
+def retention_gate(report: pd.DataFrame, cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Return gate (a) of ADR 0005 from the per-CCD-sector bases report.
+
+    ``report`` has one row per CCD-sector with ``enough_stars``,
+    ``retention_measurable`` and ``retention_passed``. Failures count among
+    the CCD-sectors with enough stars and measurable retention; not
+    measurable ones are on neither side of ``max_failed_fraction``. More than
+    ``max_not_measurable_fraction`` of all CCD-sectors not measurable makes
+    the test inconclusive on retention.
+    """
+    keys = [f"{s}-{c}-{d}" for s, c, d in report[["sector", "camera", "ccd"]].to_numpy()]
+    enough = report["enough_stars"].to_numpy(dtype=bool)
+    measurable = report["retention_measurable"].to_numpy(dtype=bool)
+    passed = report["retention_passed"].to_numpy(dtype=bool)
+    tested = enough & measurable
+    failed = tested & ~passed
+    fraction = float(failed.sum() / tested.sum()) if tested.any() else 1.0
+    not_measurable = enough & ~measurable
+    unmeasured_fraction = float(not_measurable.sum() / len(report)) if len(report) else 1.0
+    inconclusive = unmeasured_fraction > float(cfg["max_not_measurable_fraction"])
+    return {
+        "ccd_sectors": len(report),
+        "tested": int(tested.sum()),
+        "failed": [k for k, f in zip(keys, failed, strict=True) if f],
+        "failed_fraction": fraction,
+        "not_measurable": [k for k, f in zip(keys, not_measurable, strict=True) if f],
+        "not_measurable_fraction": unmeasured_fraction,
+        "too_few_stars": [k for k, e in zip(keys, enough, strict=True) if not e],
+        "inconclusive": inconclusive,
+        "passed": bool(not inconclusive and fraction <= float(cfg["max_failed_fraction"])),
     }
 
 
@@ -385,6 +423,7 @@ def basis_job(job: Mapping[str, Any]) -> dict[str, Any]:
         "n_retention": len(retention_paths),
         "enough_stars": enough,
         "retention": result,
+        "retention_measurable": result["measurable"],
         "basis": False,
         "synthetic_injections": True,
         "config_hash": job["config_hash"],

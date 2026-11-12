@@ -1532,9 +1532,13 @@ def cotrend_confirm_sample_command() -> None:
 @app.command("cotrend-confirm-bases")
 @locked(_cotrend_root)
 def cotrend_confirm_bases_command() -> None:
-    """Run the per-CCD-sector retention test and write the passing bases (ADR 0005, gate a)."""
+    """Run the per-CCD-sector retention test and write the passing bases (ADR 0005, gate a).
+
+    Exit code 4: retention not measurable in more than half of the
+    CCD-sectors (the test stops there, inconclusive on retention).
+    """
     from golge.config import search_config_hash  # noqa: PLC0415
-    from golge.cotrend.confirm import basis_job  # noqa: PLC0415
+    from golge.cotrend.confirm import basis_job, retention_gate  # noqa: PLC0415
 
     out = _confirm_root()
     cotrend = load_config("cotrend")
@@ -1580,6 +1584,7 @@ def cotrend_confirm_bases_command() -> None:
             {
                 **{k: s[k] for k in ("sector", "camera", "ccd", "n_basis", "n_retention")},
                 "enough_stars": s["enough_stars"],
+                "retention_measurable": s["retention"]["measurable"],
                 "retention_passed": s["retention"]["passed"],
                 "basis": s["basis"],
                 **{f"loss_{h}h": v for h, v in s["retention"]["median_loss"].items()},
@@ -1589,6 +1594,14 @@ def cotrend_confirm_bases_command() -> None:
     )
     report.to_parquet(out / "bases_report.parquet", index=False)
     typer.echo(report.round(4).to_string(index=False))
+    gate = retention_gate(report, cfg)
+    typer.echo(
+        f"retention: {len(gate['failed'])} of {gate['tested']} measured CCD-sectors over the "
+        f"limit; {len(gate['not_measurable'])} of {gate['ccd_sectors']} not measurable"
+    )
+    if gate["inconclusive"]:
+        typer.echo("ADR 0005: inconclusive on retention (more than half not measurable)")
+        raise typer.Exit(code=4)
 
 
 def _confirm_jobs(arm: str, step: str, variants: list[str]) -> tuple[Path, list[dict[str, Any]]]:

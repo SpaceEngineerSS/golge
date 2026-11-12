@@ -8,7 +8,10 @@ Reads the two arms of the confirmatory test (``<confirm>/off`` and
 ``configs/cotrend.toml [confirm.gate]`` exactly as ADR 0005 states it:
 
 - (a) retention: CCD-sectors over the per-CCD-sector limit are uncotrended
-  and flagged; more than ``max_failed_fraction`` of them fails the test;
+  and flagged; more than ``max_failed_fraction`` of the measured ones fails
+  the test; CCD-sectors whose retention is not measurable are uncotrended,
+  flagged and counted on neither side, and more than
+  ``max_not_measurable_fraction`` of them makes the test inconclusive;
 - (b) QLP single events at ``single_snr``: the on-arm upper star-bootstrap
   bound below the off-arm lower bound, on all test stars and on the stars
   outside ``excluded_group``; a stratum with no false-alarm rate to remove
@@ -32,7 +35,13 @@ import pandas as pd
 
 from golge.campaign.store import campaign_dir
 from golge.config import load_config
-from golge.cotrend.confirm import adopted_rates, duo_gate, single_gate, verdict
+from golge.cotrend.confirm import (
+    adopted_rates,
+    duo_gate,
+    retention_gate,
+    single_gate,
+    verdict,
+)
 from golge.search.far import rate_curve
 
 EXIT = {"pass": 0, "fail": 3, "inconclusive": 4}
@@ -81,22 +90,11 @@ def _rates(
     return adopted_rates(curves, snrs)
 
 
-def _retention(path: Path, gate_cfg: dict[str, Any]) -> dict[str, Any]:
+def _retention(path: Path, cfg: dict[str, Any]) -> dict[str, Any]:
     report = pd.read_parquet(path)
-    tested = report[report["enough_stars"]]
-    failed = tested[~tested["retention_passed"]]
-    fraction = len(failed) / len(tested) if len(tested) else 1.0
     return {
-        "ccd_sectors": len(report),
-        "with_enough_stars": len(tested),
-        "failed": [f"{s}-{c}-{d}" for s, c, d in failed[["sector", "camera", "ccd"]].to_numpy()],
-        "failed_fraction": fraction,
-        "too_few_stars": [
-            f"{s}-{c}-{d}"
-            for s, c, d in report[~report["enough_stars"]][["sector", "camera", "ccd"]].to_numpy()
-        ],
+        **retention_gate(report, cfg),
         "cotrended": int(report["basis"].sum()),
-        "passed": bool(fraction <= float(gate_cfg["max_failed_fraction"])),
         "per_ccd_sector": json.loads(report.to_json(orient="records")),
     }
 
@@ -132,6 +130,17 @@ def main() -> None:
     far = search["far"]
     families = list(far["families"])
     out = campaign_dir("cotrend") / str(cfg["directory"])
+    retention = _retention(out / "bases_report.parquet", cfg)
+    if retention["inconclusive"]:
+        stopped = {
+            "adr": "0005",
+            "verdict": "inconclusive",
+            "reason": "retention not measurable in more than half of the CCD-sectors",
+            "gate_a_retention": retention,
+        }
+        (out / "confirm_report.json").write_text(json.dumps(stopped, indent=2), encoding="utf-8")
+        print("ADR 0005 verdict: inconclusive")
+        sys.exit(EXIT["inconclusive"])
     selection = pd.read_parquet(out / "stars" / "selection.parquet")
     group = dict(zip(selection["tic_id"].astype(int), selection["group"].astype(str), strict=True))
     arms = {name: _arm(out / name, families) for name in ("off", "on")}
@@ -163,7 +172,6 @@ def main() -> None:
         }
     duo_rates = {arm: _rates(arms[arm], searched, "duo", report_snr, far) for arm in arms}
     duo_results = {s: duo_gate(duo_rates["off"][s], duo_rates["on"][s]) for s in duo_snrs}
-    retention = _retention(out / "bases_report.parquet", cfg)
     decided = verdict(retention_ok=retention["passed"], singles=single_results, duos=duo_results)
     groups = {
         name: {
