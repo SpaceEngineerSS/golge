@@ -168,7 +168,7 @@ def test_study_parts_match_the_full_study(monkeypatch: pytest.MonkeyPatch) -> No
     pd.testing.assert_frame_equal(second["ladder"], full["ladder"])
 
 
-def test_a_job_switch_cotrends_while_the_configured_switch_is_off(tmp_path: object) -> None:
+def test_a_job_switch_decides_cotrending_whatever_the_configured_switch(tmp_path: object) -> None:
     from pathlib import Path  # noqa: PLC0415
 
     from golge.config import load_config  # noqa: PLC0415
@@ -176,7 +176,6 @@ def test_a_job_switch_cotrends_while_the_configured_switch_is_off(tmp_path: obje
     from golge.search.pipeline import prepare_light_curve  # noqa: PLC0415
     from golge.search.stitch import StarLightCurve  # noqa: PLC0415
 
-    assert load_config("cotrend")["apply"]["enabled"] is False
     directory = Path(str(tmp_path))
     vectors = TRENDS / np.sqrt(np.mean(TRENDS**2, axis=1))[:, None]
     save_basis(directory, (61, 4, 2), TIME, vectors, {"method": "pca", "k": 2})
@@ -196,8 +195,10 @@ def test_a_job_switch_cotrends_while_the_configured_switch_is_off(tmp_path: obje
     )
     detrend_cfg = load_config("detrend")
     base = {"placements": {61: (4, 2)}}
-    _, _, off = prepare_light_curve(lc, base, detrend_cfg)
     switch = {"enabled": True, "products": ["QLP"], "bases_path": str(directory)}
+    _, _, off = prepare_light_curve(
+        lc, {**base, "cotrend_apply": {**switch, "enabled": False}}, detrend_cfg
+    )
     out, _, on = prepare_light_curve(lc, {**base, "cotrend_apply": switch}, detrend_cfg)
     assert off["cotrended"] == []
     assert on["cotrended"] == [61]

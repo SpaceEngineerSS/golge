@@ -11,7 +11,7 @@ import pyarrow.parquet as pq
 
 from golge.data import mast
 from golge.data.cache import fetch_mast_file, fetch_url
-from golge.data.readers import READERS
+from golge.data.readers import READERS, FileProvenance
 from golge.data.schema import POINT_SCHEMA, SEGMENT_SCHEMA
 
 _LOG = logging.getLogger(__name__)
@@ -28,6 +28,36 @@ class FetchResult:
     failures: tuple[str, ...]
     fetch_s: float
     normalise_s: float
+
+
+def write_tables(
+    tic_id: int, downloaded: Sequence[tuple[str, FileProvenance]], out_dir: Path
+) -> tuple[pa.Table, pa.Table, list[str]]:
+    """Read cached light-curve files and write a star's points and segments tables.
+
+    ``downloaded`` holds (product, cached file) pairs as returned by
+    ``golge.data.cache.fetch_mast_file``. Returns the segments table, the
+    points table and the files that could not be read.
+    """
+    points, summaries, failures = [], [], []
+    for product, cached in downloaded:
+        reader = READERS.get(product)
+        if reader is None:
+            failures.append(f"{cached.path.name}: no reader for product {product!r}")
+            continue
+        try:
+            segment = reader(cached)
+        except (KeyError, ValueError, OSError) as exc:
+            failures.append(f"{cached.path.name}: {type(exc).__name__}: {exc}")
+            continue
+        points.append(segment.points())
+        summaries.append(segment.summary())
+    point_table = pa.concat_tables(points) if points else POINT_SCHEMA.empty_table()
+    segment_table = pa.concat_tables(summaries) if summaries else SEGMENT_SCHEMA.empty_table()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pq.write_table(point_table, out_dir / f"tic{tic_id}_points.parquet")
+    pq.write_table(segment_table, out_dir / f"tic{tic_id}_segments.parquet")
+    return segment_table, point_table, failures
 
 
 def fetch_star(
@@ -60,24 +90,7 @@ def fetch_star(
         downloaded.append((product, fetch_url(product, url)))
     fetched = time.perf_counter()
 
-    points, summaries, failures = [], [], []
-    for product, cached in downloaded:
-        reader = READERS.get(product)
-        if reader is None:
-            failures.append(f"{cached.path.name}: no reader for product {product!r}")
-            continue
-        try:
-            segment = reader(cached)
-        except (KeyError, ValueError, OSError) as exc:
-            failures.append(f"{cached.path.name}: {type(exc).__name__}: {exc}")
-            continue
-        points.append(segment.points())
-        summaries.append(segment.summary())
-    point_table = pa.concat_tables(points) if points else POINT_SCHEMA.empty_table()
-    segment_table = pa.concat_tables(summaries) if summaries else SEGMENT_SCHEMA.empty_table()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    pq.write_table(point_table, out_dir / f"tic{tic_id}_points.parquet")
-    pq.write_table(segment_table, out_dir / f"tic{tic_id}_segments.parquet")
+    segment_table, point_table, failures = write_tables(tic_id, downloaded, out_dir)
     done = time.perf_counter()
     for failure in failures:
         _LOG.warning("TIC %d: %s", tic_id, failure)

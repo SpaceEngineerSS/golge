@@ -293,6 +293,9 @@ def match_gaia(
 @locked(_pilot_root)
 def reingest(
     *,
+    campaign: Annotated[
+        str | None, typer.Option(help="Campaign name; default the pilot sample.")
+    ] = None,
     out_dir: Annotated[
         Path | None,
         typer.Option(help="Write here instead of replacing <campaign>/lightcurves."),
@@ -306,7 +309,7 @@ def reingest(
     """
     from golge.campaign.fetch import reingest_star  # noqa: PLC0415
 
-    root = campaign_dir(load_config("selection")["sample"]["name"])
+    root = campaign_dir(campaign or load_config("selection")["sample"]["name"])
     src = root / "lightcurves"
     out = out_dir or src
     record_run(root, "reingest" + (f" --out-dir {out}" if out_dir else ""))
@@ -665,22 +668,33 @@ def far_command(
         jobs = search_jobs(root, _selected(root), families, step="far")
         if diagnostic is not None:
             jobs = _diagnostic_jobs(_qlp_jobs(root, jobs), diagnostic)
-        for job in jobs:
-            family = str(job["variant"])
-            job["out_dir"] = str(out / "far" / family)
-            job["seed"] = int(job["seed"]) + 7919 * families.index(family)
-            job["realizations"] = int(far_cfg["realizations"])
-            job["periodic_realizations"] = int(far_cfg["periodic_realizations"])
-        outcomes = run_jobs(
-            far_star,
-            jobs,
-            out / "manifest.duckdb",
-            _workers(),
-            attempt_id=CURRENT_RUN_ID.get(),
-        )
-        failed = [o for o in outcomes if o["status"] != "done"]
-        typer.echo(f"{len(jobs)} jobs, {len(outcomes)} run now, {len(failed)} failed")
-    _far_report(out, families, diagnostic=diagnostic is not None)
+        _run_far(jobs, out, far_cfg, far_star)
+    _far_report(out, families, label="diagnostic" if diagnostic is not None else None)
+
+
+def _run_far(
+    jobs: list[dict[str, Any]],
+    out: Path,
+    far_cfg: dict[str, Any],
+    far_star: Callable[[Any], dict[str, Any]],
+) -> None:
+    """Run null-search jobs (one per star and family) into ``out/far/<family>``."""
+    families = list(far_cfg["families"])
+    for job in jobs:
+        family = str(job["variant"])
+        job["out_dir"] = str(out / "far" / family)
+        job["seed"] = int(job["seed"]) + 7919 * families.index(family)
+        job["realizations"] = int(far_cfg["realizations"])
+        job["periodic_realizations"] = int(far_cfg["periodic_realizations"])
+    outcomes = run_jobs(
+        far_star,
+        jobs,
+        out / "manifest.duckdb",
+        _workers(),
+        attempt_id=CURRENT_RUN_ID.get(),
+    )
+    failed = [o for o in outcomes if o["status"] != "done"]
+    typer.echo(f"{len(jobs)} jobs, {len(outcomes)} run now, {len(failed)} failed")
 
 
 def _far_frames(root: Path, family: str, suffix: str) -> pd.DataFrame:
@@ -692,14 +706,16 @@ def _far_frames(root: Path, family: str, suffix: str) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["tic_id"])
 
 
-def _write_far(root: Path, frames: dict[str, pd.DataFrame], *, diagnostic: bool) -> None:
+def _write_far(root: Path, frames: dict[str, pd.DataFrame], *, label: str | None) -> None:
     for name, frame in frames.items():
-        labelled = frame.assign(diagnostic=True) if diagnostic else frame
+        labelled = frame.assign(**{label: True}) if label else frame
         labelled.to_parquet(root / f"{name}.parquet", index=False)
         digest = hashlib.sha256((root / f"{name}.parquet").read_bytes()).hexdigest()
         typer.echo(f"{name}.parquet sha256 {digest}")
-    if diagnostic:
+    if label == "diagnostic":
         typer.echo("DIAGNOSTIC (ADR 0004): no acceptance decision, no threshold from these curves")
+    elif label == "confirm":
+        typer.echo("ADR 0005 confirmatory arm: judged by scripts/p3_confirm_report.py only")
 
 
 def _check_far(root: Path, families: list[str]) -> None:
@@ -709,7 +725,7 @@ def _check_far(root: Path, families: list[str]) -> None:
     typer.echo(f"consistency: {digest[:12]}, run {run_id} (overrides: configs/run_overrides.toml)")
 
 
-def _far_report(root: Path, families: list[str], *, diagnostic: bool = False) -> None:
+def _far_report(root: Path, families: list[str], *, label: str | None = None) -> None:
     from golge.search.far import (  # noqa: PLC0415
         duo_pairs,
         product_targets,
@@ -785,7 +801,7 @@ def _far_report(root: Path, families: list[str], *, diagnostic: bool = False) ->
     _write_far(
         root,
         {"far_single": single, "far_periodic": periodic, "far_duo": duo},
-        diagnostic=diagnostic,
+        label=label,
     )
     typer.echo(f"per-product single-event target {target:.5f} per star-equivalent")
     for product, threshold in chosen.items():
@@ -880,6 +896,17 @@ def star_flags_command(
     ] = None,
 ) -> None:
     """Flag pilot stars whose residuals correlate with other stars on the same CCD."""
+    root = campaign_dir(load_config("selection")["sample"]["name"])
+    out = root if diagnostic is None else _diagnostic_root(diagnostic)
+    record_run(out, "star-flags" + (f" --diagnostic {diagnostic}" if diagnostic else ""))
+    jobs = search_jobs(root, _selected(root), ["observed"], step="flags")
+    if diagnostic is not None:
+        jobs = _diagnostic_jobs(jobs, diagnostic)
+    _star_flags(root, out, jobs, "diagnostic" if diagnostic is not None else None)
+
+
+def _star_flags(root: Path, out: Path, jobs: list[dict[str, Any]], label: str | None) -> None:
+    """Compute the cross-star correlations and flags of a campaign's stars into ``out``."""
     from golge.detrend.biweight import detrend  # noqa: PLC0415
     from golge.search.flags import binned, sector_correlations, star_flags  # noqa: PLC0415
     from golge.search.pipeline import (  # noqa: PLC0415
@@ -890,19 +917,12 @@ def star_flags_command(
     )
     from golge.search.stitch import load_star  # noqa: PLC0415
 
-    root = campaign_dir(load_config("selection")["sample"]["name"])
     cfg = load_config("search")["cross_star"]
     detrend_cfg = load_config("detrend")
     priority = load_config("search")["stitch"]["priority"]
-    out = root if diagnostic is None else _diagnostic_root(diagnostic)
-    record_run(out, "star-flags" + (f" --diagnostic {diagnostic}" if diagnostic else ""))
     selected = _selected(root)
     series: dict[tuple[int, int], pd.Series] = {}
     placement: dict[tuple[int, int], tuple[int, int]] = {}
-    tested: set[int] = set()
-    jobs = search_jobs(root, selected, ["observed"], step="flags")
-    if diagnostic is not None:
-        jobs = _diagnostic_jobs(jobs, diagnostic)
     for job in jobs:
         tic = int(job["tic_id"])
         # The same cleaning and (when enabled) cotrending as the search.
@@ -926,16 +946,16 @@ def star_flags_command(
     )
     tested = {int(t) for t in correlations["tic_id"]}
     flags = star_flags(correlations, sorted(tested), cfg)
-    if diagnostic is not None:
-        typer.echo("DIAGNOSTIC (ADR 0004): not a recalibration of the cross-star flag")
-        correlations = correlations.assign(diagnostic=True)
-        flags = flags.assign(diagnostic=True)
+    if label is not None:
+        typer.echo(f"{label}: not a recalibration of the cross-star flag")
+        correlations = correlations.assign(**{label: True})
+        flags = flags.assign(**{label: True})
     correlations.to_parquet(out / "cross_star_correlations.parquet", index=False)
     flags.to_parquet(out / "star_flags.parquet", index=False)
     stars_with_product = len({t for t, _ in series})
     typer.echo(
         f"{stars_with_product} stars with {cfg['products']} data; {len(tested)} share a CCD "
-        f"with another pilot star; {int(flags['cross_star_flag'].sum())} flagged"
+        f"with another star of the campaign; {int(flags['cross_star_flag'].sum())} flagged"
     )
     typer.echo(flags.sort_values("max_abs_r", ascending=False).round(3).to_string(index=False))
 
@@ -1361,6 +1381,430 @@ def cotrend_bases_command(
         f"{int(table['basis'].sum())} of {len(table)} CCD-sectors have a basis; "
         f"{int((~table['basis']).sum())} without (too few stars), not cotrended"
     )
+
+
+def _confirm_root() -> Path:
+    """Return the ADR 0005 directory (``<cotrend>/<[confirm] directory>``)."""
+    path = _cotrend_root() / str(load_config("cotrend")["confirm"]["directory"])
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _confirm_fields() -> list[dict[str, Any]]:
+    """Return the pre-registered fields (``fields.json``) with their index and test stars."""
+    cfg = load_config("cotrend")["confirm"]
+    report = json.loads((_confirm_root() / "fields.json").read_text(encoding="utf-8"))
+    fields = []
+    for index, field in enumerate(report["fields"]):
+        cvz = str(field["name"]).endswith("_cvz")
+        fields.append(
+            {
+                **field,
+                "index": index,
+                "ccd_sectors": [tuple(int(v) for v in k) for k in field["ccd_sectors"]],
+                "n": int(cfg["test_stars_cvz"] if cvz else cfg["test_stars_field"]),
+            }
+        )
+    return fields
+
+
+def _ingest_test_stars(rows: pd.DataFrame, out_dir: Path, pause: float) -> None:
+    """Write each test star's tables from the QLP files of its listed CCD-sectors only."""
+    from golge.campaign.fetch import write_tables  # noqa: PLC0415
+    from golge.cotrend.sample import _products, _with_retries  # noqa: PLC0415
+    from golge.data.cache import fetch_mast_file  # noqa: PLC0415
+
+    obsids = list(dict.fromkeys(str(o) for o in rows["obsid"]))
+    files: dict[str, Any] = {}
+    for start in range(0, len(obsids), 200):
+        part = obsids[start : start + 200]
+        products = _with_retries(functools.partial(_products, part))
+        for row in products:
+            files[str(row["obsID"])] = fetch_mast_file(
+                "qlp", str(row["dataURI"]), str(row["productFilename"])
+            )
+        time.sleep(pause)
+    for tic, group in rows.groupby("tic_id"):
+        downloaded = [("QLP", files[str(o)]) for o in group["obsid"] if str(o) in files]
+        write_tables(int(str(tic)), downloaded, out_dir)
+
+
+def _confirm_candidates(fields: list[dict[str, Any]], out: Path) -> tuple[pd.DataFrame, set[int]]:
+    """Return the cone candidates of the ADR 0005 fields and the stars to exclude.
+
+    Excluded: every campaign star and every star of the stage 1 and B samples.
+    """
+    from golge.cotrend.confirm import cone_rows, tile_query  # noqa: PLC0415
+    from golge.cotrend.sample import campaign_tics  # noqa: PLC0415
+
+    cotrend = load_config("cotrend")
+    runtime = load_config("runtime")
+    exclude = campaign_tics([campaign_dir(name) for name in cotrend["sample"]["exclude_campaigns"]])
+    for path in (_cotrend_root() / "sample.parquet", _stage_root("b") / "sample.parquet"):
+        exclude |= {int(t) for t in pd.read_parquet(path, columns=["tic_id"])["tic_id"]}
+    pause = float(runtime["campaign"]["mast_min_interval_s"])
+    frames = []
+    for field in fields:
+        path = out / f"candidates_{field['name']}.parquet"
+        if not path.is_file():
+            # Read as small cached tiles (runtime.toml [cotrend] cone_tile_deg):
+            # the same observations as one cone query, which MAST timed out on.
+            sectors = sorted({k[0] for k in field["ccd_sectors"]})
+            rows = cone_rows(
+                (float(field["ra_deg"]), float(field["dec_deg"])),
+                float(cotrend["confirm"]["cone_radius_deg"]),
+                float(runtime["cotrend"]["cone_tile_deg"]),
+                tile_query(sectors, out / "tiles", pause),
+            )
+            rows.assign(field=str(field["name"])).to_parquet(path, index=False)
+        frames.append(pd.read_parquet(path))
+    return pd.concat(frames, ignore_index=True), exclude
+
+
+@app.command("cotrend-confirm-sample")
+@locked(_cotrend_root)
+def cotrend_confirm_sample_command() -> None:
+    """Draw and fetch the ADR 0005 test, retention and basis stars.
+
+    Test stars first (per field, seeded, Tmag bins from the light-curve
+    headers, at least ``min_seasons`` years on the listed CCD-sectors); then,
+    from the other cone stars, ``basis_cap`` + ``retention_stars`` confirmed
+    stars per listed CCD-sector, split into retention and basis stars. Stars
+    of every campaign and of the stage 1 and B samples are excluded. The test
+    stars' tables (their QLP sectors on the listed CCD-sectors only) go to
+    ``<confirm>/stars``, a campaign directory of its own.
+    """
+    from golge.campaign.jobs import stellar_table  # noqa: PLC0415
+    from golge.cotrend.confirm import (  # noqa: PLC0415
+        draw_test_stars,
+        eligible_test_rows,
+        selection_table,
+        split_roles,
+    )
+    from golge.cotrend.sample import fetch_sample, header_ccds  # noqa: PLC0415
+    from golge.cotrend.stage2 import find_stars  # noqa: PLC0415
+
+    out = _confirm_root()
+    cfg = load_config("cotrend")["confirm"]
+    runtime = load_config("runtime")
+    pause = float(runtime["campaign"]["mast_min_interval_s"])
+    threads = int(runtime["cotrend"]["aws_threads"])
+    record_run(out, "cotrend-confirm-sample")
+    fields = _confirm_fields()
+    year_of = {
+        int(s): int(str(v["start"])[:4]) for s, v in load_config("tess_sectors")["sector"].items()
+    }
+    candidates, exclude = _confirm_candidates(fields, out)
+    lookup_path = out / "ccd_header_lookup.parquet"
+
+    def lookup(rows: pd.DataFrame) -> pd.DataFrame:
+        header_ccds(rows, lookup_path, pause, threads)
+        table = pd.read_parquet(lookup_path)
+        return table[table["obsid"].astype(str).isin(set(rows["obsid"].astype(str)))]
+
+    listed = {str(f["name"]): f["ccd_sectors"] for f in fields}
+    eligible = eligible_test_rows(candidates, listed, year_of, exclude, int(cfg["min_seasons"]))
+    tests = []
+    for field in fields:
+        drawn = draw_test_stars(eligible, field, lookup, year_of, cfg)
+        n = drawn["tic_id"].nunique()
+        tests.append(drawn)
+        typer.echo(f"{field['name']}: {n} of {field['n']} test stars")
+    test_rows = pd.concat(tests, ignore_index=True)
+    test_rows.to_parquet(out / "test_stars.parquet", index=False)
+    test_tics = {int(t) for t in test_rows["tic_id"]}
+    pool = candidates[~candidates["tic_id"].astype(int).isin(exclude | test_tics)]
+    pool = pool.drop_duplicates(["tic_id", "sector"])
+    need = int(cfg["basis_cap"]) + int(cfg["retention_stars"])
+    targets = {k: need for f in fields for k in f["ccd_sectors"]}
+    chosen = find_stars(
+        pool[["tic_id", "ra_deg", "dec_deg", "sector", "obsid"]],
+        targets,
+        lambda rows: lookup(rows)[["tic_id", "sector", "camera", "ccd"]],
+        float(cfg["lookup_factor"]),
+        int(cfg["seed"]),
+    )
+    plan = split_roles(chosen, int(cfg["retention_stars"]), int(cfg["seed"]) + 1)
+    plan.to_parquet(out / "sample_plan.parquet", index=False)
+    sample = fetch_sample(plan, pause, threads)
+    sample.to_parquet(out / "sample.parquet", index=False)
+    stars = out / "stars"
+    _ingest_test_stars(test_rows, stars / "lightcurves", pause)
+    selection_table(test_rows, candidates).to_parquet(stars / "selection.parquet", index=False)
+    stellar_table(stars, sorted(test_tics))
+    sizes = plan.pivot_table(
+        index=["sector", "camera", "ccd"], columns="role", values="tic_id", aggfunc="count"
+    )
+    typer.echo(sizes.to_string())
+    typer.echo(
+        f"{len(test_tics)} test stars, {len(test_rows)} test star-sectors; "
+        f"{int(sample['path'].isna().sum())} basis or retention files missing"
+    )
+
+
+@app.command("cotrend-confirm-bases")
+@locked(_cotrend_root)
+def cotrend_confirm_bases_command() -> None:
+    """Run the per-CCD-sector retention test and write the passing bases (ADR 0005, gate a).
+
+    Exit code 4: retention not measurable in more than half of the
+    CCD-sectors (the test stops there, inconclusive on retention).
+    """
+    from golge.cotrend.confirm import retention_gate  # noqa: PLC0415
+
+    out = _confirm_root()
+    record_run(out, "cotrend-confirm-bases")
+    cotrend = load_config("cotrend")
+    cfg = {**cotrend["study"], **cotrend["confirm"]}
+    report = _bases_with_retention(out, out / "bases", "confirm-bases")
+    gate = retention_gate(report, cfg)
+    typer.echo(
+        f"retention: {len(gate['failed'])} of {gate['tested']} measured CCD-sectors over the "
+        f"limit; {len(gate['not_measurable'])} of {gate['ccd_sectors']} not measurable"
+    )
+    if gate["inconclusive"]:
+        typer.echo("ADR 0005: inconclusive on retention (more than half not measurable)")
+        raise typer.Exit(code=4)
+
+
+def _bases_with_retention(work: Path, bases_dir: Path, step: str) -> pd.DataFrame:
+    """Run the ADR 0005 per-CCD-sector retention test and write the passing bases.
+
+    ``work/sample.parquet`` holds the basis and retention stars (role) with
+    their file paths; tables go to ``work/retention``, the report to
+    ``work/bases_report.parquet`` and the bases to ``bases_dir``.
+    """
+    from golge.config import search_config_hash  # noqa: PLC0415
+    from golge.cotrend.confirm import basis_job  # noqa: PLC0415
+
+    out = work
+    cotrend = load_config("cotrend")
+    cfg = {**cotrend["study"], **cotrend["confirm"]}
+    sample = pd.read_parquet(out / "sample.parquet").dropna(subset=["path"])
+    digest = search_config_hash()
+    jobs = []
+    for (sector, camera, ccd), group in sample.groupby(["sector", "camera", "ccd"], sort=True):
+        ordered = group.sort_values("tic_id")
+        jobs.append(
+            {
+                "tic_id": int(str(sector)) * 100 + int(str(camera)) * 10 + int(str(ccd)),
+                "sector": int(str(sector)),
+                "camera": int(str(camera)),
+                "ccd": int(str(ccd)),
+                "step": step,
+                "variant": step,
+                "config_hash": digest,
+                "basis_paths": [str(p) for p in ordered[ordered["role"] == "basis"]["path"]],
+                "retention_paths": [
+                    str(p) for p in ordered[ordered["role"] == "retention"]["path"]
+                ],
+                "cfg": cfg,
+                "out_dir": str(out / "retention"),
+                "bases_dir": str(bases_dir),
+                "log_dir": str(out / "logs"),
+            }
+        )
+    outcomes = run_jobs(
+        basis_job, jobs, out / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
+    )
+    failed = [o for o in outcomes if o["status"] != "done"]
+    typer.echo(f"{len(jobs)} CCD-sectors, {len(outcomes)} run now, {len(failed)} failed")
+    if failed:
+        raise typer.Exit(code=1)
+    summaries = [
+        json.loads(p.read_text(encoding="utf-8"))
+        for p in sorted((out / "retention").glob("s*_summary.json"))
+    ]
+    report = pd.DataFrame(
+        [
+            {
+                **{k: s[k] for k in ("sector", "camera", "ccd", "n_basis", "n_retention")},
+                "enough_stars": s["enough_stars"],
+                "retention_measurable": s["retention"]["measurable"],
+                "retention_passed": s["retention"]["passed"],
+                "basis": s["basis"],
+                **{f"loss_{h}h": v for h, v in s["retention"]["median_loss"].items()},
+            }
+            for s in summaries
+        ]
+    )
+    report.to_parquet(out / "bases_report.parquet", index=False)
+    typer.echo(report.round(4).to_string(index=False))
+    return report
+
+
+def _adopt_root() -> Path:
+    path = _cotrend_root() / "adopt"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _require_pass() -> None:
+    """Refuse unless the ADR 0005 report holds the verdict "pass"."""
+    path = _confirm_root() / "confirm_report.json"
+    verdict = json.loads(path.read_text(encoding="utf-8"))["verdict"] if path.is_file() else None
+    if verdict != "pass":
+        typer.echo(f"ADR 0005 verdict is {verdict!r}, not 'pass': cotrending is not adopted")
+        raise typer.Exit(code=3)
+
+
+@app.command("cotrend-adopt-sample")
+@locked(_cotrend_root)
+def cotrend_adopt_sample_command() -> None:
+    """Draw and fetch basis and retention stars for every pilot QLP CCD-sector (ADR 0005).
+
+    Only after ADR 0005 passed. The configuration it confirmed: up to
+    ``basis_cap`` random confirmed stars of the CCD-sector (no magnitude cut,
+    campaign stars excluded) plus ``retention_stars`` retention stars. The
+    candidates are QLP cones around each pilot star (``[stage2]
+    cone_radius_deg``, those of the ADR 0004 diagnostic reused when present);
+    the CCD comes from the light-curve header.
+    """
+    from golge.cotrend.confirm import cone_rows, split_roles, tile_query  # noqa: PLC0415
+    from golge.cotrend.sample import campaign_tics, fetch_sample, header_ccds  # noqa: PLC0415
+    from golge.cotrend.stage2 import find_stars, pilot_ccd_sectors  # noqa: PLC0415
+
+    _require_pass()
+    work = _adopt_root()
+    record_run(work, "cotrend-adopt-sample")
+    cotrend, runtime = load_config("cotrend"), load_config("runtime")
+    cfg = cotrend["confirm"]
+    pause = float(runtime["campaign"]["mast_min_interval_s"])
+    threads = int(runtime["cotrend"]["aws_threads"])
+    pilot = campaign_dir(load_config("selection")["sample"]["name"])
+    stars = _selected(pilot)
+    priority = load_config("search")["stitch"]["priority"]
+    qlp = {int(t): _qlp_sectors(pilot, int(t), priority) for t in stars["tic_id"]}
+    places = pilot_ccd_sectors(stars, qlp)
+    places.to_parquet(work / "pilot_ccd_sectors.parquet", index=False)
+    diagnostic = _cotrend_root() / "diagnostic" / "stage2"
+    frames = []
+    for tic, group in places.groupby("tic_id"):
+        name = f"candidates_tic{int(str(tic))}.parquet"
+        path = work / name
+        if not path.is_file() and (diagnostic / name).is_file():
+            shutil.copy2(diagnostic / name, path)
+        if not path.is_file():
+            rows = cone_rows(
+                (float(group["ra_deg"].iloc[0]), float(group["dec_deg"].iloc[0])),
+                float(cotrend["stage2"]["cone_radius_deg"]),
+                float(runtime["cotrend"]["cone_tile_deg"]),
+                tile_query(sorted({int(s) for s in group["sector"]}), work / "tiles", pause),
+            )
+            rows.assign(field=f"tic{int(str(tic))}").to_parquet(path, index=False)
+        frames.append(pd.read_parquet(path))
+    lookup_path = work / "ccd_header_lookup.parquet"
+    if not lookup_path.is_file() and (diagnostic / "ccd_header_lookup.parquet").is_file():
+        shutil.copy2(diagnostic / "ccd_header_lookup.parquet", lookup_path)
+    exclude = campaign_tics([campaign_dir(n) for n in cotrend["sample"]["exclude_campaigns"]])
+    candidates = pd.concat(frames, ignore_index=True).drop_duplicates(["tic_id", "sector"])
+    candidates = candidates[~candidates["tic_id"].astype(int).isin(exclude)]
+    need = int(cfg["basis_cap"]) + int(cfg["retention_stars"])
+    targets = {
+        (int(a), int(b), int(c)): need
+        for a, b, c in places[["sector", "camera", "ccd"]].drop_duplicates().to_numpy()
+    }
+    chosen = find_stars(
+        candidates[["tic_id", "ra_deg", "dec_deg", "sector", "obsid"]],
+        targets,
+        lambda batch: header_ccds(batch, lookup_path, pause, threads),
+        float(cfg["lookup_factor"]),
+        int(cfg["seed"]),
+    )
+    plan = split_roles(chosen, int(cfg["retention_stars"]), int(cfg["seed"]) + 1)
+    plan.to_parquet(work / "sample_plan.parquet", index=False)
+    sample = fetch_sample(plan, pause, threads)
+    sample.to_parquet(work / "sample.parquet", index=False)
+    sizes = plan.pivot_table(
+        index=["sector", "camera", "ccd"], columns="role", values="tic_id", aggfunc="count"
+    )
+    typer.echo(sizes.to_string())
+    typer.echo(f"{len(targets)} pilot QLP CCD-sectors; {int(sample['path'].isna().sum())} missing")
+
+
+@app.command("cotrend-adopt-bases")
+@locked(_cotrend_root)
+def cotrend_adopt_bases_command() -> None:
+    """Run the per-CCD-sector retention test and write the search bases (ADR 0005 adopted).
+
+    Bases go to the directory the search reads (``[apply] bases_dir``); a
+    CCD-sector with too few stars, unmeasurable retention or a retention loss
+    over the limit gets none and is searched uncotrended (flagged in the report).
+    """
+    _require_pass()
+    work = _adopt_root()
+    record_run(work, "cotrend-adopt-bases")
+    apply_cfg = load_config("cotrend")["apply"]
+    bases = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
+    if bases.is_dir() and any(bases.iterdir()) and not (work / "bases_report.parquet").is_file():
+        typer.echo(f"{bases} already holds files from another run; moved aside, not used")
+        shutil.move(
+            str(bases), str(_cotrend_root() / "stages" / f"bases_before_adopt_{time.time():.0f}")
+        )
+    report = _bases_with_retention(work, bases, "adopt-bases")
+    measurable = report["retention_measurable"].astype(bool)
+    over = int((measurable & ~report["retention_passed"].astype(bool)).sum())
+    typer.echo(
+        f"{int(report['basis'].sum())} of {len(report)} pilot QLP CCD-sectors cotrended; "
+        f"{int((~measurable).sum())} not measurable, {over} over the limit"
+    )
+
+
+def _confirm_jobs(arm: str, step: str, variants: list[str]) -> tuple[Path, list[dict[str, Any]]]:
+    """Return the test-star campaign and its jobs for one ADR 0005 arm.
+
+    As the ADR 0004 diagnostic arms: the cotrending switch travels with the
+    job, and the arm and the bases digest enter the job hash.
+    """
+    from golge.cotrend.apply import bases_digest  # noqa: PLC0415
+
+    if arm not in DIAGNOSTIC_ARMS:
+        msg = f"arm must be one of {DIAGNOSTIC_ARMS}, not {arm!r}"
+        raise typer.BadParameter(msg)
+    stars = _confirm_root() / "stars"
+    jobs = search_jobs(stars, _selected(stars), variants, step=step)
+    bases = _confirm_root() / "bases"
+    digest = bases_digest(bases)
+    switch = {
+        "enabled": arm == "on",
+        "products": list(load_config("cotrend")["apply"]["products"]),
+        "bases_path": str(bases),
+    }
+    tag = f"confirm:{arm}" + (f"|bases:{digest}" if arm == "on" else "")
+    for job in jobs:
+        job["cotrend_apply"] = switch
+        job["config_hash"] = hashlib.sha256(f"{job['config_hash']}|{tag}".encode()).hexdigest()
+    return stars, jobs
+
+
+@app.command("cotrend-confirm-far")
+@locked(_cotrend_root)
+def cotrend_confirm_far_command(
+    *, arm: Annotated[str, typer.Option(help="off or on (ADR 0005 arm).")]
+) -> None:
+    """Search null realizations of the ADR 0005 test stars in one arm."""
+    from golge.search.null import far_star  # noqa: PLC0415
+
+    out = _confirm_root() / arm
+    out.mkdir(parents=True, exist_ok=True)
+    far_cfg = load_config("search")["far"]
+    record_run(out, f"cotrend-confirm-far --arm {arm}")
+    _, jobs = _confirm_jobs(arm, "far", list(far_cfg["families"]))
+    _run_far(jobs, out, far_cfg, far_star)
+    _far_report(out, list(far_cfg["families"]), label="confirm")
+
+
+@app.command("cotrend-confirm-flags")
+@locked(_cotrend_root)
+def cotrend_confirm_flags_command(
+    *, arm: Annotated[str, typer.Option(help="off or on (ADR 0005 arm).")]
+) -> None:
+    """Flag ADR 0005 test stars whose residuals correlate on a CCD (reported, not gated)."""
+    out = _confirm_root() / arm
+    out.mkdir(parents=True, exist_ok=True)
+    record_run(out, f"cotrend-confirm-flags --arm {arm}")
+    stars, jobs = _confirm_jobs(arm, "flags", ["observed"])
+    _star_flags(stars, out, jobs, "confirm")
 
 
 @app.command("benchmark")

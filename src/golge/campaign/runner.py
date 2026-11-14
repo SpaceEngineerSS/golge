@@ -22,6 +22,12 @@ the run starts with more workers and a memory floor; if free memory falls
 below the floor during the run, no new jobs are submitted until
 the running ones finish, and the run continues with the base worker count.
 Running jobs are never killed.
+
+Night mode may start with ``max_workers`` instead of ``workers`` when a
+chain passes the measured peak memory of one worker (``WORKER_PEAK_ENV``, in
+GiB) and ``max_workers`` times that peak plus the floor fits in the free
+memory at the start. Each job's peak working set is appended to
+``<manifest>_memory.jsonl`` so the next step can be given that number.
 """
 
 import logging
@@ -49,6 +55,9 @@ GIB = 2**30
 # Set to "1" by a chain the operator runs in night mode: enables night mode
 # for that process only (configs/runtime.toml [campaign.night_mode]).
 NIGHT_MODE_ENV = "GOLGE_NIGHT_MODE"
+# Measured peak memory of one worker in GiB, set by a chain for a night-mode
+# step (module docstring).
+WORKER_PEAK_ENV = "GOLGE_WORKER_PEAK_GB"
 
 
 def free_memory_gb() -> float:
@@ -75,6 +84,10 @@ def worker_plan(cfg: Mapping[str, Any]) -> WorkerPlan:
         _LOG.info("%.1f GiB free at start: %d workers", free, base)
         return WorkerPlan(base)
     workers = int(high["workers"])
+    peak = os.environ.get(WORKER_PEAK_ENV)
+    most = int(high.get("max_workers", workers))
+    if peak and most > workers and most * float(peak) + float(high["floor_free_gb"]) <= free:
+        workers = most
     _LOG.info(
         "%.1f GiB free at start: %d workers, %d below %.1f GiB",
         free,
@@ -177,6 +190,20 @@ def _record(path: Path, row: Mapping[str, Any]) -> None:
         )
 
 
+def peak_memory_gb() -> float:
+    """Return the peak memory of this process so far in GiB (peak working set on Windows)."""
+    info = psutil.Process().memory_info()
+    return float(getattr(info, "peak_wset", info.rss)) / GIB
+
+
+def _record_memory(manifest: Path, outcome: Mapping[str, Any]) -> None:
+    import json  # noqa: PLC0415
+
+    line = {k: outcome[k] for k in ("tic_id", "step", "variant", "peak_gb", "finished")}
+    with manifest.with_name(f"{manifest.stem}_memory.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(line) + "\n")
+
+
 def run_logged(
     worker: Callable[[Mapping[str, Any]], dict[str, Any]], job: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -202,6 +229,7 @@ def run_logged(
         root.removeHandler(handler)
         handler.close()
     return {
+        "peak_gb": peak_memory_gb(),
         "tic_id": int(job["tic_id"]),
         "step": str(job["step"]),
         "variant": str(job["variant"]),
@@ -280,6 +308,7 @@ def _run_pending(
                 for future in done:
                     outcome = future.result()
                     _record(manifest, outcome)
+                    _record_memory(manifest, outcome)
                     outcomes.append(outcome)
                 if memory_floor and not dropped and limit > memory_floor[0]:
                     free = free_memory_gb()

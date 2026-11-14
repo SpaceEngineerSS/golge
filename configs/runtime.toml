@@ -44,6 +44,11 @@ enabled = false
 workers = 4
 start_min_free_gb = 8.0
 floor_free_gb = 3.0
+# Six workers only when a chain passes the measured peak memory of one worker
+# (golge.campaign.runner.WORKER_PEAK_ENV) and 6 x peak + floor_free_gb fits
+# in the free memory at the start; otherwise the four above (ADR 0005 plan,
+# 2026-11-13: per-worker memory was never measured before).
+max_workers = 6
 
 [cotrend]
 # Parallel TESScut queries for the cotrending sample's CCD lookup. One thread
