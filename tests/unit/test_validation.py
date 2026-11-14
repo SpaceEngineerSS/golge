@@ -215,15 +215,38 @@ def test_evaluate_needs_every_part() -> None:
     assert not low["detection"]["passed"]
 
 
-def _repo(tmp_path: Path) -> Path:
+def _git_env() -> dict[str, str]:
+    """Return the environment without GIT_* variables (a hook exports GIT_DIR)."""
+    import os  # noqa: PLC0415
+
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def _repo(tmp_path: Path, name: str = "repo") -> Path:
+    import shutil  # noqa: PLC0415
     import subprocess  # noqa: PLC0415
 
-    repo = tmp_path / "repo"
+    repo = tmp_path / name
     for sub in ("src", "configs"):
         (repo / sub).mkdir(parents=True)
-        (repo / sub / "a.txt").write_text(sub, encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)  # noqa: S607
+        (repo / sub / "a.txt").write_text(f"{name} {sub}", encoding="utf-8")
+    git = shutil.which("git")
+    assert git is not None
+    subprocess.run([git, "init", "-q"], cwd=repo, check=True, env=_git_env())  # noqa: S603
     return repo
+
+
+def test_tree_hash_ignores_an_inherited_git_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, other = _repo(tmp_path), _repo(tmp_path, "other")
+    before = (other / ".git" / "config").read_text(encoding="utf-8")
+    alone = gate.tree_hash(repo, "src")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(other / ".git" / "index"))
+    assert gate.tree_hash(repo, "src") == alone
+    assert (other / ".git" / "config").read_text(encoding="utf-8") == before
+    assert not (other / ".git" / "index").exists()
 
 
 def test_export_needs_a_passing_record_for_the_current_state(tmp_path: Path) -> None:

@@ -121,7 +121,7 @@ def evaluate(
 
 
 def tree_hash(repo: Path, path: str) -> str:
-    """Return the git tree hash of ``path`` in the working tree (staged and unstaged edits count).
+    """Return the git tree hash of ``path`` in ``repo``'s working tree (edits on disk count).
 
     ``git add`` into a temporary index, then ``git write-tree``, so the hash
     covers the files as they are on disk, not only the last commit.
@@ -136,7 +136,10 @@ def tree_hash(repo: Path, path: str) -> str:
         raise GateError(msg)
 
     with tempfile.TemporaryDirectory() as tmp:
-        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+        # Inherited GIT_* variables (a pre-commit hook exports GIT_DIR and
+        # GIT_INDEX_FILE) would point git at another repository; drop them all.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env["GIT_INDEX_FILE"] = str(Path(tmp) / "index")
         subprocess.run(  # noqa: S603 - fixed git arguments
             [git, "add", "--all", "--", path],
             cwd=repo,
