@@ -5,6 +5,7 @@ sample is selected or frozen.
 """
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -257,3 +258,57 @@ def test_a_changed_state_cannot_reuse_a_fold(tmp_path: Path) -> None:
     assert gate.log_attempt(attempts, 1, {**first, "config_hash": "b"}) == 3
     logged = [json.loads(line) for line in attempts.read_text(encoding="utf-8").splitlines()]
     assert [e["fold"] for e in logged] == [0, 0, 1]
+
+
+def test_injection_jobs_search_as_observed_with_labelled_synthetic_signals(tmp_path: Path) -> None:
+    lc = _lc()
+    cfg = {**CFG["injection"], "periodic_per_star": 3, "duo_per_star": 2, "single_runs_per_star": 2}
+    base = {
+        "tic_id": 7,
+        "variant": "observed",
+        "seed": 1,
+        "out_dir": str(tmp_path / "search" / "observed"),
+    }
+    stars = {7: injection.Star(7, lc.time, 1.4)}
+    jobs = injection.build_jobs([base], stars, cfg, 3.0)
+    assert len(jobs) == 3 + 2 + 2
+    assert len({j["variant"] for j in jobs}) == len(jobs)
+    assert all(j["search_variant"] == "observed" and j["step"] == "injection" for j in jobs)
+    assert all(j["synthetic"] and all(i["synthetic"] for i in j["injections"]) for j in jobs)
+    assert all(Path(j["out_dir"]).parent == tmp_path / "search" / "injection" for j in jobs)
+    assert jobs == injection.build_jobs([base], stars, cfg, 3.0)
+    injected = injection.apply_job_injections(lc, jobs[0])
+    assert injected.synthetic
+    assert np.nanmin(injected.flux) < 1.0
+    assert injection.apply_job_injections(lc, base) is lc
+
+
+def test_recovery_table_marks_each_injection() -> None:
+    inj = injection.Injection(7, "duo", 730.0, 2010.0, 0.05, 0.2, 0.3, (2010.0, 2740.0))
+    job = {"injections": [{**asdict(inj), "epochs": list(inj.epochs)}]}
+    hit = pd.DataFrame([{"kind": "duo", "t0_btjd": 2010.05, "t0_2_btjd": 2740.0}])
+    table = injection.recovery([job], lambda _job: hit, 0.5)
+    assert table["recovered"].tolist() == [True]
+    assert table["synthetic"].all()
+    empty = injection.recovery([job], lambda _job: hit.iloc[0:0], 0.5)
+    assert empty["recovered"].tolist() == [False]
+
+
+def test_single_run_gap_covers_window_and_mask() -> None:
+    detrend_cfg = load_config("detrend")
+    gap = injection.min_gap_days(CFG["injection"], detrend_cfg, 1.5)
+    expected = 2.0 * (
+        float(detrend_cfg["window"]["cap_days"])
+        + float(detrend_cfg["masked"]["width_factor"]) * 1.5
+    )
+    assert gap == pytest.approx(expected)
+
+
+def test_export_refuses_while_the_gate_sample_is_not_frozen() -> None:
+    from typer.testing import CliRunner  # noqa: PLC0415
+
+    from golge.cli import app  # noqa: PLC0415
+
+    result = CliRunner().invoke(app, ["export-candidates"])
+    assert result.exit_code == 3
+    assert "not frozen" in result.output

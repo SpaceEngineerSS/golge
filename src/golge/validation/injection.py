@@ -6,8 +6,9 @@ into the raw normalised flux, before cleaning, cotrending and detrending, so
 the whole pipeline acts on them.
 """
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -214,4 +215,97 @@ def completeness(results: pd.DataFrame, by: Sequence[str]) -> pd.DataFrame:
                 "synthetic": True,
             }
         )
+    return pd.DataFrame(rows)
+
+
+def apply_job_injections(lc: StarLightCurve, job: Mapping[str, Any]) -> StarLightCurve:
+    """Return the light curve with a job's injections (``job["injections"]``) in its raw flux."""
+    payload = job.get("injections") or []
+    if not payload:
+        return lc
+    return inject(lc, [Injection(**{**p, "epochs": tuple(p["epochs"])}) for p in payload])
+
+
+def min_gap_days(
+    cfg: Mapping[str, Any], detrend_cfg: Mapping[str, Any], t14_max_days: float
+) -> float:
+    """Return the minimum separation of single-run events: factor x (window + mask width).
+
+    The window is the detrend window's cap and the mask the masked pass's
+    width for the longest searched duration, so no two events of a run can
+    share a window or a mask.
+    """
+    window = float(detrend_cfg["window"]["cap_days"])
+    mask = float(detrend_cfg["masked"]["width_factor"]) * t14_max_days
+    return float(cfg["single_separation_factor"]) * (window + mask)
+
+
+def build_jobs(
+    base_jobs: Sequence[Mapping[str, Any]],
+    stars: Mapping[int, Star],
+    cfg: Mapping[str, Any],
+    gap_days: float,
+) -> list[dict[str, Any]]:
+    """Return the injection-recovery search jobs (Phase 3 plan P3.2).
+
+    Per star: one job per periodic and per duo injection, and one per single
+    run of up to ``single_events_per_run`` lone events. Each job is the
+    star's observed search job with its own variant label (the manifest key),
+    ``search_variant = "observed"`` (the search itself is unchanged), its
+    injections (labelled synthetic) and its own output directory under the
+    base job's.
+    """
+    jobs = []
+    for base in base_jobs:
+        tic = int(base["tic_id"])
+        star = stars[tic]
+        rng = np.random.default_rng(int(cfg["seed"]) + tic)
+        grid = draw_grid(star, cfg, rng)
+        runs = single_runs(star, cfg, gap_days, rng)
+        labelled: list[tuple[str, list[Injection]]] = [
+            (f"inj-{inj.mode}-{i:02d}", [inj]) for i, inj in enumerate(grid)
+        ]
+        labelled += [(f"inj-single-{r:02d}", run) for r, run in enumerate(runs) if run]
+        for label, injections in labelled:
+            jobs.append(
+                {
+                    **base,
+                    "variant": label,
+                    "search_variant": "observed",
+                    "step": "injection",
+                    "injections": [{**asdict(i), "epochs": list(i.epochs)} for i in injections],
+                    "out_dir": str(Path(str(base["out_dir"])).parent / "injection" / label),
+                    "synthetic": True,
+                }
+            )
+    return jobs
+
+
+def recovery(
+    jobs: Sequence[Mapping[str, Any]],
+    read_tces: Callable[[Mapping[str, Any]], pd.DataFrame],
+    fraction: float,
+) -> pd.DataFrame:
+    """Return one row per injection with whether the job's TCEs recovered it (synthetic).
+
+    ``read_tces(job)`` returns the TCE table the job's search wrote.
+    """
+    rows = []
+    for job in jobs:
+        tces = read_tces(job)
+        for payload in job.get("injections") or []:
+            injection = Injection(**{**payload, "epochs": tuple(payload["epochs"])})
+            rows.append(
+                {
+                    "tic_id": injection.tic_id,
+                    "mode": injection.mode,
+                    "period_days": injection.period_days,
+                    "radius_ratio": injection.radius_ratio,
+                    "impact": injection.impact,
+                    "duration_days": injection.duration_days,
+                    "n_epochs": len(injection.epochs),
+                    "recovered": recovered(injection, tces, fraction),
+                    "synthetic": True,
+                }
+            )
     return pd.DataFrame(rows)
