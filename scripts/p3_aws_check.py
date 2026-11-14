@@ -52,8 +52,8 @@ def local_headers(lookup: pd.DataFrame) -> dict[str, Any]:
     disagree = []
     for r in kept.itertuples(index=False):
         got = _header(str(r.path))
-        if got != (int(r.tic_id), int(r.sector), int(r.camera), int(r.ccd)):
-            disagree.append([int(r.tic_id), int(r.sector), *got])
+        if got != (int(str(r.tic_id)), int(str(r.sector)), int(str(r.camera)), int(str(r.ccd))):
+            disagree.append([int(str(r.tic_id)), int(str(r.sector)), *got])
     _ = lookup
     return {"files": len(kept), "disagree": disagree}
 
@@ -79,7 +79,7 @@ def main() -> None:
         Observations.query_criteria(obsid=list(chosen["obsid"].astype(str)))
     )
     by_obsid = {str(r["obsID"]): (str(r["dataURI"]), str(r["productFilename"])) for r in products}
-    rows = []
+    rows: list[dict[str, Any]] = []
     for r in chosen.itertuples(index=False):
         uri, name = by_obsid[str(r.obsid)]
         found = aws_object(uri, name)
@@ -96,19 +96,25 @@ def main() -> None:
         rows.append(
             {
                 "file": name,
-                "sector": int(r.sector),
+                "sector": int(str(r.sector)),
                 "aws_url": found[0] if found else None,
                 "sha256_aws": hashlib.sha256(aws).hexdigest() if found else None,
                 "sha256_mast": hashlib.sha256(direct).hexdigest(),
                 "identical": bool(found) and aws == direct,
                 "header": list(head),
-                "tesscut": [int(r.tic_id), int(r.sector), int(r.camera), int(r.ccd)],
-                "ccd_agree": head == (int(r.tic_id), int(r.sector), int(r.camera), int(r.ccd)),
+                "tesscut": [
+                    int(str(r.tic_id)),
+                    int(str(r.sector)),
+                    int(str(r.camera)),
+                    int(str(r.ccd)),
+                ],
+                "ccd_agree": head
+                == (int(str(r.tic_id)), int(str(r.sector)), int(str(r.camera)), int(str(r.ccd))),
             }
         )
         print(f"{name}: identical {rows[-1]['identical']}, ccd agree {rows[-1]['ccd_agree']}")
     local = local_headers(lookup)
-    report = {
+    report: dict[str, Any] = {
         "checked_utc": datetime.now(UTC).replace(microsecond=0).isoformat(),
         "seed": seed,
         "aws_vs_mast": {

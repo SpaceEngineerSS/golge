@@ -146,7 +146,7 @@ def check_dynesty() -> str:
         return float(-0.5 * ((x[0] - mean) / sigma) ** 2)
 
     def prior_transform(u: np.ndarray) -> np.ndarray:
-        return (2.0 * u - 1.0) * half_width
+        return np.asarray((2.0 * u - 1.0) * half_width, dtype=float)
 
     sampler = dynesty.NestedSampler(
         loglike, prior_transform, ndim=1, nlive=cfg["nlive"], rstate=np.random.default_rng(1)
