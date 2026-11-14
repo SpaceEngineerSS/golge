@@ -1,9 +1,10 @@
 # Validation gate (ADR 0001, "Validation gate"; Phase 3 plan P3.1-P3.3).
 #
 # Code only so far: nothing here has been applied to real data. The gate
-# sample is frozen after the pipeline-final review; until then the values
-# marked PROVISIONAL are placeholders that the operator sets, and the code
-# refuses to freeze or to run the gate while `provisional = true`.
+# sample is frozen after the pipeline-final review. The code refuses to
+# freeze or to run the gate while `provisional = true`; it stays true until
+# the per-star limb darkening ([limb_darkening]) is wired to its verified
+# source, which the operator requires before the gate (2026-11-15).
 provisional = true
 
 [pool]
@@ -31,7 +32,9 @@ tmag_bins = [10.0, 12.0, 13.5, 14.5, 15.5, 16.0]
 [duo_cases]
 # A confirmed object is a duo test case when its published ephemeris predicts
 # exactly two transits in our light-curve sectors, in different seasons.
-# PROVISIONAL: the minimum count below which this is reported as a limitation.
+# Below min_cases the duo test is reported as a limitation (operator,
+# 2026-11-15): with fewer, the containment fraction's binomial interval is
+# wider than the difference between a working and a failing alias pruning.
 min_cases = 10
 
 [expected_snr]
@@ -68,7 +71,10 @@ dlogz = 0.1
 seed = 20261116
 
 [gate]
-# PROVISIONAL: the minimum detection fraction of expected-detectable objects.
+# Minimum detection fraction of expected-detectable objects (operator,
+# 2026-11-15): objects whose expected SNR clears the threshold should mostly
+# be found; 0.8 leaves room for real losses (gaps, masks, flagged sectors)
+# while still failing a pipeline that misses a large share.
 min_detection_fraction = 0.8
 # Coverage: the fractions with |z| < 1 and |z| < 2 must be consistent with
 # 0.683 and 0.954 (normal distribution) in a two-sided binomial test at
@@ -78,6 +84,25 @@ coverage_alpha = 0.05
 # Bias: |mean z| / (1 / sqrt(n)) below this many standard errors.
 bias_max_sigma = 2.0
 # Duo containment: the fraction of duo test cases whose literature period is
-# in our surviving alias set, against this minimum. PROVISIONAL.
+# in our surviving alias set, against this minimum (operator, 2026-11-15).
+# Timing-tolerant pruning is built to keep the true alias at 0.997 per epoch
+# window (z_conf = 3); 0.9 allows for a few cases with underestimated
+# literature or event timing errors.
 min_duo_containment = 0.9
 parameters = ["period_days", "t0_btjd", "radius_ratio", "duration_days"]
+
+[limb_darkening]
+# Per-star quadratic limb darkening for injections and fits alike (operator,
+# 2026-11-15): Claret (2017), TESS band, from Teff, log g and [Fe/H] of the
+# TIC through the catalog adapter. Reference and table: Claret, A&A 600, A30
+# (2017), VizieR J/A+A/600/A30. UNVERIFIED: CDS refused connections on
+# 2026-11-15, so the citation, the file and its columns are not yet checked
+# and the reader is not written; `provisional` above stays true until they
+# are.
+# [Fe/H] missing in the TIC (frequent) is taken as solar and marked assumed.
+feh_default = 0.0
+# Teff (K) per unit of the interpolation axes, so that a grid step in Teff
+# weighs about like one in log g and [Fe/H]. PROPOSED, for the operator.
+teff_scale = 1000.0
+# Width of the fits' Gaussian priors on u1 and u2. PROPOSED, for the operator.
+prior_sigma = 0.1

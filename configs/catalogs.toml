@@ -22,5 +22,9 @@ release = "8.2"
 columns = [
     "ID", "ra", "dec", "Tmag", "e_Tmag", "Teff", "e_Teff", "lumclass", "objType",
     "disposition", "GAIA", "rad", "e_rad", "mass", "e_mass",
+    # Atmospheric parameters for the gate's per-star limb darkening
+    # (configs/validation.toml [limb_darkening]); names checked on a TIC v8.2
+    # row on 2026-11-15.
+    "logg", "e_logg", "MH", "e_MH",
 ]
 ids_per_query = 400

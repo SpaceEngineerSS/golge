@@ -18,7 +18,19 @@ from golge.search.veto import intervals_for
 
 _LOG = logging.getLogger(__name__)
 
-STELLAR_COLUMNS = ("ID", "rad", "e_rad", "mass", "e_mass", "Teff", "lumclass")
+STELLAR_COLUMNS = (
+    "ID",
+    "rad",
+    "e_rad",
+    "mass",
+    "e_mass",
+    "Teff",
+    "lumclass",
+    "logg",
+    "e_logg",
+    "MH",
+    "e_MH",
+)
 
 
 def stellar_table(root: Path, tic_ids: Sequence[int]) -> pd.DataFrame:
@@ -26,7 +38,10 @@ def stellar_table(root: Path, tic_ids: Sequence[int]) -> pd.DataFrame:
     path = root / "tic_params.parquet"
     if path.is_file():
         cached = pd.read_parquet(path)
-        if set(tic_ids) <= set(cached["ID"].astype(int)):
+        # A cache from before a column was added is refetched.
+        if set(tic_ids) <= set(cached["ID"].astype(int)) and set(STELLAR_COLUMNS) <= set(
+            cached.columns
+        ):
             return cached
     rows = tic_from_config().fetch_by_ids(list(tic_ids)).to_pandas()
     keep = [c for c in STELLAR_COLUMNS if c in rows.columns]

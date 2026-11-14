@@ -165,7 +165,9 @@ prune_n_sigma = 3.0
 # background_margin_hours). For the mask, k = 10 failed only on the cadences
 # it would remove; a flag removes none, and with the 6 h margin k = 10
 # covered 100 % of the pilot null events at SNR >= 20 in excursions
-# (ADR 0004, "Implementation and outcome").
+# (ADR 0004, "Implementation and outcome"). Approved by the operator on
+# 2026-11-15: a vetting flag removes no data, so inclusiveness is right; its
+# use is decided in P4.
 k = 10.0
 margin_hours = 6.0
 

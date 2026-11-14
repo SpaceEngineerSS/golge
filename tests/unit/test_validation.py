@@ -17,6 +17,7 @@ from golge.search.stitch import StarLightCurve
 from golge.validation import gate, injection, sample
 
 CFG = load_config("validation")
+LD = (0.42, 0.21)
 
 
 def _confirmed() -> pd.DataFrame:
@@ -132,7 +133,7 @@ def test_grids_follow_the_data_and_injections_are_labelled_synthetic() -> None:
     lc = _lc()
     rng = np.random.default_rng(2)
     cfg = {**CFG["injection"], "periodic_per_star": 5, "duo_per_star": 5}
-    grid = injection.draw_grid(injection.Star(7, lc.time, 1.4), cfg, rng)
+    grid = injection.draw_grid(injection.Star(7, lc.time, 1.4, LD), cfg, rng)
     assert sum(g.mode == "periodic" for g in grid) == 5
     assert sum(g.mode == "duo" for g in grid) == 5
     assert all(len(g.epochs) == 2 for g in grid if g.mode == "duo")
@@ -149,7 +150,7 @@ def test_single_runs_keep_their_events_apart() -> None:
     lc = _lc()
     cfg = {**CFG["injection"], "single_runs_per_star": 2, "single_events_per_run": 4}
     runs = injection.single_runs(
-        injection.Star(7, lc.time, 1.4), cfg, 3.0, np.random.default_rng(4)
+        injection.Star(7, lc.time, 1.4, LD), cfg, 3.0, np.random.default_rng(4)
     )
     assert len(runs) == 2
     for run in runs:
@@ -166,12 +167,14 @@ def test_duration_follows_density_and_impact() -> None:
 
 
 def test_recovery_matches_events_and_periods_within_tolerance() -> None:
-    inj = injection.Injection(7, "duo", 730.0, 2010.0, 0.05, 0.2, 0.3, (2010.0, 2740.0))
+    inj = injection.Injection(7, "duo", 730.0, 2010.0, 0.05, 0.2, 0.3, (2010.0, 2740.0), *LD)
     hit = pd.DataFrame([{"kind": "single", "t0_btjd": 2010.1, "t0_2_btjd": None}])
     miss = pd.DataFrame([{"kind": "single", "t0_btjd": 2011.0, "t0_2_btjd": None}])
     assert injection.recovered(inj, hit, 0.5)
     assert not injection.recovered(inj, miss, 0.5)
-    periodic = injection.Injection(7, "periodic", 25.0, 2005.0, 0.05, 0.2, 0.2, (2005.0, 2730.0))
+    periodic = injection.Injection(
+        7, "periodic", 25.0, 2005.0, 0.05, 0.2, 0.2, (2005.0, 2730.0), *LD
+    )
     found = pd.DataFrame([{"kind": "periodic", "t0_btjd": 2030.0, "period_days": 25.0}])
     assert injection.recovered(periodic, found, 0.5)
 
@@ -292,7 +295,7 @@ def test_injection_jobs_search_as_observed_with_labelled_synthetic_signals(tmp_p
         "seed": 1,
         "out_dir": str(tmp_path / "search" / "observed"),
     }
-    stars = {7: injection.Star(7, lc.time, 1.4)}
+    stars = {7: injection.Star(7, lc.time, 1.4, LD)}
     jobs = injection.build_jobs([base], stars, cfg, 3.0)
     assert len(jobs) == 3 + 2 + 2
     assert len({j["variant"] for j in jobs}) == len(jobs)
@@ -307,7 +310,7 @@ def test_injection_jobs_search_as_observed_with_labelled_synthetic_signals(tmp_p
 
 
 def test_recovery_table_marks_each_injection() -> None:
-    inj = injection.Injection(7, "duo", 730.0, 2010.0, 0.05, 0.2, 0.3, (2010.0, 2740.0))
+    inj = injection.Injection(7, "duo", 730.0, 2010.0, 0.05, 0.2, 0.3, (2010.0, 2740.0), *LD)
     job = {"injections": [{**asdict(inj), "epochs": list(inj.epochs)}]}
     hit = pd.DataFrame([{"kind": "duo", "t0_btjd": 2010.05, "t0_2_btjd": 2740.0}])
     table = injection.recovery([job], lambda _job: hit, 0.5)

@@ -17,7 +17,7 @@ from astropy.constants import G
 from scipy.stats import beta as beta_dist
 
 from golge.search.stitch import StarLightCurve
-from golge.search.t0_calibration import transit_model
+from golge.validation.fits import SINGLE_PERIOD_DAYS, light_curve
 
 MODES = ("periodic", "duo", "single")
 
@@ -34,6 +34,8 @@ class Injection:
     impact: float
     duration_days: float
     epochs: tuple[float, ...]
+    u1: float
+    u2: float
     synthetic: bool = True
 
 
@@ -59,11 +61,17 @@ def duration_days(
 
 @dataclass(frozen=True, slots=True)
 class Star:
-    """An injection star: its TIC, cadence times and stellar density (g/cm^3)."""
+    """An injection star: its TIC, cadence times, stellar density (g/cm^3) and (u1, u2).
+
+    The quadratic limb-darkening coefficients are the star's own
+    (``golge.validation.limb_darkening``), the same ones that centre the fits'
+    priors.
+    """
 
     tic_id: int
     time: np.ndarray
     density_g_cm3: float
+    limb_darkening: tuple[float, float]
 
 
 def draw_grid(star: Star, cfg: Mapping[str, Any], rng: np.random.Generator) -> list[Injection]:
@@ -94,7 +102,7 @@ def draw_grid(star: Star, cfg: Mapping[str, Any], rng: np.random.Generator) -> l
             d = duration_days(period, k, b, density_g_cm3)
             if not np.isfinite(d):
                 continue
-            out.append(Injection(tic_id, mode, period, t0, k, b, d, epochs))
+            out.append(Injection(tic_id, mode, period, t0, k, b, d, epochs, *star.limb_darkening))
             made += 1
     return out
 
@@ -124,7 +132,11 @@ def single_runs(
             b = float(rng.uniform(0.0, 1.0))
             d = duration_days(period, k, b, star.density_g_cm3)
             if np.isfinite(d):
-                run.append(Injection(star.tic_id, "single", period, t0, k, b, d, (t0,)))
+                run.append(
+                    Injection(
+                        star.tic_id, "single", period, t0, k, b, d, (t0,), *star.limb_darkening
+                    )
+                )
         runs.append(run)
     return runs
 
@@ -132,21 +144,23 @@ def single_runs(
 def signal_model(time: np.ndarray, injection: Injection) -> np.ndarray:
     """Return the injection's relative flux: a limb-darkened transit at each epoch.
 
-    The model of the t0_err calibration (``golge.search.t0_calibration
-    transit_model``: batman, quadratic limb darkening of the window
-    benchmark), with depth k^2 and the injection's T14 and impact parameter.
+    The fits' model (``golge.validation.fits.light_curve``: batman, quadratic
+    limb darkening) with the star's own coefficients, depth k^2, the
+    injection's T14 and impact parameter, so injection and recovery share one
+    model (operator decision, 2026-11-15).
     """
     model = np.ones(time.size)
+    shape = (
+        injection.duration_days,
+        injection.radius_ratio,
+        injection.impact,
+        injection.u1,
+        injection.u2,
+    )
     for t in injection.epochs:
         near = np.abs(time - t) < injection.duration_days
         if near.any():
-            model[near] *= transit_model(
-                time[near],
-                t,
-                injection.duration_days,
-                injection.radius_ratio**2,
-                injection.impact,
-            )
+            model[near] *= light_curve(time[near], t, SINGLE_PERIOD_DAYS, shape)
     return model
 
 
