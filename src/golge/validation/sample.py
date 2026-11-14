@@ -20,6 +20,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from golge.search.pipeline import BTJD_EPOCH_JD
+
 
 class NotFrozenError(RuntimeError):
     """The gate configuration is still provisional; nothing may be frozen or run."""
@@ -150,3 +152,73 @@ def freeze(pool: pd.DataFrame, cfg: Mapping[str, Any]) -> dict[str, Any]:
         for f, group in assigned.groupby("fold")
     }
     return {"folds": frozen, "pool_sha256": fold_hash(pool), "n_pool": len(pool)}
+
+
+def _tic(values: pd.Series) -> pd.Series:
+    """Return TIC IDs from "TIC 123" strings or numbers (NaN where unreadable)."""
+    text = values.astype(str).str.replace("TIC", "", regex=False).str.strip()
+    return pd.to_numeric(text, errors="coerce")
+
+
+def _err(table: pd.DataFrame, column: str) -> pd.Series:
+    """Return the mean of a column's absolute upper and lower errors (archive err1/err2)."""
+    upper = pd.to_numeric(table[f"{column}err1"], errors="coerce").abs()
+    lower = pd.to_numeric(table[f"{column}err2"], errors="coerce").abs()
+    return pd.concat([upper, lower], axis=1).mean(axis=1)
+
+
+def confirmed_from_archive(table: pd.DataFrame, ffi_only: Mapping[int, bool]) -> pd.DataFrame:
+    """Return the confirmed transiting objects of the cached NASA Exoplanet Archive table.
+
+    ``table`` is ``pscomppars`` as cached by ``golge sync-known``; only
+    ``tran_flag = 1`` rows are kept. Units of the archive columns, checked on
+    the cached table (2026-11-14): pl_tranmid in BJD (converted to BTJD),
+    pl_trandep in percent (pl_trandep / pl_ratror^2 has a median of 112,
+    i.e. 100 x a limb-darkening factor), pl_trandur in hours. ``ffi_only``
+    maps TIC to the FFI-only check (a MAST query made at the freeze); stars
+    not checked count as not FFI-only.
+    """
+    rows = table[pd.to_numeric(table["tran_flag"], errors="coerce") == 1]
+    tic = _tic(rows["tic_id"])
+    out = pd.DataFrame(
+        {
+            "tic_id": tic,
+            "name": rows["pl_name"].astype(str),
+            "period_days": pd.to_numeric(rows["pl_orbper"], errors="coerce"),
+            "period_err_days": _err(rows, "pl_orbper"),
+            "t0_btjd": pd.to_numeric(rows["pl_tranmid"], errors="coerce") - BTJD_EPOCH_JD,
+            "t0_err_days": _err(rows, "pl_tranmid"),
+            "depth": pd.to_numeric(rows["pl_trandep"], errors="coerce") / 100.0,
+            "duration_hours": pd.to_numeric(rows["pl_trandur"], errors="coerce"),
+            "duration_err_hours": _err(rows, "pl_trandur"),
+            "radius_ratio": pd.to_numeric(rows["pl_ratror"], errors="coerce"),
+            "radius_ratio_err": _err(rows, "pl_ratror"),
+            "tmag": pd.to_numeric(rows["sy_tmag"], errors="coerce"),
+            "ttv_flag": pd.to_numeric(rows["ttv_flag"], errors="coerce").fillna(0).astype(bool),
+            "product": "unknown",
+        }
+    ).dropna(subset=["tic_id"])
+    out["tic_id"] = out["tic_id"].astype(int)
+    out["ffi_only"] = [bool(ffi_only.get(int(t), False)) for t in out["tic_id"]]
+    return out.reset_index(drop=True)
+
+
+def tois_from_exofop(table: pd.DataFrame, ffi_only: Mapping[int, bool]) -> pd.DataFrame:
+    """Return the TOIs of the cached ExoFOP table in the pool's columns.
+
+    The disposition is the TFOPWG one (CP, KP, PC, FP, ...); ``ffi_only`` as
+    for ``confirmed_from_archive``.
+    """
+    out = pd.DataFrame(
+        {
+            "tic_id": _tic(table["TIC ID"]),
+            "toi": pd.to_numeric(table["TOI"], errors="coerce"),
+            "disposition": table["TFOPWG Disposition"].astype(str).str.strip(),
+            "period_days": pd.to_numeric(table["Period (days)"], errors="coerce"),
+            "tmag": pd.to_numeric(table["TESS Mag"], errors="coerce"),
+            "product": "unknown",
+        }
+    ).dropna(subset=["tic_id"])
+    out["tic_id"] = out["tic_id"].astype(int)
+    out["ffi_only"] = [bool(ffi_only.get(int(t), False)) for t in out["tic_id"]]
+    return out.reset_index(drop=True)
