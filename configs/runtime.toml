@@ -15,6 +15,18 @@ timeout_s = 300
 attempts = 3
 retry_pause_s = 15
 
+[network]
+# Transient failures (HTTP 429, 500, 502, 503, 504, dropped or reset
+# connections, timeouts) of MAST queries, MAST downloads and TIC queries are
+# retried with exponential backoff (golge.net.retry_transient): pauses from
+# first_pause_s, doubling up to max_pause_s, for at most transient_budget_s
+# per call. Other client errors fail at once. Operator decision 2026-11-14,
+# after MAST returned 502 Bad Gateway and stopped a 63-minute step.
+# Operational only.
+transient_budget_s = 7200.0
+first_pause_s = 30.0
+max_pause_s = 1200.0
+
 [tglc_lists]
 # Concurrent range requests per sector when checking TGLC target lists.
 # Operational: eight keeps the load on archive.stsci.edu modest; results do
@@ -61,16 +73,6 @@ lookup_threads = 2
 # Downloads that fall back to MAST stay paced at mast_min_interval_s.
 # Operational only.
 aws_threads = 8
-# MAST product queries of the cotrending downloads are retried this many
-# times, query_retry_pause_s apart: a MAST outage on 2026-11-04 timed one out
-# after 600 s and stopped a 47-minute step. Operational only.
-query_attempts = 6
-# Radius of the small cones a large QLP cone is read in (golge.cotrend.confirm
-# cone_rows): MAST dropped or timed out 2 deg cone and count queries on
-# 2026-11-13/14 while a 0.5 deg cone returned. The rows within the large cone
-# are the same whatever the tile size. Operational only.
-cone_tile_deg = 0.5
-query_retry_pause_s = 300.0
 
 [download]
 # Light-curve files are taken from the AWS Open Data copy of MAST first, by

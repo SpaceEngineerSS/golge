@@ -9,7 +9,7 @@ from astropy.table import Table
 from astroquery.mast import Observations, Tesscut
 
 from golge.endpoints import endpoint
-from golge.net import EndpointError
+from golge.net import EndpointError, network_backoff, retry_transient
 
 _LOG = logging.getLogger(__name__)
 
@@ -22,8 +22,9 @@ _PREFIXES = {"hlsp_qlp_": "QLP", "hlsp_tess-spoc_": "TESS-SPOC", "hlsp_tglc_": "
 
 def _call[T](description: str, func: Callable[[], T]) -> T:
     # astroquery raises several unrelated exception types; report them uniformly.
+    # Transient server and network failures are retried first (golge.net).
     try:
-        return func()
+        return retry_transient(func, network_backoff(), description)
     except Exception as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         url = endpoint("mast", "doc")

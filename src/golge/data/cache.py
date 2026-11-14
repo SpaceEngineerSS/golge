@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 from golge.config import load_config
 from golge.data.readers import FileProvenance
 from golge.endpoints import endpoint
-from golge.net import EndpointError, RetryPolicy, get
+from golge.net import EndpointError, RetryPolicy, get, network_backoff
 from golge.paths import data_dir
 
 _LOG = logging.getLogger(__name__)
@@ -46,7 +46,10 @@ def _download(  # noqa: PLR0913 - one file's location, its source and its check
     *,
     check: Callable[[bytes], bool] | None = None,
     mirror_of: str | None = None,
+    patient: bool = True,
 ) -> FileProvenance:
+    # patient: transient failures are retried with the [network] backoff
+    # (about 2 h); the AWS copy is not, because MAST is its fallback.
     path = cache_path(product, file_name)
     cached = _cached(path)
     if cached is not None:
@@ -54,7 +57,11 @@ def _download(  # noqa: PLR0913 - one file's location, its source and its check
     http = load_config("runtime")["http"]
     retrieved = datetime.now(UTC).replace(microsecond=0)
     body = get(
-        url, params=params, timeout_s=float(http["timeout_s"]), retry=RetryPolicy.from_config(http)
+        url,
+        params=params,
+        timeout_s=float(http["timeout_s"]),
+        retry=None if patient else RetryPolicy.from_config(http),
+        backoff=network_backoff() if patient else None,
     )
     if check is not None and not check(body):
         msg = f"{url}: body fails its integrity check"
@@ -163,6 +170,7 @@ def fetch_mast_file(product: str, data_uri: str, file_name: str) -> FileProvenan
                     url,
                     check=lambda b: _etag_ok(b, etag),
                     mirror_of=mast_url,
+                    patient=False,
                 )
         except (EndpointError, ET.ParseError, ValueError) as error:
             _LOG.warning("AWS copy of %s failed (%s); using MAST", file_name, error)

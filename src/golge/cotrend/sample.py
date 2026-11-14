@@ -29,10 +29,9 @@ from astropy.coordinates import SkyCoord
 from astropy.table import Table
 from astroquery.mast import Observations
 
-from golge.config import load_config
 from golge.data import mast
 from golge.data.cache import fetch_mast_file
-from golge.net import EndpointError
+from golge.net import EndpointError, network_backoff, retry_transient
 
 _LOG = logging.getLogger(__name__)
 
@@ -152,25 +151,8 @@ def _products(obsids: list[str]) -> Table:
 
 
 def _with_retries[T](query: Callable[[], T]) -> T:
-    """Run a MAST query, retrying after a pause (``runtime.toml [cotrend]``)."""
-    cfg = load_config("runtime")["cotrend"]
-    attempts, pause = int(cfg["query_attempts"]), float(cfg["query_retry_pause_s"])
-    for attempt in range(1, attempts + 1):
-        try:
-            return query()
-        except (EndpointError, ConnectionError, TimeoutError) as error:
-            if attempt == attempts:
-                raise
-            _LOG.warning(
-                "MAST query failed (%s); retry %d of %d in %.0f s",
-                error,
-                attempt,
-                attempts - 1,
-                pause,
-            )
-            time.sleep(pause)
-    msg = "unreachable"
-    raise AssertionError(msg)
+    """Run a MAST query, retrying transient failures (``golge.net.retry_transient``)."""
+    return retry_transient(query, network_backoff(), "MAST query")
 
 
 def _fetch_obsids(

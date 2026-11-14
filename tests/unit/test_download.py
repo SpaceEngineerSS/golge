@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 from astropy.io import fits
 
+from golge import net
 from golge.cotrend import sample
 from golge.cotrend.stage2 import find_stars
 from golge.data import cache
@@ -192,29 +193,27 @@ def test_one_real_qlp_file_is_identical_on_aws_and_mast() -> None:
 
 def test_mast_queries_are_retried_after_a_pause(monkeypatch: pytest.MonkeyPatch) -> None:
     pauses: list[float] = []
-    monkeypatch.setattr(sample.time, "sleep", pauses.append)
+    monkeypatch.setattr(net.time, "sleep", pauses.append)
     calls = {"n": 0}
 
     def flaky() -> str:
         calls["n"] += 1
         if calls["n"] < 3:
             msg = "https://mast"
-            raise EndpointError(msg, None, "Timeout limit of 600 exceeded")
+            raise EndpointError(msg, 502, "Bad Gateway")
         return "rows"
 
     assert sample._with_retries(flaky) == "rows"  # noqa: SLF001
     assert calls["n"] == 3
-    assert len(pauses) == 2
+    assert pauses == [30.0, 60.0]
 
 
-def test_mast_queries_give_up_after_the_configured_attempts(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(sample.time, "sleep", lambda _s: None)
+def test_mast_query_client_errors_are_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(net.time, "sleep", lambda _s: pytest.fail("no retry expected"))
 
-    def down() -> str:
+    def missing() -> str:
         msg = "https://mast"
-        raise EndpointError(msg, None, "no response")
+        raise EndpointError(msg, 404, "Not Found")
 
     with pytest.raises(EndpointError):
-        sample._with_retries(down)  # noqa: SLF001
+        sample._with_retries(missing)  # noqa: SLF001

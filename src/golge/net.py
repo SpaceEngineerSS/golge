@@ -2,7 +2,7 @@
 
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import requests
@@ -36,13 +36,14 @@ class RetryPolicy:
         return cls(attempts=int(str(http["attempts"])), pause_s=float(str(http["retry_pause_s"])))
 
 
-def get(
+def get(  # noqa: PLR0913 - one request and its two retry modes
     url: str,
     *,
     timeout_s: float,
     params: Mapping[str, str] | None = None,
     headers: Mapping[str, str] | None = None,
     retry: RetryPolicy | None = None,
+    backoff: "Backoff | None" = None,
 ) -> bytes:
     """Download a URL and return the response body.
 
@@ -58,6 +59,9 @@ def get(
         Optional request headers, for example ``Range``.
     retry
         Retry policy; by default a single attempt.
+    backoff
+        Instead of ``retry``: retry transient failures (``is_transient``)
+        with exponential backoff within a time budget.
 
     Returns
     -------
@@ -72,6 +76,12 @@ def get(
     ValueError
         If the retry policy allows fewer than one attempt.
     """
+    if backoff is not None:
+        return retry_transient(
+            lambda: get(url, timeout_s=timeout_s, params=params, headers=headers),
+            backoff,
+            f"GET {url}",
+        )
     policy = retry or RetryPolicy()
     if policy.attempts < 1:
         msg = f"attempts must be at least 1, got {policy.attempts}"
@@ -82,6 +92,7 @@ def get(
             response = requests.get(url, params=params, headers=headers, timeout=timeout_s)
         except requests.RequestException as exc:
             error = EndpointError(url, None, str(exc))
+            error.__cause__ = exc
         else:
             if response.ok:
                 _LOG.debug("Fetched %s (%d bytes)", response.url, len(response.content))
@@ -93,3 +104,94 @@ def get(
             _LOG.warning("Attempt %d/%d failed (%s); retrying", attempt, policy.attempts, error)
             time.sleep(policy.pause_s)
     raise error
+
+
+TRANSIENT_STATUS = _RETRY_STATUS
+
+
+def is_transient(error: BaseException) -> bool:
+    """Return whether an error is a transient server or network failure worth retrying.
+
+    Transient: HTTP 429, 500, 502, 503 and 504; dropped or reset connections;
+    timeouts. Other HTTP statuses (client errors) are not. An ``EndpointError``
+    without a status is judged by the error it was raised from, if any (no
+    response at all counts as transient).
+    """
+    if isinstance(error, EndpointError):
+        if error.status is not None:
+            return error.status in TRANSIENT_STATUS
+        cause = error.__cause__
+        return True if cause is None else is_transient(cause)
+    if isinstance(error, requests.HTTPError):
+        response = error.response
+        return response is None or response.status_code in TRANSIENT_STATUS
+    if isinstance(
+        error,
+        requests.ConnectionError | requests.Timeout | requests.exceptions.ChunkedEncodingError,
+    ):
+        return True
+    return isinstance(error, ConnectionError | TimeoutError)
+
+
+@dataclass(frozen=True, slots=True)
+class Backoff:
+    """Exponential backoff for transient failures, within a total time budget per call."""
+
+    budget_s: float = 7200.0
+    first_pause_s: float = 30.0
+    max_pause_s: float = 1200.0
+
+    @classmethod
+    def from_config(cls, network: Mapping[str, object]) -> "Backoff":
+        """Build from the ``[network]`` table of ``configs/runtime.toml``."""
+        return cls(
+            budget_s=float(str(network["transient_budget_s"])),
+            first_pause_s=float(str(network["first_pause_s"])),
+            max_pause_s=float(str(network["max_pause_s"])),
+        )
+
+
+def retry_transient[T](
+    call: Callable[[], T],
+    backoff: Backoff,
+    what: str,
+    *,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+) -> T:
+    """Run ``call``, retrying transient failures (``is_transient``) with exponential backoff.
+
+    Pauses start at ``first_pause_s`` and double up to ``max_pause_s``; the
+    last error is raised when the next pause would end beyond ``budget_s``
+    from the first try. Any other error is raised at once.
+    """
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+    started = clock()
+    pause = backoff.first_pause_s
+    attempt = 1
+    while True:
+        try:
+            return call()
+        except Exception as error:
+            if not is_transient(error):
+                raise
+            waited = clock() - started
+            if waited + pause > backoff.budget_s:
+                _LOG.warning(
+                    "%s failed after %.0f s of retries (%s); giving up", what, waited, error
+                )
+                raise
+            _LOG.warning(
+                "%s failed (%s); attempt %d, retrying in %.0f s", what, error, attempt, pause
+            )
+            sleep(pause)
+            pause = min(2.0 * pause, backoff.max_pause_s)
+            attempt += 1
+
+
+def network_backoff() -> Backoff:
+    """Return the configured backoff (``configs/runtime.toml [network]``)."""
+    from golge.config import load_config  # noqa: PLC0415
+
+    return Backoff.from_config(load_config("runtime")["network"])

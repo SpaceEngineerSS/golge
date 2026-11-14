@@ -1,5 +1,6 @@
 """TESS Input Catalog v8.2 through the MAST catalog service."""
 
+import functools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -10,6 +11,7 @@ from astroquery.mast import Catalogs
 
 from golge.config import load_config
 from golge.endpoints import endpoint
+from golge.net import network_backoff, retry_transient
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,13 +52,27 @@ class TICv82:
         parts = []
         for start in range(0, len(ids), self.ids_per_query):
             chunk = [int(i) for i in ids[start : start + self.ids_per_query]]
-            parts.append(self._keep(Catalogs.query_criteria(catalog="Tic", ID=chunk)))
+            parts.append(
+                self._keep(
+                    retry_transient(
+                        functools.partial(Catalogs.query_criteria, catalog="Tic", ID=chunk),
+                        network_backoff(),
+                        "TIC query",
+                    )
+                )
+            )
         return vstack(parts) if parts else Table()
 
     def region(self, ra_deg: float, dec_deg: float, radius_deg: float) -> Table:
         """Return TIC rows within a radius of a position."""
         centre = SkyCoord(ra_deg, dec_deg, unit="deg")
-        return self._keep(Catalogs.query_region(centre, radius=radius_deg * u.deg, catalog="TIC"))
+        return self._keep(
+            retry_transient(
+                lambda: Catalogs.query_region(centre, radius=radius_deg * u.deg, catalog="TIC"),
+                network_backoff(),
+                "TIC cone query",
+            )
+        )
 
 
 def tic_from_config() -> TICv82:
