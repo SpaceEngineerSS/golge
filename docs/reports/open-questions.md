@@ -36,3 +36,8 @@ The cause is fixed on `p3-gate`: the test and `golge.validation.gate.tree_hash` 
 - 5 (injection limb darkening): not the fixed (0.4, 0.2); the same per-star Claret (2017) coefficients as the fits, so injection and recovery share one limb-darkening model.
 - 6 (background flag): k = 10 with the 6 h margin approved; a vetting flag only, which removes no data, so inclusiveness is right. Its use is decided in P4.
 - Merges: `p3-confirm` and `p3-gate` go into main only after the pipeline-final review report, through the gate.
+
+## Limb darkening (raised 2026-11-15T00:30Z)
+
+7. The Claret (2017) table cannot be fetched or verified yet: CDS (cdsarc.cds.unistra.fr and vizier.cds.unistra.fr) refused connections or served "Page unavailable" on 2026-11-15; the CfA VizieR mirror had no copy at the path tried. The reference and the VizieR identifier J/A+A/600/A30 are tagged UNVERIFIED in `configs/validation.toml [limb_darkening]`, and the table reader is not written (no column layout from memory). I retry CDS at each supervision check. Everything else is in place on `p3-gate`: a grid model, per-star coefficients in the injections through the fits' batman model, fit priors centred on the same coefficients, and the TIC's `logg`, `MH` (names checked on a TIC v8.2 row). `provisional` stays true until the reader is done.
+8. Two values I proposed in `[limb_darkening]` need your decision: `prior_sigma = 0.1` (width of the Gaussian priors on u1, u2) and `teff_scale = 1000` K (interpolation axis scale). Also: [Fe/H] missing in the TIC (often) is taken as solar and marked as assumed.
