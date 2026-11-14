@@ -1,0 +1,115 @@
+"""Preflight of the ADR 0005 chain: every configuration key its steps read must exist.
+
+``scripts/p3_confirm_chain.sh`` runs this before any step, so a missing key
+stops the chain at once with its name instead of hours into a step (a key
+removed by mistake stopped c01 after 10 s on 2026-11-14). The list names the
+keys read directly by the confirmatory test, the adoption on a pass, the
+runner, the network layer and the P3.0d recalibration scripts; whole sections
+are listed where a step passes the section on.
+"""
+
+from typing import Any
+
+from golge.config import load_config
+
+REQUIRED: dict[str, dict[str, tuple[str, ...]]] = {
+    "runtime": {
+        "campaign": ("workers", "mast_min_interval_s"),
+        "campaign.night_mode": (
+            "enabled",
+            "workers",
+            "max_workers",
+            "start_min_free_gb",
+            "floor_free_gb",
+        ),
+        "cotrend": ("lookup_threads", "aws_threads", "cone_tile_deg"),
+        "http": ("timeout_s", "attempts", "retry_pause_s"),
+        "network": ("transient_budget_s", "first_pause_s", "max_pause_s"),
+        "download": ("aws_first",),
+        "process": ("priority", "io_priority", "blas_threads"),
+    },
+    "cotrend": {
+        "sample": ("exclude_campaigns",),
+        "study": ("retention_hours", "injected_depth", "retention_stars", "seed"),
+        "stage1b": ("directory",),
+        "stage2": ("cone_radius_deg",),
+        "apply": ("enabled", "products", "bases_campaign", "bases_dir"),
+        "confirm": (
+            "directory",
+            "seed",
+            "method",
+            "k",
+            "basis_cap",
+            "basis_min",
+            "cone_radius_deg",
+            "lookup_factor",
+            "retention_stars",
+            "max_retention_loss",
+            "max_failed_fraction",
+            "max_not_measurable_fraction",
+            "test_tmag_bins",
+            "min_seasons",
+            "test_stars_cvz",
+            "test_stars_field",
+            "cvz_camera",
+            "cvz_ccd",
+            "cvz_per_year",
+            "n_fields",
+            "ecliptic_lat_min_deg",
+            "ecliptic_lat_max_deg",
+            "min_separation_deg",
+            "era_sector",
+            "min_qlp_stars",
+            "max_field_draws",
+        ),
+        "confirm.gate": ("single_snr", "excluded_group", "duo_snr", "report_snr"),
+        "acceptance": ("far_compare_snr", "far_report_snr"),
+    },
+    "search": {
+        "stitch": ("priority",),
+        "single": ("snr_threshold",),
+        "periodic": ("sde_threshold",),
+        "veto": ("bin_days", "event_variants", "event_min_snr", "seed"),
+        "cross_star": ("products", "bin_hours", "min_common_bins", "correlation"),
+        "far": (
+            "target_per_star",
+            "families",
+            "realizations",
+            "periodic_realizations",
+            "bootstrap",
+            "seed",
+        ),
+        "benchmark": ("tc_tolerance_days",),
+        "t0_calibration": (),
+    },
+    "detrend": {
+        "masks": ("bad_bits", "orbit_gap_days", "background_mask"),
+        "masked": ("width_factor",),
+        "window": ("k", "floor_days", "cap_days"),
+    },
+    "selection": {"sample": ("name",)},
+    "tess_sectors": {"sector": ()},
+}
+
+
+def _section(cfg: dict[str, Any], dotted: str) -> dict[str, Any] | None:
+    node: Any = cfg
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node if isinstance(node, dict) else None
+
+
+def missing() -> list[str]:
+    """Return every required ``file [section] key`` that the configuration lacks."""
+    absent = []
+    for name, sections in REQUIRED.items():
+        cfg = load_config(name)
+        for dotted, keys in sections.items():
+            section = _section(cfg, dotted)
+            if section is None:
+                absent.append(f"configs/{name}.toml [{dotted}]")
+                continue
+            absent += [f"configs/{name}.toml [{dotted}] {k}" for k in keys if k not in section]
+    return absent

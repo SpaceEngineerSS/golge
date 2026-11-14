@@ -212,6 +212,15 @@ archive_benchmark() {
 
 note "### CHAIN START CONFIRM (repo $(git rev-parse --short HEAD), free disk $(df -h "$data" | awk 'NR==2 {print $4}'))"
 
+# Preflight at every launch, before any step: every configuration key the steps
+# read must exist (golge.cotrend.preflight); a missing one stops the chain here.
+if ! py scripts/p3_confirm_preflight.py > "$steps/preflight.log" 2>&1; then
+    note "FAILED preflight:"
+    tail -n 20 "$steps/preflight.log" >> "$main"
+    finish FAILED "at preflight (configuration keys missing; no step run)" 1
+fi
+note "$(tail -n 1 "$steps/preflight.log")"
+
 # ADR 0005: fields from metadata, committed before any light-curve download.
 run c00_fields     0     py scripts/p3_confirm_fields.py
 run c00b_record    0     record_fields
