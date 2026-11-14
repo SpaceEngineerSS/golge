@@ -139,3 +139,32 @@ def test_cone_rows_equal_the_full_cone_and_stop_early_on_request() -> None:
     few = cone_rows((30.0, 40.0), 2.0, 0.5, query, stop_at=100)
     assert few["tic_id"].nunique() >= 100
     assert len(few) < len(rows)
+
+
+def test_concurrent_tiles_give_the_same_rows_in_the_same_order() -> None:
+    import time  # noqa: PLC0415
+
+    rng = np.random.default_rng(6)
+    centre = SkyCoord(60.0 * u.deg, -30.0 * u.deg)
+    stars = centre.directional_offset_by(
+        rng.uniform(0, 360, 1500) * u.deg, np.sqrt(rng.uniform(0, 1, 1500)) * 2.6 * u.deg
+    )
+    sky = pd.DataFrame(
+        {
+            "tic_id": np.arange(1500),
+            "ra_deg": stars.ra.deg,
+            "dec_deg": stars.dec.deg,
+            "sector": 61,
+            "obsid": [f"o{i}" for i in range(1500)],
+        }
+    )
+    delays = iter(rng.uniform(0.0, 0.02, 1000))
+
+    def query(ra: float, dec: float, radius: float) -> pd.DataFrame:
+        time.sleep(next(delays))
+        here = SkyCoord(ra * u.deg, dec * u.deg).separation(stars).deg <= radius
+        return sky[here]
+
+    one = cone_rows((60.0, -30.0), 2.0, 0.5, query)
+    three = cone_rows((60.0, -30.0), 2.0, 0.5, query, threads=3)
+    pd.testing.assert_frame_equal(one, three)

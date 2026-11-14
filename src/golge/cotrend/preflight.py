@@ -22,7 +22,7 @@ REQUIRED: dict[str, dict[str, tuple[str, ...]]] = {
             "start_min_free_gb",
             "floor_free_gb",
         ),
-        "cotrend": ("lookup_threads", "aws_threads", "cone_tile_deg"),
+        "cotrend": ("lookup_threads", "aws_threads", "cone_tile_deg", "tile_threads"),
         "http": ("timeout_s", "attempts", "retry_pause_s"),
         "network": ("transient_budget_s", "first_pause_s", "max_pause_s"),
         "download": ("aws_first",),

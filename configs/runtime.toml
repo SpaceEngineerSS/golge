@@ -79,6 +79,12 @@ aws_threads = 8
 # are the same whatever the tile size. Operational only. (Restored
 # 2026-11-14: removed by mistake with the old query retry keys.)
 cone_tile_deg = 0.5
+# Tiles of one large cone queried at once (each paced at mast_min_interval_s,
+# transient failures and HTTP 429 retried as every MAST query); rows are
+# taken in tile order, so the result does not depend on it. Three: a
+# 10-minute test at three threads on 2026-11-14 drew no HTTP 429 from MAST and
+# wrote 7 tiles (about 4.4 at one). Operational only.
+tile_threads = 3
 
 [download]
 # Light-curve files are taken from the AWS Open Data copy of MAST first, by

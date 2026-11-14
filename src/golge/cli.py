@@ -1455,6 +1455,7 @@ def _confirm_candidates(fields: list[dict[str, Any]], out: Path) -> tuple[pd.Dat
                 float(cotrend["confirm"]["cone_radius_deg"]),
                 float(runtime["cotrend"]["cone_tile_deg"]),
                 tile_query(sectors, out / "tiles", pause),
+                threads=int(runtime["cotrend"]["tile_threads"]),
             )
             rows.assign(field=str(field["name"])).to_parquet(path, index=False)
         frames.append(pd.read_parquet(path))
@@ -1691,6 +1692,7 @@ def cotrend_adopt_sample_command() -> None:
                 float(cotrend["stage2"]["cone_radius_deg"]),
                 float(runtime["cotrend"]["cone_tile_deg"]),
                 tile_query(sorted({int(s) for s in group["sector"]}), work / "tiles", pause),
+                threads=int(runtime["cotrend"]["tile_threads"]),
             )
             rows.assign(field=f"tic{int(str(tic))}").to_parquet(path, index=False)
         frames.append(pd.read_parquet(path))

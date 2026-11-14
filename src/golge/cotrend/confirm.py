@@ -512,12 +512,14 @@ def tile_centres(
     return out
 
 
-def cone_rows(
+def cone_rows(  # noqa: PLR0913 - a cone, its tiling, and how its queries stop or overlap
     centre: tuple[float, float],
     radius_deg: float,
     tile_deg: float,
     query: Callable[[float, float, float], pd.DataFrame],
+    *,
     stop_at: int | None = None,
+    threads: int = 1,
 ) -> pd.DataFrame:
     """Return the QLP observations within ``radius_deg`` of a centre, from small cone queries.
 
@@ -526,14 +528,38 @@ def cone_rows(
     and duplicates (overlapping tiles) dropped, so the result is the full
     cone's. With ``stop_at`` the tiles stop once that many distinct stars are
     found: enough to decide a ">= stop_at" condition, not a full count.
+
+    Without ``stop_at``, up to ``threads`` tiles are queried at once; their
+    rows are still taken in tile order, so the result (rows and their order)
+    is the same as with one thread. With ``stop_at`` the queries stay
+    sequential, so no tile beyond the stopping point is queried.
     """
+    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+
     ra, dec = centre
     middle = SkyCoord(ra * u.deg, dec * u.deg)
+    tiles = tile_centres(ra, dec, radius_deg, tile_deg)
+    workers = 1 if stop_at is not None else max(1, threads)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        replies = (
+            pool.map(lambda t: query(t[0], t[1], tile_deg), tiles)
+            if workers > 1
+            else (query(t[0], t[1], tile_deg) for t in tiles)
+        )
+        found = _assemble(replies, middle, radius_deg, stop_at)
+    columns = ["tic_id", "ra_deg", "dec_deg", "sector", "obsid", "field"]
+    return pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=columns)
+
+
+def _assemble(
+    replies: Iterable[pd.DataFrame], middle: SkyCoord, radius_deg: float, stop_at: int | None
+) -> list[pd.DataFrame]:
+    """Keep each tile's rows within the cone and not seen before, in tile order."""
     found: list[pd.DataFrame] = []
     seen: set[str] = set()
     stars: set[int] = set()
-    for tile in tile_centres(ra, dec, radius_deg, tile_deg):
-        rows = query(tile[0], tile[1], tile_deg)
+    for reply in replies:
+        rows = reply
         if len(rows):
             points = SkyCoord(
                 rows["ra_deg"].to_numpy(dtype=float) * u.deg,
@@ -546,8 +572,7 @@ def cone_rows(
             found.append(rows)
         if stop_at is not None and len(stars) >= stop_at:
             break
-    columns = ["tic_id", "ra_deg", "dec_deg", "sector", "obsid", "field"]
-    return pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=columns)
+    return found
 
 
 def tile_query(
