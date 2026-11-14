@@ -1810,6 +1810,40 @@ def cotrend_confirm_flags_command(
     _star_flags(stars, out, jobs, "confirm")
 
 
+def _validation_root() -> Path:
+    return campaign_dir("validation")
+
+
+@app.command("export-candidates")
+def export_candidates_command() -> None:
+    """Export candidates, only with a passing validation gate for the current state (ADR 0001).
+
+    Refuses (exit 3) while the gate sample is not frozen, without a gate
+    record, after a failed gate, or when the configuration, the code under
+    ``src/`` and ``configs/`` or the fold differ from the record's. The
+    export itself is Phase 4 work; this command is the enforcement point.
+    """
+    from golge.config import search_config_hash  # noqa: PLC0415
+    from golge.validation.gate import GateError, require_gate, state  # noqa: PLC0415
+
+    cfg = load_config("validation")
+    if bool(cfg.get("provisional", True)):
+        typer.echo("refusing to export: the gate sample is not frozen (configs/validation.toml)")
+        raise typer.Exit(code=3)
+    root = _validation_root()
+    record_path = root / "gate_record.json"
+    fold_sha = ""
+    if record_path.is_file():
+        fold_sha = str(json.loads(record_path.read_text(encoding="utf-8"))["state"]["fold_sha256"])
+    repo = Path(__file__).resolve().parents[2]
+    try:
+        require_gate(record_path, state(repo, search_config_hash(), fold_sha))
+    except GateError as error:
+        typer.echo(f"refusing to export: {error}")
+        raise typer.Exit(code=3) from None
+    typer.echo("validation gate passed for the current state; candidate export is Phase 4 work")
+
+
 @app.command("benchmark")
 @locked(_benchmark_root)
 def benchmark_command(

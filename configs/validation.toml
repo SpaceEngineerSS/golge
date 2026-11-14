@@ -1,0 +1,83 @@
+# Validation gate (ADR 0001, "Validation gate"; Phase 3 plan P3.1-P3.3).
+#
+# Code only so far: nothing here has been applied to real data. The gate
+# sample is frozen after the pipeline-final review; until then the values
+# marked PROVISIONAL are placeholders that the operator sets, and the code
+# refuses to freeze or to run the gate while `provisional = true`.
+provisional = true
+
+[pool]
+# P3.1 pool, by a recorded query on the cached ExoFOP TOI table and the NASA
+# Exoplanet Archive pscomppars table: the project's niche (CONVENTIONS.md,
+# Scope; ADR 0001).
+period_min_days = 20.0
+tmag_min = 10.0
+tmag_max = 16.0
+# Excluded hosts: every development star (pilot, Hawthorn et al. 2024,
+# benchmark TOIs), so nothing tuned on them can reach the gate.
+exclude_campaigns = ["pilot", "benchmark"]
+exclude_hawthorn = true
+# TOI dispositions per component (Phase 3 plan, P3.1 and decision Q3).
+toi_confirmed = ["CP", "KP"]
+toi_detection_only = ["PC"]
+
+[folds]
+# Three disjoint folds, a seeded shuffle stratified by Tmag bin and product;
+# one gate attempt consumes one fold (Phase 3 plan, problem 7).
+n_folds = 3
+seed = 20261114
+tmag_bins = [10.0, 12.0, 13.5, 14.5, 15.5, 16.0]
+
+[duo_cases]
+# A confirmed object is a duo test case when its published ephemeris predicts
+# exactly two transits in our light-curve sectors, in different seasons.
+# PROVISIONAL: the minimum count below which this is reported as a limitation.
+min_cases = 10
+
+[expected_snr]
+# Only objects whose expected SNR clears the product's single-event threshold
+# count in the detection fraction (Phase 3 plan, problem 5):
+# expected SNR = depth / sigma_per_point * sqrt(points in transit), with the
+# star's own measured noise (the search's depth_floor method).
+use_product_threshold = true
+
+[injection]
+# P3.2 injection-recovery grids (Phase 3 plan).
+stars_per_tmag_bin = 60
+period_min_days = 20.0
+period_max_days = 1000.0
+radius_ratio_min = 0.02
+radius_ratio_max = 0.2
+periodic_per_star = 20
+duo_per_star = 20
+single_runs_per_star = 4
+single_events_per_run = 10
+# Single-run events are kept apart by more than this many times
+# (window + mask width), so they cannot interact.
+single_separation_factor = 2.0
+seed = 20261115
+# Recovery: an injected event is recovered when a TCE's mid-time is within
+# this many injected durations of it.
+match_duration_fraction = 0.5
+
+[fit]
+# Minimal fits of recovered gate objects and a sample of injections
+# (batman with dynesty; Phase 3 plan, decision Q2).
+nlive = 400
+dlogz = 0.1
+seed = 20261116
+
+[gate]
+# PROVISIONAL: the minimum detection fraction of expected-detectable objects.
+min_detection_fraction = 0.8
+# Coverage: the fractions with |z| < 1 and |z| < 2 must be consistent with
+# 0.683 and 0.954 (normal distribution) in a two-sided binomial test at
+# coverage_alpha.
+coverage_targets = [0.683, 0.954]
+coverage_alpha = 0.05
+# Bias: |mean z| / (1 / sqrt(n)) below this many standard errors.
+bias_max_sigma = 2.0
+# Duo containment: the fraction of duo test cases whose literature period is
+# in our surviving alias set, against this minimum. PROVISIONAL.
+min_duo_containment = 0.9
+parameters = ["period_days", "t0_btjd", "radius_ratio", "duration_days"]
