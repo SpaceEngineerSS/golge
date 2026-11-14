@@ -2,17 +2,20 @@
 
 import astropy.units as u
 import numpy as np
+import pandas as pd
 from astropy.coordinates import BarycentricMeanEcliptic, SkyCoord
 
 from golge.config import load_config
 from golge.cotrend.confirm import (
     Key,
     band_centre,
+    cone_rows,
     cvz_ccd_sectors,
     draw_fields,
     far_from,
     field_ccd_sectors,
     preferred,
+    tile_centres,
 )
 
 
@@ -91,3 +94,48 @@ def test_draw_fields_is_reproducible_and_applies_every_condition() -> None:
     positions = [(f["ra_deg"], f["dec_deg"]) for f in first]
     for i, (ra, dec) in enumerate(positions):
         assert far_from(ra, dec, [*positions[:i], (0.0, 0.0)], float(cfg["min_separation_deg"]))
+
+
+def test_tiles_cover_the_whole_cone() -> None:
+    rng = np.random.default_rng(4)
+    for ra, dec in ((90.0, -66.6), (20.0, 50.0), (200.0, 0.0)):
+        tiles = tile_centres(ra, dec, 2.0, 0.5)
+        centre = SkyCoord(ra * u.deg, dec * u.deg)
+        points = centre.directional_offset_by(
+            rng.uniform(0, 360, 400) * u.deg, np.sqrt(rng.uniform(0, 1, 400)) * 2.0 * u.deg
+        )
+        grid = SkyCoord([t[0] for t in tiles] * u.deg, [t[1] for t in tiles] * u.deg)
+        _, gap, _ = points.match_to_catalog_sky(grid)
+        assert gap.deg.max() <= 0.5 + 1e-6
+
+
+def test_cone_rows_equal_the_full_cone_and_stop_early_on_request() -> None:
+    rng = np.random.default_rng(5)
+    centre = SkyCoord(30.0 * u.deg, 40.0 * u.deg)
+    stars = centre.directional_offset_by(
+        rng.uniform(0, 360, 3000) * u.deg, np.sqrt(rng.uniform(0, 1, 3000)) * 2.6 * u.deg
+    )
+    sky = pd.DataFrame(
+        {
+            "tic_id": np.arange(3000),
+            "ra_deg": stars.ra.deg,
+            "dec_deg": stars.dec.deg,
+            "sector": 58,
+            "obsid": [f"o{i}" for i in range(3000)],
+        }
+    )
+    calls: list[float] = []
+
+    def query(ra: float, dec: float, radius: float) -> pd.DataFrame:
+        calls.append(radius)
+        here = SkyCoord(ra * u.deg, dec * u.deg).separation(stars).deg <= radius
+        return sky[here]
+
+    rows = cone_rows((30.0, 40.0), 2.0, 0.5, query)
+    full = sky[centre.separation(stars).deg <= 2.0]
+    assert set(rows["obsid"]) == set(full["obsid"])
+    assert not rows["obsid"].duplicated().any()
+    assert set(calls) == {0.5}
+    few = cone_rows((30.0, 40.0), 2.0, 0.5, query, stop_at=100)
+    assert few["tic_id"].nunique() >= 100
+    assert len(few) < len(rows)

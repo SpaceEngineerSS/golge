@@ -4,6 +4,9 @@ Usage: python scripts/p3_confirm_fields.py
 
 Applies the field rule of ``configs/cotrend.toml [confirm]`` with TESScut
 sector lists and MAST QLP observation counts; no light curve is downloaded.
+Counts come from small cone queries (``cone_rows``), cached in
+``<confirm>/tiles`` so a rerun repeats no query; a count stops at
+``min_qlp_stars`` (recorded as that number when reached).
 Writes ``<data>/campaigns/cotrend/<directory>/fields.json`` (the chosen
 fields and CCD-sectors, every draw, the inputs and the query date) and prints
 it.
@@ -17,15 +20,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import astropy.units as u
 import numpy as np
 import pandas as pd
-from astropy.coordinates import SkyCoord
-from astroquery.mast import Observations
 
 from golge.campaign.store import campaign_dir
 from golge.config import load_config
-from golge.cotrend.confirm import Key, cvz_ccd_sectors, draw_fields
+from golge.cotrend.confirm import Key, cone_rows, cvz_ccd_sectors, draw_fields, tile_query
 from golge.cotrend.sample import _with_retries
 from golge.data import mast
 
@@ -75,15 +75,21 @@ def main() -> None:
     def placements_at(ra: float, dec: float) -> list[Key]:
         return _paced(pause, functools.partial(mast.observed_ccds, ra, dec))
 
+    # MAST's count service timed out at these cone sizes (2026-11-13/14), so
+    # the cone is read as small tiles (golge.cotrend.confirm.cone_rows): the
+    # same QLP observations within cone_radius_deg, counted until
+    # min_qlp_stars is reached, which decides the rule's ">=" test.
+    tile = float(load_config("runtime")["cotrend"]["cone_tile_deg"])
+
     def qlp_count(ra: float, dec: float, sector: int) -> int:
-        query = functools.partial(
-            Observations.query_criteria_count,
-            coordinates=SkyCoord(ra * u.deg, dec * u.deg),
-            radius=float(cfg["cone_radius_deg"]) * u.deg,
-            provenance_name="QLP",
-            sequence_number=sector,
+        rows = cone_rows(
+            (ra, dec),
+            float(cfg["cone_radius_deg"]),
+            tile,
+            tile_query([sector], out / "tiles", pause),
+            stop_at=int(cfg["min_qlp_stars"]),
         )
-        return int(_paced(pause, query))
+        return int(rows["tic_id"].nunique())
 
     rng = np.random.default_rng(int(cfg["seed"]))
     groups: list[dict[str, Any]] = []

@@ -6,6 +6,7 @@ read, so the choice cannot depend on the test's own false alarms.
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 import astropy.units as u
@@ -482,3 +483,103 @@ def selection_table(test_rows: pd.DataFrame, candidates: pd.DataFrame) -> pd.Dat
             }
         )
     return pd.DataFrame(rows)
+
+
+def tile_centres(
+    ra_deg: float, dec_deg: float, radius_deg: float, tile_deg: float
+) -> list[tuple[float, float]]:
+    """Return centres of small cones of radius ``tile_deg`` that together cover a cone.
+
+    A hexagonal grid (spacing sqrt(3) x tile, rows 1.5 x tile apart) in offsets
+    from the centre covers the plane; every grid point within
+    ``radius_deg + tile_deg`` of the centre is kept, nearest first.
+    """
+    step, row = np.sqrt(3.0) * tile_deg, 1.5 * tile_deg
+    reach = radius_deg + tile_deg
+    n_x, n_y = int(np.ceil(reach / step)) + 1, int(np.ceil(reach / row)) + 1
+    offsets = []
+    for j in range(-n_y, n_y + 1):
+        shift = 0.5 * step if j % 2 else 0.0
+        for i in range(-n_x, n_x + 1):
+            x, y = i * step + shift, j * row
+            if np.hypot(x, y) <= reach:
+                offsets.append((float(np.hypot(x, y)), x, y))
+    centre = SkyCoord(ra_deg * u.deg, dec_deg * u.deg)
+    out = []
+    for _, x, y in sorted(offsets):
+        point = centre.spherical_offsets_by(x * u.deg, y * u.deg)
+        out.append((float(point.ra.deg), float(point.dec.deg)))
+    return out
+
+
+def cone_rows(
+    centre: tuple[float, float],
+    radius_deg: float,
+    tile_deg: float,
+    query: Callable[[float, float, float], pd.DataFrame],
+    stop_at: int | None = None,
+) -> pd.DataFrame:
+    """Return the QLP observations within ``radius_deg`` of a centre, from small cone queries.
+
+    ``query(ra, dec, radius)`` returns observations (tic_id, ra_deg, dec_deg,
+    sector, obsid) in one small cone. The rows within the full radius are kept
+    and duplicates (overlapping tiles) dropped, so the result is the full
+    cone's. With ``stop_at`` the tiles stop once that many distinct stars are
+    found: enough to decide a ">= stop_at" condition, not a full count.
+    """
+    ra, dec = centre
+    middle = SkyCoord(ra * u.deg, dec * u.deg)
+    found: list[pd.DataFrame] = []
+    seen: set[str] = set()
+    stars: set[int] = set()
+    for tile in tile_centres(ra, dec, radius_deg, tile_deg):
+        rows = query(tile[0], tile[1], tile_deg)
+        if len(rows):
+            points = SkyCoord(
+                rows["ra_deg"].to_numpy(dtype=float) * u.deg,
+                rows["dec_deg"].to_numpy(dtype=float) * u.deg,
+            )
+            rows = rows[middle.separation(points).deg <= radius_deg]
+            rows = rows[~rows["obsid"].astype(str).isin(seen)]
+            seen |= set(rows["obsid"].astype(str))
+            stars |= {int(t) for t in rows["tic_id"]}
+            found.append(rows)
+        if stop_at is not None and len(stars) >= stop_at:
+            break
+    columns = ["tic_id", "ra_deg", "dec_deg", "sector", "obsid", "field"]
+    return pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=columns)
+
+
+def tile_query(
+    sectors: Sequence[int], cache_dir: Path, pause_s: float
+) -> Callable[[float, float, float], pd.DataFrame]:
+    """Return a small-cone QLP query for ``sectors``, cached on disk and retried.
+
+    Each tile's rows are kept in ``cache_dir``, so a rerun after an
+    interruption repeats no query. Queries go through
+    ``golge.cotrend.sample.field_candidates`` (MAST, retried as every
+    cotrending query) and are paced at ``pause_s``.
+    """
+    import functools  # noqa: PLC0415
+    import time  # noqa: PLC0415
+
+    from golge.cotrend.sample import _with_retries, field_candidates  # noqa: PLC0415
+
+    wanted = sorted(int(s) for s in sectors)
+
+    def query(ra: float, dec: float, radius: float) -> pd.DataFrame:
+        key = f"tile_{ra:.5f}_{dec:+.5f}_{radius:g}_s{'-'.join(map(str, wanted))}"
+        path = cache_dir / f"{key}.parquet"
+        if path.is_file():
+            return pd.read_parquet(path)
+        started = time.monotonic()
+        field = {"name": key, "ra_deg": ra, "dec_deg": dec, "sectors": wanted}
+        rows = _with_retries(functools.partial(field_candidates, field, radius))
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        partial = path.with_name(path.name + ".partial")
+        rows.to_parquet(partial, index=False)
+        partial.replace(path)
+        time.sleep(max(0.0, pause_s - (time.monotonic() - started)))
+        return rows
+
+    return query
