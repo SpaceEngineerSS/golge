@@ -36,6 +36,7 @@ from golge.search.duo import DuoPair, duration_err, pair_events
 from golge.search.periodic import PeriodicResult, search_season, seasons
 from golge.search.stitch import StarLightCurve, load_star
 from golge.search.tce import STATISTIC_DEFINITIONS, table, tce_id
+from golge.vetting.background import excursion_cadences, flag_rows
 
 _LOG = logging.getLogger(__name__)
 
@@ -671,6 +672,9 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     n_single = len(rows)
     rows += duo_rows
     rows += [_periodic_row(r, base) for r in periodic if r.sde >= sde_threshold]
+    # Vetting flag on the TCE output only; the search above does not see it.
+    excursion = excursion_cadences(lc, detrend_cfg["masks"], search_cfg["background_flag"])
+    rows = flag_rows(rows, lc, excursion)
 
     _write_outputs(
         out_dir / f"tic{lc.tic_id}",

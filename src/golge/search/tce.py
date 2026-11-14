@@ -6,7 +6,7 @@ from typing import Any
 
 import pyarrow as pa
 
-TCE_SCHEMA_VERSION = 4
+TCE_SCHEMA_VERSION = 5
 
 ALIAS_TYPE = pa.struct(
     [
@@ -85,6 +85,10 @@ TCE_SCHEMA = pa.schema(
         ("sectors", pa.list_(pa.int16())),
         ("photometry_methods", pa.list_(pa.string())),
         ("flux_err_p2p_fraction", pa.float64()),
+        # Vetting only (golge.vetting.background): events overlapping a
+        # background excursion; null without a background column.
+        ("background_flag", pa.bool_()),
+        ("background_events", pa.int32()),
         ("config_hash", pa.string()),
         ("run_id", pa.string()),
         ("golge_version", pa.string()),

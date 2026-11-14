@@ -81,6 +81,7 @@ REQUIRED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
         "benchmark": ("tc_tolerance_days",),
         "t0_calibration": (),
+        "background_flag": ("k", "margin_hours"),
     },
     "detrend": {
         "masks": ("bad_bits", "orbit_gap_days", "background_mask"),
