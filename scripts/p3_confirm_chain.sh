@@ -1,33 +1,40 @@
 #!/bin/bash
-# ADR 0005 confirmatory test of ensemble cotrending on held-out QLP stars.
+# ADR 0005 confirmatory test of ensemble cotrending, then (on a pass only) the
+# P3.0d recalibration of the pilot up to the pipeline-final review.
 #
 # Hypothesis, sample, design and acceptance are pre-registered in
-# docs/decisions/0005 and configs/cotrend.toml [confirm]; the fields and
-# CCD-sectors were chosen from metadata and committed before this chain
-# downloads anything. The chain only runs the test and applies those rules.
+# docs/decisions/0005 and configs/cotrend.toml [confirm]. The field list is
+# chosen from metadata (c00) and committed into the ADR (c00b) before any
+# light curve is downloaded (c01). The chain only runs the test and applies
+# the pre-registered outcome:
+#   pass          cotrending is adopted as confirmed: bases for every pilot
+#                 QLP CCD-sector by the same configuration (a01-a02),
+#                 [apply] enabled = true committed by the chain (a03), then
+#                 the full P3.0d recalibration (a04-a20); stops at the
+#                 pipeline-final review.
+#   fail          stops after the ADR 0005 report; the fallback (P3b TGLC
+#   inconclusive  re-extraction) is not started.
 #
-# usage: scripts/p3_confirm_chain.sh
+# usage: scripts/p3_confirm_chain.sh   (run again after a reboot: done steps are
+#                                       skipped, and every step resumes its own work)
 #
-# Outputs: <data>/campaigns/cotrend/confirm/
-#   test_stars.parquet, sample.parquet   test, retention and basis stars
-#   stars/                               the test stars as a campaign of their own
-#   retention/, bases/, bases_report.parquet   per-CCD-sector retention (gate a) and bases
-#   off/, on/                            null searches and flags of the two arms
-#   confirm_report.json                  the verdict (pass, fail or inconclusive)
 # Logs (data = GOLGE_DATA_DIR, or %LOCALAPPDATA%\golge\Cache):
 #   <data>/runs/p3_confirm.log          one line per step, then "### CHAIN DONE" or "FAILED"
 #   <data>/runs/p3_confirm/<step>.log   the full output of each step
-#   <data>/runs/p3_confirm/<step>.done  marker; a rerun skips steps already done
+#   <data>/runs/p3_confirm/<step>.done  marker holding the exit code
 #
-# Night mode for the compute steps only (GOLGE_NIGHT_MODE=1 per command: four
-# workers when 8 GiB is free, back to two below 3 GiB); configs/runtime.toml
-# is never edited, and the chain is in day mode between and after them. Six
-# workers only when the largest peak memory per worker measured so far in
-# this test (<step>_memory.jsonl, written by the runner) times six, plus the
-# 3 GiB floor, fits in the free memory at the start of the step.
+# Resumable: a step with a marker is skipped; a step cut short resumes its own
+# work (run manifests skip finished jobs, MAST queries and downloads are
+# cached, header lookups are appended). Before every step, a run.lock left by
+# a process that no longer exists (a reboot) is moved aside to
+# <campaign>/stages/stale_locks/, never deleted.
+#
+# Compute steps run in night mode (GOLGE_NIGHT_MODE=1 per command: four
+# workers when 8 GiB is free, back to two below 3 GiB; configs/runtime.toml is
+# never edited). Six workers only when the largest peak memory per worker
+# measured so far (<manifest>_memory.jsonl) times six, plus the 3 GiB floor,
+# fits in the free memory at the step's start. Idle priority throughout.
 set -u
-# Background workload (configs/runtime.toml [process]): Idle priority,
-# inherited by every child, one library thread each.
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 unset GOLGE_NIGHT_MODE GOLGE_WORKER_PEAK_GB
 powershell.exe -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'Idle'" > /dev/null 2>&1
@@ -36,7 +43,11 @@ data=${GOLGE_DATA_DIR:-$(cygpath -u "$LOCALAPPDATA")/golge/Cache}
 runs="$data/runs"
 steps="$runs/p3_confirm"
 main="$runs/p3_confirm.log"
-confirm="$data/campaigns/cotrend/confirm"
+campaigns="$data/campaigns"
+pilot="$campaigns/pilot"
+bench="$campaigns/benchmark"
+p2="$pilot/stages/p2_final"
+preveto="$pilot/stages/p3_preveto"
 mkdir -p "$steps"
 cd "$repo" || exit 1
 
@@ -47,6 +58,26 @@ finish() {
     exit "$3"
 }
 
+# Move run.lock files of dead processes aside (the lock module never removes them).
+clear_stale() {
+    local lock
+    while IFS= read -r lock; do
+        local state
+        state=$(uv run --no-sync python -c "
+import json, sys
+from pathlib import Path
+from golge.campaign.lock import lock_state
+print(lock_state(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))))
+" "$(cygpath -m "$lock")" 2>/dev/null)
+        if [ "$state" = "stale" ]; then
+            local dir; dir=$(dirname "$lock")
+            mkdir -p "$dir/stages/stale_locks"
+            mv "$lock" "$dir/stages/stale_locks/run.lock.$(date -u +%Y%m%dT%H%M%SZ)"
+            note "stale lock moved aside: $lock (its process no longer exists)"
+        fi
+    done < <(find "$campaigns" -maxdepth 3 -name run.lock 2>/dev/null)
+}
+
 # run <step> <ok-codes> <command...>: run once, log, mark; stop the chain on
 # an exit code not in <ok-codes> (comma-separated).
 run() {
@@ -55,6 +86,7 @@ run() {
         note "skip  $step (done earlier)"
         return 0
     fi
+    clear_stale
     note "start $step: $*"
     local start; start=$(date +%s)
     "$@" > "$steps/$step.log" 2>&1
@@ -71,36 +103,132 @@ run() {
 }
 
 golge() { uv run --no-sync golge --log-level WARNING "$@"; }
+py() { uv run --no-sync python "$@"; }
+win() { cygpath -m "$1"; }
 
-# The largest per-worker peak memory (GiB) recorded so far in this test, or empty.
+# The largest per-worker peak memory (GiB) recorded so far, or empty.
 peak() {
-    cat "$confirm"/manifest_memory.jsonl "$confirm"/*/manifest_memory.jsonl 2>/dev/null \
+    find "$campaigns" -name "*_memory.jsonl" -exec cat {} + 2>/dev/null \
         | grep -o '"peak_gb": [0-9.]*' | awk '{ if ($2 > m) m = $2 } END { if (m) print m }'
 }
 
 night() {
     local measured; measured=$(peak)
-    note "night mode ON for this step (GOLGE_NIGHT_MODE=1; measured peak per worker: ${measured:-none} GiB)"
+    echo "night mode for this command (measured peak per worker: ${measured:-none} GiB)"
     GOLGE_NIGHT_MODE=1 GOLGE_WORKER_PEAK_GB="$measured" uv run --no-sync golge --log-level WARNING "$@"
 }
 
+# commit <message> <paths...>: commit through the pre-commit gate, if anything changed.
+commit() {
+    local message=$1; shift
+    git add -- "$@" || return 1
+    if git diff --cached --quiet; then
+        echo "nothing to commit (already committed)"
+        return 0
+    fi
+    git commit -q -m "$message" && git log --oneline -1
+}
+
+record_fields() {
+    py scripts/p3_confirm_record_fields.py || return 1
+    commit "Record the ADR 0005 fields and CCD-sectors chosen by the field rule" \
+        docs/decisions/0005-cotrending-confirmatory-test.md
+}
+
+enable_apply() {
+    local cfg=configs/cotrend.toml
+    sed -i '/^\[apply\]/,/^\[/ s/^enabled = false$/enabled = true/' "$cfg"
+    sed -n '/^\[apply\]/,/^\[/p' "$cfg" | grep -q '^enabled = true$' || { echo "[apply] not enabled"; return 1; }
+    commit "Adopt ensemble cotrending for QLP as ADR 0005 confirmed it" "$cfg"
+}
+
+archive_p2() {
+    mkdir -p "$p2/search" "$p2/tables"
+    for name in veto_intervals.parquet veto_calibration.parquet star_flags.parquet \
+                cross_star_correlations.parquet window_benchmark.parquet \
+                window_benchmark_rows.parquet pass_benchmark.parquet pass_benchmark_rows.parquet; do
+        [ -f "$pilot/$name" ] && [ ! -f "$p2/tables/$name" ] && cp -p "$pilot/$name" "$p2/tables/"
+    done
+    for name in "$pilot"/far_*.parquet; do
+        [ -f "$name" ] && [ ! -f "$p2/tables/$(basename "$name")" ] && cp -p "$name" "$p2/tables/"
+    done
+    if [ -f "$pilot/veto_intervals.parquet" ] && [ ! -f "$p2/veto_intervals.parquet" ]; then
+        mv "$pilot/veto_intervals.parquet" "$p2/veto_intervals.parquet"
+    fi
+    for variant in observed inverted; do
+        if [ -d "$pilot/search/$variant" ] && [ ! -d "$p2/search/$variant" ]; then
+            mv "$pilot/search/$variant" "$p2/search/$variant"
+        fi
+    done
+    if [ -d "$pilot/far" ] && [ ! -d "$p2/far" ]; then mv "$pilot/far" "$p2/far"; fi
+    ls -R "$p2" | head -n 40
+}
+
+keep_preveto() {
+    mkdir -p "$preveto"
+    for variant in observed inverted; do
+        if [ -d "$pilot/search/$variant" ] && [ ! -d "$preveto/$variant" ]; then
+            mv "$pilot/search/$variant" "$preveto/$variant" || return 1
+        fi
+    done
+    ls "$preveto"
+}
+
+archive_benchmark() {
+    mkdir -p "$bench/stages/p2_search"
+    if [ -d "$bench/search/observed" ] && [ ! -d "$bench/stages/p2_search/observed" ]; then
+        mv "$bench/search/observed" "$bench/stages/p2_search/observed"
+    fi
+    ls "$bench/stages/p2_search"
+}
+
 note "### CHAIN START CONFIRM (repo $(git rev-parse --short HEAD), free disk $(df -h "$data" | awk 'NR==2 {print $4}'))"
-run c01_sample    0     golge cotrend-confirm-sample
+
+# ADR 0005: fields from metadata, committed before any light-curve download.
+run c00_fields     0     py scripts/p3_confirm_fields.py
+run c00b_record    0     record_fields
+run c01_sample     0     golge cotrend-confirm-sample
 # Exit 4: retention not measurable in more than half of the CCD-sectors; the
-# test stops before the null searches, inconclusive on retention (ADR 0005).
-run c02_bases     0,4   night cotrend-confirm-bases
-note "day mode"
+# test stops before the null searches, inconclusive on retention.
+run c02_bases      0,4   night cotrend-confirm-bases
 if [ "$(cat "$steps/c02_bases.done")" = "4" ]; then
-    run c06_report 4 uv run --no-sync python scripts/p3_confirm_report.py
-    finish DONE "ADR 0005 verdict: inconclusive on retention (more than half not measurable); no null search run; day mode" 0
+    run c06_report 4 py scripts/p3_confirm_report.py
+    finish DONE "ADR 0005 verdict: inconclusive on retention (more than half not measurable); no null search run; fallback not started" 0
 fi
-run c03_flags_off 0     golge cotrend-confirm-flags --arm off
-run c03_flags_on  0     golge cotrend-confirm-flags --arm on
-run c04_far_off   0     night cotrend-confirm-far --arm off
-note "day mode"
-run c05_far_on    0     night cotrend-confirm-far --arm on
-note "day mode restored"
+run c03_flags_off  0     night cotrend-confirm-flags --arm off
+run c03_flags_on   0     night cotrend-confirm-flags --arm on
+run c04_far_off    0     night cotrend-confirm-far --arm off
+run c05_far_on     0     night cotrend-confirm-far --arm on
 # Exit 0 pass, 3 fail, 4 inconclusive: all are outcomes, not errors.
-run c06_report    0,3,4 uv run --no-sync python scripts/p3_confirm_report.py
-verdict=$(grep -o "ADR 0005 verdict: [a-z]*" "$steps/c06_report.log" | tail -n 1)
-finish DONE "${verdict:-verdict missing, see c06_report.log}; report in campaigns/cotrend/confirm/confirm_report.json; day mode" 0
+run c06_report     0,3,4 py scripts/p3_confirm_report.py
+case "$(cat "$steps/c06_report.done")" in
+    3) finish DONE "ADR 0005 verdict: fail; report in campaigns/cotrend/confirm/confirm_report.json; fallback (P3b TGLC re-extraction) not started" 0 ;;
+    4) finish DONE "ADR 0005 verdict: inconclusive; report in campaigns/cotrend/confirm/confirm_report.json; nothing adopted, fallback not started" 0 ;;
+esac
+note "ADR 0005 verdict: pass; adopting cotrending and running the P3.0d recalibration"
+
+# Adoption: bases for every pilot QLP CCD-sector by the confirmed configuration.
+run a01_adopt_sample 0   golge cotrend-adopt-sample
+run a02_adopt_bases  0   night cotrend-adopt-bases
+run a03_enable_apply 0   enable_apply
+# P3.0d recalibration of the pilot (Phase 3 plan), on the final pipeline.
+run a04_archive_p2   0   archive_p2
+run a05_reingest     0   golge reingest
+run a05b_reingest_bm 0   golge reingest --campaign benchmark
+run a06_window       0   night detrend --benchmark
+run a07_passes       0   night detrend --benchmark --passes
+run a08_preveto      0   night search-campaign --variant observed --variant inverted
+run a09_keep_preveto 0   keep_preveto
+run a10_veto         0   golge veto --events-dir "$(win "$preveto")"
+run a11_search       0   night search-campaign --variant observed
+run a12_flags        0   night star-flags
+run a13_far          0   night far
+run a14_t0cal        0   night t0-calibration
+run a15_t0cal_report 0   py scripts/p3_t0_calibration_report.py
+# The ADR 0004 comparison with Phase 2 is reported, not gated (ADR 0005 decides).
+run a16_far_vs_p2    0,3 py scripts/p3_far_accept.py "$(win "$p2/tables")"
+run a17_thresholds   0   py scripts/p3_thresholds.py
+run a18_bench_archive 0  archive_benchmark
+run a19_benchmark    0   night benchmark
+run a20_alias_check  0   py scripts/p3_alias_devcheck.py after
+finish DONE "ADR 0005 passed; cotrending adopted; P3.0d recalibration complete: ready for the pipeline-final review report" 0
