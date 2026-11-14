@@ -73,6 +73,12 @@ lookup_threads = 2
 # Downloads that fall back to MAST stay paced at mast_min_interval_s.
 # Operational only.
 aws_threads = 8
+# Radius of the small cones a large QLP cone is read in (golge.cotrend.confirm
+# cone_rows): MAST dropped or timed out 2 deg cone and count queries on
+# 2026-11-13/14 while a 0.5 deg cone returned. The rows within the large cone
+# are the same whatever the tile size. Operational only. (Restored
+# 2026-11-14: removed by mistake with the old query retry keys.)
+cone_tile_deg = 0.5
 
 [download]
 # Light-curve files are taken from the AWS Open Data copy of MAST first, by

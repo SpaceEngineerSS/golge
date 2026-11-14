@@ -1529,6 +1529,7 @@ def cotrend_confirm_sample_command() -> None:
     sample = fetch_sample(plan, pause, threads)
     sample.to_parquet(out / "sample.parquet", index=False)
     stars = out / "stars"
+    stars.mkdir(parents=True, exist_ok=True)
     _ingest_test_stars(test_rows, stars / "lightcurves", pause)
     selection_table(test_rows, candidates).to_parquet(stars / "selection.parquet", index=False)
     stellar_table(stars, sorted(test_tics))
