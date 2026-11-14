@@ -583,3 +583,48 @@ def tile_query(
         return rows
 
     return query
+
+
+def fields_markdown(report: Mapping[str, Any], sha256: str) -> str:
+    """Return the ADR 0005 field list as Markdown, from ``fields.json``.
+
+    One row per field with its centre, CCD-sectors (marked when a pilot or
+    stage 1 / B CCD-sector had to be used) and QLP stars counted within the
+    cone (a count that reached ``min_qlp_stars`` stopped there).
+    """
+    lines = [
+        (
+            f"Chosen by the field rule from metadata, queried {report['queried_utc']}"
+            f" (`fields.json`, sha256 `{sha256}`). Written here before any light curve"
+            " for the test was downloaded."
+        ),
+        "",
+        "| Field | Centre (RA, Dec) | CCD-sectors (sector-camera-CCD) | QLP stars in the cone |",
+        "|---|---|---|---|",
+    ]
+    for field in report["fields"]:
+        keys = []
+        for sector, camera, ccd in field["ccd_sectors"]:
+            key = f"{sector}-{camera}-{ccd}"
+            tier = field.get("tiers", {}).get(key, {})
+            mark = " (pilot)" if tier.get("pilot") else ""
+            mark += " (stage 1/B)" if tier.get("stage1_or_b") else ""
+            keys.append(key + mark)
+        counts = ", ".join(f"{k}: {n}" for k, n in field.get("qlp_stars", {}).items())
+        lines.append(
+            f"| {field['name']} | {float(field['ra_deg']):.4f}, {float(field['dec_deg']):.4f}"
+            f" | {'; '.join(keys)} | {counts} |"
+        )
+    draws = report.get("draws", [])
+    rejected: dict[str, int] = {}
+    for draw in draws:
+        if "rejected" in draw:
+            rejected[str(draw["rejected"])] = rejected.get(str(draw["rejected"]), 0) + 1
+    lines += [
+        "",
+        f"CCD-sectors: {report['n_ccd_sectors']}. Non-CVZ draws: {len(draws)}, rejected: "
+        + (", ".join(f"{n} {why}" for why, n in sorted(rejected.items())) or "none")
+        + ".",
+        "",
+    ]
+    return "\n".join(lines)

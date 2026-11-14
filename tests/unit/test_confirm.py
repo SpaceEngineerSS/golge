@@ -14,6 +14,7 @@ from golge.cotrend.confirm import (
     draw_test_stars,
     duo_gate,
     eligible_test_rows,
+    fields_markdown,
     paired_losses,
     retention_gate,
     retention_verdict,
@@ -266,3 +267,28 @@ def test_six_workers_only_with_a_measured_peak_that_fits(monkeypatch: pytest.Mon
     monkeypatch.delenv(NIGHT_MODE_ENV)
     assert worker_plan(cfg).workers == 2
     assert load_config("runtime")["campaign"]["night_mode"]["max_workers"] == 6
+
+
+def test_fields_markdown_lists_every_field_and_marks_reused_ccd_sectors() -> None:
+    report = {
+        "queried_utc": "2026-11-14T01:00:00+00:00",
+        "n_ccd_sectors": 3,
+        "fields": [
+            {
+                "name": "south_cvz",
+                "ra_deg": 90.0,
+                "dec_deg": -66.6,
+                "ccd_sectors": [[61, 4, 2], [88, 4, 2]],
+                "tiers": {"61-4-2": {"pilot": True, "stage1_or_b": True}},
+                "qlp_stars": {"61-4-2": 1000},
+            },
+            {"name": "field1", "ra_deg": 10.0, "dec_deg": 20.0, "ccd_sectors": [[5, 1, 1]]},
+        ],
+        "draws": [{"draw": 0, "rejected": "not observed in both eras"}, {"draw": 1}],
+    }
+    text = fields_markdown(report, "ab" * 32)
+    assert "61-4-2 (pilot) (stage 1/B)" in text
+    assert "88-4-2" in text
+    assert "| field1 | 10.0000, 20.0000 | 5-1-1 |" in text
+    assert "1 not observed in both eras" in text
+    assert "ab" * 32 in text
