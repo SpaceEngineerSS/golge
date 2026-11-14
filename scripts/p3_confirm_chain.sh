@@ -245,13 +245,17 @@ esac
 note "ADR 0005 verdict: pass; adopting cotrending and running the P3.0d recalibration"
 
 # Adoption: bases for every pilot QLP CCD-sector by the confirmed configuration.
+# The pilot and benchmark tables are rebuilt first (no network, sha256
+# checked): adoption reads the pilot's QLP sectors from them, and tables from
+# before P3.0d lack the orbit and background columns (a01 failed on that,
+# 2026-11-14T17:53Z).
+run a05_reingest     0   golge reingest
+run a05b_reingest_bm 0   golge reingest --campaign benchmark
 run a01_adopt_sample 0   golge cotrend-adopt-sample
 run a02_adopt_bases  0   night cotrend-adopt-bases
 run a03_enable_apply 0   enable_apply
 # P3.0d recalibration of the pilot (Phase 3 plan), on the final pipeline.
 run a04_archive_p2   0   archive_p2
-run a05_reingest     0   golge reingest
-run a05b_reingest_bm 0   golge reingest --campaign benchmark
 run a06_window       0   night detrend --benchmark
 run a07_passes       0   night detrend --benchmark --passes
 run a08_preveto      0   night search-campaign --variant observed --variant inverted

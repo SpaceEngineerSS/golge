@@ -1678,6 +1678,11 @@ def cotrend_adopt_sample_command() -> None:
     priority = load_config("search")["stitch"]["priority"]
     qlp = {int(t): _qlp_sectors(pilot, int(t), priority) for t in stars["tic_id"]}
     places = pilot_ccd_sectors(stars, qlp)
+    if places.empty:
+        # _qlp_sectors reads the pilot's tables; tables from before P3.0d lack
+        # the orbit and background columns and give no sectors.
+        typer.echo("no pilot QLP CCD-sector found: rebuild the pilot tables first (golge reingest)")
+        raise typer.Exit(code=1)
     places.to_parquet(work / "pilot_ccd_sectors.parquet", index=False)
     diagnostic = _cotrend_root() / "diagnostic" / "stage2"
     frames = []
