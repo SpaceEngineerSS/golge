@@ -153,4 +153,17 @@ Caveat: the per-star distribution is the pilot's. Non-CVZ stars with fewer secto
 
 ## Fields and CCD-sectors
 
-Written by `scripts/p3_confirm_fields.py` into `<data>/campaigns/cotrend/confirm/fields.json`, and copied here before any download.
+Chosen by the field rule from metadata, queried 2026-11-14T03:57:35+00:00 (`fields.json`, sha256 `e71e969a47b8ba6174640069c5f0652d23d794475c2131bb60ba7b333ea042ff`). Written here before any light curve for the test was downloaded.
+
+| Field | Centre (RA, Dec) | CCD-sectors (sector-camera-CCD) | QLP stars in the cone |
+|---|---|---|---|
+| south_cvz | 90.0000, -66.6000 | 62-4-2 (pilot) (stage 1/B); 66-4-2 (pilot) (stage 1/B); 68-4-2 (pilot) (stage 1/B); 90-4-2 (pilot) (stage 1/B); 93-4-2 (pilot) (stage 1/B); 95-4-2 (pilot) (stage 1/B) | 62-4-2: 1021, 66-4-2: 1138, 68-4-2: 1186, 90-4-2: 1094, 93-4-2: 1120, 95-4-2: 1164 |
+| north_cvz | 270.0000, 66.5600 | 56-4-2 (pilot) (stage 1/B); 58-4-2 (pilot) (stage 1/B); 60-4-2 (pilot) (stage 1/B); 82-4-2 (pilot); 84-4-2 (pilot); 86-4-2 (pilot) | 56-4-2: 1003, 58-4-2: 1008, 60-4-2: 1146, 82-4-2: 1050, 84-4-2: 1020, 86-4-2: 1046 |
+| field1 | 71.5283, 44.2864 | 19-1-2; 73-1-2 |  |
+| field2 | 162.3986, -32.2144 | 36-2-4; 90-2-4 |  |
+| field3 | 295.1123, -43.0094 | 27-1-1; 94-1-1 |  |
+| field4 | 278.8883, -70.9513 | 13-2-1; 93-2-2 |  |
+| field5 | 116.1755, 42.4664 | 47-1-2; 60-1-1 |  |
+| field6 | 60.2186, 42.6459 | 19-1-2; 59-1-2 |  |
+
+CCD-sectors: 24. Non-CVZ draws: 6, rejected: none.
