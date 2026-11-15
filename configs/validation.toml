@@ -44,6 +44,10 @@ pool_sha256_v1 = "a63077faf5a7236e32b94d8b770d3976fbc1ea70da8d124fe41e4621412adc
 fold_sha256_v1 = ["c534023cf45b2bafc2c2802f0e8792e848e6eab3a18461b494bdae4d047bb55c", "9837315414191bfdcd18723e32740386e6d5937ed68ebd0359775d957f318b60", "e8d032d3827435a8e00a2d390f6dd8c9ba223669b6bd6fe1f0c23458fa91783e"]
 frozen_utc_v1 = "2026-11-15T09:59:27+00:00"
 version = 2
+# Frozen by golge gate-freeze (folds.json); the gate's records must match.
+pool_sha256 = "a2e21b76ac992790abf6313942aaeecb3632e63964682fb3fe9b5b9851825601"
+fold_sha256 = ["f5e8e5a2997573a5d9d118235276a72c4bb457a358bcc8de63156fb3cf447ca1", "29a1e0aba47e5aa6b7a7a03caa63406171324842306cc0b8e2237188feb4c2b4", "f92d25f3032d9eb16f8efe23ddbb797397d366d78aaa4567a430c1503d2bcd0a"]
+frozen_utc = "2026-11-15T10:20:04+00:00"
 
 [duo_cases]
 # A confirmed object is a duo test case when its published ephemeris predicts
