@@ -114,3 +114,19 @@ feh_default = 0.0
 # Width of the fits' Gaussian priors on u1 and u2 (approved, operator,
 # 2026-11-15).
 prior_sigma = 0.1
+# Cool stars (operator, 2026-11-15): PHOENIX below switch_teff_k, ATLAS at and
+# above it. tableab, checked on the CfA mirror with its notes G1 and G3:
+# PHOENIX-COND ("PC") covers 2300-12000 K, log g 2.5-6.0, Z = 0 only;
+# PHOENIX-DRIFT ("PD") 1500-3000 K; types q = quasi-spherical, r = r method.
+# PHOENIX-COND, type q: of the two, q differs less from ATLAS at the switch.
+# The overlap with ATLAS (3500-50000 K) is 3500-12000 K. switch_teff_k = 4500
+# is the lowest grid temperature in the overlap where the two agree within
+# 0.02 in u1 and u2 at log g 4.0-5.0 (Z = 0, LSM), a step a fifth of
+# prior_sigma; at 4000 K they differ by up to 0.08 and at 3500 K by up to 0.14.
+# Differences PHOENIX-COND q minus ATLAS (xi = 2) at 4500 K, (du1, du2):
+# log g 4.0 (-0.010, +0.013); 4.5 (-0.009, +0.007); 5.0 (-0.021, +0.020).
+# PHOENIX is solar only, so below the switch [Fe/H] is not used. A star is
+# flagged only outside both grids (operator, 2026-11-15).
+phoenix_model = "PC"
+phoenix_type = "q"
+switch_teff_k = 4500.0

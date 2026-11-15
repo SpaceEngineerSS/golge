@@ -8,6 +8,7 @@ from golge.catalog import claret
 from golge.config import load_config
 from golge.validation import injection
 from golge.validation.limb_darkening import (
+    ClaretModel,
     Coefficients,
     GridModel,
     LimbDarkeningError,
@@ -110,3 +111,49 @@ def test_the_asu_reply_becomes_the_grid_of_the_configured_method_and_microturbul
     assert pcm.loc[0, "u1"] == pytest.approx(0.41)
     with pytest.raises(ValueError, match="no table"):
         claret.parse_tsv("#only comments\n")
+
+
+def _phoenix() -> pd.DataFrame:
+    rows = [
+        {"teff": t, "logg": g, "u1": 0.2 + t / 50000, "u2": 0.4 - g / 100}
+        for t in (2300.0, 2800.0, 3300.0, 3800.0, 4500.0, 5000.0, 6000.0)
+        for g in (2.5, 4.0, 5.0, 6.0)
+    ]
+    return pd.DataFrame(rows)
+
+
+def _claret() -> ClaretModel:
+    cfg = {**CFG, "switch_teff_k": 4500.0, "phoenix_model": "PC", "phoenix_type": "q"}
+    return ClaretModel(GridModel(_grid()), GridModel(_phoenix()), cfg)
+
+
+@pytest.mark.parametrize("teff", [3300.0, 2800.0])
+def test_m_dwarfs_get_phoenix_coefficients_unflagged(teff: float) -> None:
+    got = _claret().coefficients(_star(teff, 5.0, 0.0))
+    assert got.source == "PHOENIX-PC q"
+    assert got.flag == ""
+    assert got.u1 == pytest.approx(0.2 + teff / 50000)
+
+
+def test_atlas_above_the_switch_and_phoenix_where_atlas_ends() -> None:
+    model = _claret()
+    sun_like = model.coefficients(_star(5000.0, 4.5, 0.0))
+    assert sun_like.source == "ATLAS"
+    assert sun_like.flag == ""
+    high_gravity = model.coefficients(_star(5000.0, 5.5, 0.0))  # beyond the ATLAS grid here
+    assert high_gravity.source == "PHOENIX-PC q"
+    assert high_gravity.flag == ""
+
+
+def test_only_stars_outside_both_grids_are_flagged() -> None:
+    assert "outside the grid" in _claret().coefficients(_star(2000.0, 5.0, 0.0)).flag
+    assert "outside the grid" in _claret().coefficients(_star(5000.0, 6.5, 0.0)).flag
+
+
+@pytest.mark.network
+def test_real_claret_tables_give_m_dwarfs_phoenix_coefficients() -> None:
+    model = ClaretModel(GridModel(claret.load(CFG)), GridModel(claret.load_phoenix(CFG)), CFG)
+    for teff in (3300.0, 2800.0):
+        got = model.coefficients(_star(teff, 5.0, 0.0))
+        assert got.source.startswith("PHOENIX")
+        assert got.flag == ""
