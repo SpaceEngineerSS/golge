@@ -15,7 +15,7 @@ For one sector, camera and CCD of the cotrending sample:
   retained depth against the injected mean deficit.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +26,7 @@ from scipy.linalg import subspace_angles
 from golge.config import load_config
 from golge.cotrend.basis import beta, fit, median_cross_correlation, pca, residual_matrix, sysrem
 from golge.data.readers import FileProvenance, read_qlp
+from golge.data.schema import Segment
 from golge.detrend.benchmark import transit_model
 from golge.detrend.biweight import detrend
 from golge.detrend.window import k_for, window_days
@@ -46,14 +47,38 @@ def load_ccd_sector(paths: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
 
     from astropy.io import fits  # noqa: PLC0415
 
+    def files() -> Iterator[tuple[str, Segment, np.ndarray, np.ndarray]]:
+        for path in paths:
+            segment = read_qlp(FileProvenance(Path(path), "", "", datetime.now(UTC)))
+            with fits.open(path, memmap=False) as hdul:
+                raw_time = np.asarray(hdul[1].data["TIME"], dtype=float)
+                cadence = np.asarray(hdul[1].data["CADENCENO"], dtype=np.int64)
+            yield str(path), segment, raw_time, cadence
+
+    return stack_ccd_sector(files())
+
+
+def load_compact_ccd_sector(cadences: Path, files: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Return what ``load_ccd_sector`` returns, from a compact CCD-sector (ADR 0006)."""
+    from golge.data.compact import read_ccd_sector  # noqa: PLC0415
+
+    def items() -> Iterator[tuple[str, Segment, np.ndarray, np.ndarray]]:
+        for item in read_ccd_sector(cadences, files):
+            raw_time = np.asarray(item.data["TIME"], dtype=float)
+            cadence = np.asarray(item.data["CADENCENO"], dtype=np.int64)
+            yield item.provenance.path.name, item.segment(), raw_time, cadence
+
+    return stack_ccd_sector(items())
+
+
+def stack_ccd_sector(
+    items: Iterable[tuple[str, Segment, np.ndarray, np.ndarray]],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Align (name, segment, raw TIME, CADENCENO) items by cadence number (``load_ccd_sector``)."""
     bad = int(load_config("detrend")["masks"]["bad_bits"]["QLP"])
     fluxes, times = [], []
-    for path in paths:
-        segment = read_qlp(FileProvenance(Path(path), "", "", datetime.now(UTC)))
-        with fits.open(path, memmap=False) as hdul:
-            raw_time = np.asarray(hdul[1].data["TIME"], dtype=float)
-            cadence = np.asarray(hdul[1].data["CADENCENO"], dtype=np.int64)
-        cadence = cadence[np.isfinite(raw_time)]
+    for path, segment, raw_time, raw_cadence in items:
+        cadence = raw_cadence[np.isfinite(raw_time)]
         if cadence.size != segment.time_btjd.size:
             msg = f"{path}: {cadence.size} cadence numbers for {segment.time_btjd.size} times"
             raise ValueError(msg)
