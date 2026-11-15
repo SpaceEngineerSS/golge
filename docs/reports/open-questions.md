@@ -52,3 +52,5 @@ The final pipeline cotrends every QLP sector with a basis of its CCD-sector (ADR
 4. Draw the injection stars on CCD-sectors that already have bases (pilot and test fields), which keeps the final pipeline for them, and decide 1-3 for the gate fold separately.
 
 Until you decide, the chain freezes the gate sample (P3.1) and I prepare and test the injection and gate code without running any gate or injection search.
+
+Update 2026-11-15T11:25Z: with fold 0 of the version 2 folds frozen and streaming in place, the counts and the measured costs of options (a), (b) and (c) are in `docs/reports/gate-cotrending-options.md`. The disk is no longer the limit: under streaming, raw files stay under the 20 GB budget, and 107 GB is free. Not decided; waiting for the operator.
