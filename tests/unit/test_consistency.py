@@ -83,6 +83,17 @@ def test_a_listed_override_is_allowed_only_with_its_listed_values(tmp_path: Path
         check_outputs(records, ("other", "far"), overrides=_override("h2"))
 
 
+def test_a_retired_override_exempts_nothing(tmp_path: Path) -> None:
+    retired = [{**_override("h2")[0], "retired": "outputs archived"}]
+    for tic in (1, 2, 3):
+        _summary(tmp_path / "shuffle", tic, "h1", "run-a")
+    records = summary_records([tmp_path / "shuffle"])
+    assert check_outputs(records, ("pilot", "far"), overrides=retired) == ("h1", "run-a")
+    _summary(tmp_path / "shuffle", 3, "h2", None)
+    with pytest.raises(InconsistentOutputsError, match="h2"):
+        check_outputs(summary_records([tmp_path / "shuffle"]), ("pilot", "far"), overrides=retired)
+
+
 def test_a_table_with_two_hashes_is_refused(tmp_path: Path) -> None:
     frame = pd.DataFrame({"config_hash": ["a", "a", "b"]})
     with pytest.raises(InconsistentOutputsError, match=r"selection.parquet"):
