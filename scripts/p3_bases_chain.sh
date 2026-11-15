@@ -14,6 +14,20 @@
 #   <data>/runs/p3_bases.log           one line per run, then "### CHAIN DONE" or "FAILED"
 #   <data>/runs/p3_bases/run_<n>.log   the full output of each run
 set -u
+# Frozen code: the chain runs from a copy of the commit it was started at
+# (<data>/code/<commit>, from git archive), so later edits to the working
+# tree never reach a running step. The main environment's Python imports
+# golge from that copy (PYTHONPATH precedes the editable install).
+if [ -z "${GOLGE_FROZEN:-}" ]; then
+    repo=$(cd "$(dirname "$0")/.." && pwd)
+    data=${GOLGE_DATA_DIR:-$(cygpath -u "$LOCALAPPDATA")/golge/Cache}
+    commit=$(git -C "$repo" rev-parse --short HEAD)
+    snap="$data/code/$commit"
+    if [ ! -d "$snap" ]; then
+        mkdir -p "$snap.partial" && git -C "$repo" archive HEAD | tar -x -C "$snap.partial"             && mv "$snap.partial" "$snap"
+    fi
+    GOLGE_FROZEN=1 GOLGE_VENV="$repo/.venv" exec bash "$snap/scripts/$(basename "$0")"
+fi
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 unset GOLGE_NIGHT_MODE GOLGE_WORKER_PEAK_GB
 powershell.exe -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'Idle'" > /dev/null 2>&1
@@ -28,7 +42,11 @@ cd "$repo" || exit 1
 
 note() { echo "$(date -u +%FT%TZ) $*" >> "$main"; }
 
-note "### CHAIN START BASES (repo $(git rev-parse --short HEAD), free disk $(df -h "$data" | awk 'NR==2 {print $4}'))"
+golge() {
+    PYTHONPATH="$repo/src" "$GOLGE_VENV/Scripts/python.exe" -c         "import sys; from golge.cli import app; sys.argv[0] = 'golge'; app()" "$@"
+}
+where=$(PYTHONPATH="$repo/src" "$GOLGE_VENV/Scripts/python.exe" -c "import golge; print(golge.__file__)")
+note "### CHAIN START BASES (code $(basename "$repo"), golge from $where, free disk $(df -h "$data" | awk 'NR==2 {print $4}'))"
 n=$(find "$steps" -name "run_*.log" | wc -l)
 failures=0
 while :; do
@@ -36,7 +54,7 @@ while :; do
     log="$steps/run_$n.log"
     note "start run $n: golge gate-bases"
     start=$(date +%s)
-    uv run --no-sync golge --log-level WARNING gate-bases > "$log" 2>&1
+    golge --log-level WARNING gate-bases > "$log" 2>&1
     rc=$?
     took=$(( $(date +%s) - start ))
     state=$(grep "^status:" "$log" | tail -n 1)
