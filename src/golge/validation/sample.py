@@ -205,11 +205,20 @@ def confirmed_from_archive(table: pd.DataFrame, ffi_only: Mapping[int, bool]) ->
     return out.reset_index(drop=True)
 
 
+def _column(table: pd.DataFrame, name: str) -> pd.Series:
+    """Return a numeric column, or NaN where the table lacks it."""
+    if name not in table.columns:
+        return pd.Series(np.nan, index=table.index)
+    return pd.to_numeric(table[name], errors="coerce")
+
+
 def tois_from_exofop(table: pd.DataFrame, ffi_only: Mapping[int, bool]) -> pd.DataFrame:
     """Return the TOIs of the cached ExoFOP table in the pool's columns.
 
     The disposition is the TFOPWG one (CP, KP, PC, FP, ...); ``ffi_only`` as
-    for ``confirmed_from_archive``.
+    for ``confirmed_from_archive``. The ephemeris (Epoch in BJD, converted to
+    BTJD; period; duration in hours; depth in ppm, converted to a fraction)
+    serves detection only: TOI values never enter coverage or bias.
     """
     from golge.validation.pool import exofop_positions  # noqa: PLC0415
 
@@ -222,6 +231,11 @@ def tois_from_exofop(table: pd.DataFrame, ffi_only: Mapping[int, bool]) -> pd.Da
             "toi": pd.to_numeric(table["TOI"], errors="coerce"),
             "disposition": table["TFOPWG Disposition"].astype(str).str.strip(),
             "period_days": pd.to_numeric(table["Period (days)"], errors="coerce"),
+            "period_err_days": _column(table, "Period (days) err"),
+            "t0_btjd": _column(table, "Epoch (BJD)") - BTJD_EPOCH_JD,
+            "t0_err_days": _column(table, "Epoch (BJD) err"),
+            "duration_hours": _column(table, "Duration (hours)"),
+            "depth": _column(table, "Depth (ppm)") / 1.0e6,
             "tmag": pd.to_numeric(table["TESS Mag"], errors="coerce"),
             "product": "unknown",
         }
