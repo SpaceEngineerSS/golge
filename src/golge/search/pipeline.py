@@ -538,35 +538,70 @@ def inflation(
     )
 
 
-def promotion(row: dict[str, Any], single_cfg: Mapping[str, Any]) -> dict[str, Any]:
+def threshold_key(product: str, sector: int | None, cotrend: Mapping[str, Any] | None) -> str:
+    """Return the threshold key of an event: its product, or "<product> uncotrended".
+
+    With cotrending applied (``cotrend``: the job's cotrended ``products`` and
+    the ``sectors`` actually cotrended), an event of a cotrended product in a
+    sector that stayed uncotrended (no basis: retention failure, too few
+    basis stars, retention not measurable) takes the uncotrended thresholds
+    (``configs/search.toml [uncotrended]``, operator decision 2026-11-16).
+    """
+    if (
+        cotrend
+        and sector is not None
+        and product in cotrend["products"]
+        and int(sector) not in cotrend["sectors"]
+    ):
+        return f"{product} uncotrended"
+    return product
+
+
+def promotion(
+    row: dict[str, Any],
+    single_cfg: Mapping[str, Any],
+    uncotrended: Mapping[str, Any] | None = None,
+    cotrend: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Return a single TCE row with its promotion status (two-tier rule, 2026-11-15).
 
     Products whose single-event false-alarm rate never meets the target
     (``unpromoted_products``) keep their single TCEs, labelled with the
     product and the measured rate at the event's SNR (the curve point at or
-    below it, the higher rate); their events still feed duo TCEs.
+    below it, the higher rate); their events still feed duo TCEs. An event in
+    a sector left uncotrended takes the uncotrended curve and label.
     """
     product = str(row["products"][0])
     if product not in {str(p) for p in single_cfg["unpromoted_products"]}:
         return {**row, "promotion": "single, promoted"}
-    curve = single_cfg["unpromoted_far"][product]
+    sectors = row.get("sectors") or [None]
+    key = threshold_key(product, sectors[0], cotrend)
+    curve = (
+        uncotrended["unpromoted_far"][product]
+        if key != product and uncotrended is not None
+        else single_cfg["unpromoted_far"][product]
+    )
     snrs = [float(s) for s in curve["snr"]]
     below = [i for i, s in enumerate(snrs) if s <= float(row["snr"])]
     rate = float(curve["rate"][below[-1]]) if below else float("nan")
     return {
         **row,
-        "promotion": f"single, {product}, FAR target not met",
+        "promotion": f"single, {key}, FAR target not met",
         "far_rate_per_star": rate,
     }
 
 
-def promoted(row: Mapping[str, Any], thresholds: Mapping[str, float]) -> bool:
-    """Return whether every event of a TCE row passes its product's SNR threshold.
+def promoted(
+    row: Mapping[str, Any],
+    thresholds: Mapping[str, float],
+    cotrend: Mapping[str, Any] | None = None,
+) -> bool:
+    """Return whether every event of a TCE row passes its threshold (``threshold_key``).
 
     The search-pass SNR of each event is taken from ``event_measurements``.
     """
     return all(
-        float(m["snr"]) >= thresholds[str(m["product"])]
+        float(m["snr"]) >= thresholds[threshold_key(str(m["product"]), m.get("sector"), cotrend)]
         for m in row["event_measurements"]
         if m["pass"] == "search"  # noqa: S105 - a pass label, not a secret
     )
@@ -617,9 +652,10 @@ def prepare_light_curve(
     # products, bases_path); the ADR 0004 diagnostic runs use it so that the
     # configured [apply] switch stays off.
     apply_cfg = job.get("cotrend_apply") or load_config("cotrend")["apply"]
-    extra: dict[str, Any] = {"cotrended": [], "raw_flux": lc.flux}
+    extra: dict[str, Any] = {"cotrended": [], "raw_flux": lc.flux, "cotrend_products": []}
     if not apply_cfg["enabled"]:
         return lc, masks, extra
+    extra["cotrend_products"] = [str(p) for p in apply_cfg["products"]]
     from golge.campaign.store import campaign_dir  # noqa: PLC0415
     from golge.cotrend.apply import cotrend, load_bases  # noqa: PLC0415
 
@@ -654,12 +690,19 @@ def _tce_rows(
     detections, periodic = found
     search_cfg, base = context["search_cfg"], context["base"]
     width_factor = float(context["width_factor"])
+    cotrend = {
+        "products": list(context.get("cotrend_products", [])),
+        "sectors": [int(s) for s in context.get("cotrended", [])],
+    }
+    uncotrended = search_cfg["uncotrended"]
     rows = [
         promotion(
             _single_row(
                 d, base, search_cfg["single"], (width_factor, inflation(lc, d.best, search_cfg))
             ),
             search_cfg["single"],
+            uncotrended,
+            cotrend,
         )
         for d in detections
         if d.search.snr >= thresholds[d.search.product]
@@ -667,8 +710,13 @@ def _tce_rows(
     n_single = len(rows)
     duo_candidates = _duos(lc, detections, job, context)
     duo_thresholds = {str(k): float(v) for k, v in search_cfg["duo"]["snr_threshold"].items()}
+    duo_thresholds.update(
+        {f"{k} uncotrended": float(v) for k, v in uncotrended["duo_snr_threshold"].items()}
+    )
     rows += [
-        {**r, "promotion": "duo, promoted"} for r in duo_candidates if promoted(r, duo_thresholds)
+        {**r, "promotion": "duo, promoted"}
+        for r in duo_candidates
+        if promoted(r, duo_thresholds, cotrend)
     ]
     sde_threshold = float(search_cfg["periodic"]["sde_threshold"])
     rows += [
@@ -782,6 +830,15 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "masks_removed": masks.removed,
         "masks_removed_by_product": _removed_by_product(lc, masks.good),
         "products_searched": sorted(set(lc.product_by_sector().values())),
+        # Sectors cotrended, and sectors of a cotrended product left
+        # uncotrended (uncotrended thresholds; the gate reports them apart).
+        "cotrended_sectors": sorted(int(s) for s in context.get("cotrended", [])),
+        "uncotrended_sectors": sorted(
+            int(s)
+            for s, p in lc.product_by_sector().items()
+            if p in context.get("cotrend_products", [])
+            and int(s) not in {int(c) for c in context.get("cotrended", [])}
+        ),
         "season_of": {str(k): v for k, v in context["season_of"].items()},
         "n_events_recorded": len(events),
         "snr_thresholds": thresholds,

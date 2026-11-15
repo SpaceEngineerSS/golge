@@ -54,3 +54,36 @@ def test_inflation_follows_bins_nearest_cadence_and_is_never_below_one() -> None
     assert t0_inflation.factor(cfg, "QLP", 200.0, 1 / 24) == table[("QLP", 200.0, "2-4 h")]
     assert t0_inflation.factor(cfg, "OTHER", 200.0, 0.2) == 1.0
     assert all(f >= 1.0 for f in table.values())
+
+
+UNCOTRENDED = SEARCH["uncotrended"]
+
+
+def test_uncotrended_sectors_take_the_uncotrended_thresholds() -> None:
+    """Operator decision 2026-11-16: QLP sectors left uncotrended use the off-arm values."""
+    duo = {str(k): float(v) for k, v in SEARCH["duo"]["snr_threshold"].items()}
+    duo.update({f"{k} uncotrended": float(v) for k, v in UNCOTRENDED["duo_snr_threshold"].items()})
+    cotrend = {"products": ["QLP"], "sectors": [30]}
+
+    def row(*events: tuple[str, int, float]) -> dict[str, object]:
+        return {
+            "event_measurements": [
+                {"pass": "search", "product": p, "sector": s, "snr": snr} for p, s, snr in events
+            ]
+        }
+
+    assert promoted(row(("QLP", 30, 15.0), ("QLP", 30, 15.0)), duo, cotrend)
+    # Sector 31 stayed uncotrended: its event needs 34.0.
+    assert not promoted(row(("QLP", 30, 15.0), ("QLP", 31, 20.0)), duo, cotrend)
+    assert promoted(row(("QLP", 30, 15.0), ("QLP", 31, 34.5)), duo, cotrend)
+    # Products that are not cotrended keep their own thresholds.
+    assert promoted(row(("QLP", 30, 15.0), ("TGLC", 31, 11.5)), duo, cotrend)
+    # Cotrending off for the whole job: no sector counts as left uncotrended.
+    off = {"products": [], "sectors": []}
+    assert promoted(row(("QLP", 31, 15.0), ("QLP", 32, 15.0)), duo, off)
+    single = {**_single("QLP", 22.0), "sectors": [31]}
+    labelled = promotion(single, SEARCH["single"], UNCOTRENDED, cotrend)
+    assert labelled["promotion"] == "single, QLP uncotrended, FAR target not met"
+    assert labelled["far_rate_per_star"] == pytest.approx(1.6675)
+    kept = promotion({**single, "sectors": [30]}, SEARCH["single"], UNCOTRENDED, cotrend)
+    assert kept["promotion"] == "single, QLP, FAR target not met"

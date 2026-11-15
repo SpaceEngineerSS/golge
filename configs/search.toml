@@ -155,6 +155,51 @@ cross_product_depth_frac = 0.1
 # its own product's threshold (cross-product duos too).
 snr_threshold = { "TESS-SPOC" = 11.2, QLP = 14.2, TGLC = 11.2 }
 
+[uncotrended]
+# Pre-registered before any gate search (operator decision, 2026-11-16).
+# Star-sectors of a cotrended product (configs/cotrend.toml [apply] products,
+# QLP) that stay uncotrended under the adopted rules: a CCD-sector without a
+# basis because of a retention failure, fewer than basis_min (200) basis
+# stars, or retention not measurable (30-min sectors among them). Their
+# events use these thresholds instead of the cotrended ones; the search
+# decides per event, from the sectors actually cotrended
+# (golge.search.pipeline.threshold_key), and lists both sets of sectors in
+# each star's summary.
+#
+# Derived with scripts/p3_thresholds.py, the procedure that gave the adopted
+# cotrended thresholds, from the off-arm false-alarm curves already measured
+# in the ADR 0005 confirmatory test (200 held-out QLP stars, 537
+# star-sectors, cotrending off, both null families, 1000 star-bootstrap
+# resamples), at the campaign's per-product target 0.008990 per
+# star-equivalent (the pilot's [far] target shared among three products;
+# the test stars hold QLP only, which would otherwise loosen it to 0.01).
+# Inputs (sha256): far_single.parquet bc9644ba009fae70340d3f7bf3e465dbf26bc596fcb907aa90bbbc7b0753c9a,
+# far_duo_pairs_shuffle.parquet 58de6fd565e53d453e9dd0954fe3f31844f6463a23f47577101ef717bb6d336,
+# far_duo_pairs_inverted.parquet a4f1f725cd1597313caa3ffd1e6927203daa9e280cc87c098dafab374460307
+# (<data>/campaigns/cotrend/confirm/off; result in
+# thresholds_uncotrended_check.json there).
+#
+# - Duo events: QLP 34.0 (adopted shuffle family, rate 0.0090 per
+#   star-equivalent, Poisson 0.0078-0.0102, star-bootstrap 0-0.023). The
+#   cotrended value is 14.2 (pilot); the on arm of the same test gives 12.9,
+#   so the procedure reproduces the cotrended value on these stars.
+# - Single events: QLP never meets the target up to SNR 40 uncotrended
+#   either, so they stay recorded at [single] snr_threshold and unpromoted,
+#   labelled "single, QLP uncotrended, FAR target not met" with the off-arm
+#   rate below.
+# - Periodic: one SDE threshold for all products; the off arm meets the
+#   target at SDE 18.7, below the adopted 23.4, which therefore stays.
+duo_snr_threshold = { QLP = 34.0 }
+
+# Off-arm QLP single-event rate per star-equivalent (adopted family, shuffle
+# at every point; star-bootstrap 95 %), at the same SNR points as
+# [single.unpromoted_far.QLP].
+[uncotrended.unpromoted_far.QLP]
+snr = [11.2, 12.0, 15.0, 20.0, 25.0, 30.0, 40.0]
+rate = [2.9345, 2.7575, 2.1836, 1.6675, 1.3627, 1.1469, 0.8433]
+boot_lo = [2.4568, 2.2931, 1.7940, 1.3424, 1.0915, 0.9059, 0.6529]
+boot_hi = [3.4210, 3.2370, 2.6181, 2.0238, 1.6579, 1.4053, 1.0561]
+
 [aliases]
 # The niche starts at 20 d (ADR 0001).
 p_min_days = 20.0
