@@ -118,3 +118,13 @@ blas_threads = 1
 # and its CCD checks from headers about 0.8 GB more, so 20 GB holds more than
 # ten CCD-sectors in flight.
 raw_budget_gb = 20.0
+
+[mast]
+# One limit on concurrent MAST queries and MAST downloads across every golge
+# process (golge.mast_limit; operator, 2026-11-16): MAST returned HTTP 429 at
+# four concurrent lookups, and two chains now query it at once. A slot is an
+# OS file lock in <data>/locks/mast, released by the OS if its process ends.
+# AWS downloads take no slot. Pacing ([campaign] mast_min_interval_s) is
+# unchanged. Operational only; not part of the search config hash.
+max_concurrent = 3
+slot_poll_s = 0.2

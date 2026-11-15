@@ -31,6 +31,7 @@ from astroquery.mast import Observations
 
 from golge.data import mast
 from golge.data.cache import fetch_mast_file
+from golge.mast_limit import limited
 from golge.net import EndpointError, network_backoff, retry_transient
 
 _LOG = logging.getLogger(__name__)
@@ -39,12 +40,14 @@ _LOG = logging.getLogger(__name__)
 def field_candidates(field: Mapping[str, Any], radius_deg: float) -> pd.DataFrame:
     """Return the QLP observations in a field's cone for its sectors."""
     centre = SkyCoord(float(field["ra_deg"]) * u.deg, float(field["dec_deg"]) * u.deg)
-    table = Observations.query_criteria(
-        coordinates=centre,
-        radius=radius_deg * u.deg,
-        provenance_name="QLP",
-        sequence_number=[int(s) for s in field["sectors"]],
-    )
+    table = limited(
+        lambda: Observations.query_criteria(
+            coordinates=centre,
+            radius=radius_deg * u.deg,
+            provenance_name="QLP",
+            sequence_number=[int(s) for s in field["sectors"]],
+        )
+    )()
     frame = table.to_pandas() if len(table) else pd.DataFrame()
     if frame.empty:
         return pd.DataFrame(columns=["tic_id", "ra_deg", "dec_deg", "sector", "obsid", "field"])
@@ -147,7 +150,7 @@ def choose(
 
 def _products(obsids: list[str]) -> Table:
     """Return the light-curve product rows of MAST observations."""
-    return mast.light_curve_products(Observations.query_criteria(obsid=obsids))
+    return mast.light_curve_products(limited(lambda: Observations.query_criteria(obsid=obsids))())
 
 
 def _with_retries[T](query: Callable[[], T]) -> T:

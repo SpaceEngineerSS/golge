@@ -11,6 +11,7 @@ from astroquery.mast import Catalogs
 
 from golge.config import load_config
 from golge.endpoints import endpoint
+from golge.mast_limit import limited
 from golge.net import network_backoff, retry_transient
 
 
@@ -55,7 +56,9 @@ class TICv82:
             parts.append(
                 self._keep(
                     retry_transient(
-                        functools.partial(Catalogs.query_criteria, catalog="Tic", ID=chunk),
+                        limited(
+                            functools.partial(Catalogs.query_criteria, catalog="Tic", ID=chunk)
+                        ),
                         network_backoff(),
                         "TIC query",
                     )
@@ -68,7 +71,9 @@ class TICv82:
         centre = SkyCoord(ra_deg, dec_deg, unit="deg")
         return self._keep(
             retry_transient(
-                lambda: Catalogs.query_region(centre, radius=radius_deg * u.deg, catalog="TIC"),
+                limited(
+                    lambda: Catalogs.query_region(centre, radius=radius_deg * u.deg, catalog="TIC")
+                ),
                 network_backoff(),
                 "TIC cone query",
             )

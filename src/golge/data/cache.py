@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 from golge.config import load_config
 from golge.data.readers import FileProvenance
 from golge.endpoints import endpoint
+from golge.mast_limit import limited
 from golge.net import EndpointError, RetryPolicy, get, network_backoff
 from golge.paths import data_dir
 
@@ -139,7 +140,8 @@ def _paced_mast(fetch: Callable[[], FileProvenance]) -> FileProvenance:
     with _MAST_PACE:
         time.sleep(max(0.0, pause - (time.monotonic() - _MAST_LAST[0])))
         try:
-            return fetch()
+            # A MAST download holds a shared MAST slot (golge.mast_limit).
+            return limited(fetch)()
         finally:
             _MAST_LAST[0] = time.monotonic()
 
