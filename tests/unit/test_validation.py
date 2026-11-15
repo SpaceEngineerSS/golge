@@ -48,10 +48,18 @@ def _tois() -> pd.DataFrame:
 
 
 def test_components_keep_the_niche_and_drop_development_hosts() -> None:
-    pool = sample.components(_confirmed(), _tois(), exclude={9}, cfg=CFG["pool"])
+    campaign_rule = {**CFG["pool"], "ffi_only_required": True}
+    pool = sample.components(_confirmed(), _tois(), exclude={9}, cfg=campaign_rule)
     by = dict(zip(pool["tic_id"], pool["component"], strict=True))
     # 2: P < 20 d; 3: Tmag > 16; 5: not FFI-only; 8: false positive; 9: development host.
     assert by == {1: "a", 4: "a", 6: "b", 7: "c"}
+
+
+def test_the_gate_pool_does_not_require_ffi_only() -> None:
+    assert CFG["pool"]["ffi_only_required"] is False
+    pool = sample.components(_confirmed(), _tois(), exclude={9}, cfg=CFG["pool"])
+    by = dict(zip(pool["tic_id"], pool["component"], strict=True))
+    assert by == {1: "a", 4: "a", 5: "a", 6: "b", 7: "c"}
 
 
 def test_duo_cases_need_exactly_two_transits_in_different_seasons() -> None:

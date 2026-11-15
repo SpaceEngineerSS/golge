@@ -138,3 +138,9 @@ Verification as of 2026-11-02. Each entry names the record that was opened.
 - Rodel, T., Bayliss, D., Gill, S., & Hawthorn, F. 2024, MNRAS, 529, 715, doi:10.1093/mnras/stae474. TIaRA TESS 1: estimating exoplanet yields from Years 1 and 3 SPOC light curves. Verified: Crossref DOI record and arXiv:2402.07800 abstract.
 - Stassun, K. G., Oelkers, R. J., Paegert, M., et al. 2019, AJ, 158, 138, doi:10.3847/1538-3881/ab3467. The Revised TESS Input Catalog and Candidate Target List. Verified: Crossref DOI record.
 - TESS Science Support Center 2024, Guide for TESS Extended Mission Planning, https://heasarc.gsfc.nasa.gov/docs/tess/docs/Guide-to-TESS-for-EM-planning.pdf. Verified: HEASARC PDF (created 2024-04-29).
+
+## Amendment (2026-11-15): the gate pool is not limited to FFI-only stars
+
+- **Decision (operator).** The FFI-only rule belongs to the campaign's novelty definition, not to validation. The gate tests whether the pipeline recovers known objects from FFI data, and a star's 2-min data does not change its FFI light curves. The gate pool drops the FFI-only requirement (`configs/validation.toml [pool] ffi_only_required = false`) and keeps the period and Tmag niche and every other rule. For these stars, as for campaign stars, the pipeline reads only the FFI products (QLP, TESS-SPOC FFI, TGLC), never 2-min data; `tests/unit/test_ffi_products_only.py` asserts it. The campaign keeps FFI-only.
+- **Why now.** A design error found before any gate result was read: only the pool size was seen. Version 1 of the folds (frozen 2026-11-15T09:59Z, pool sha256 `a63077fa...`) kept 53 objects (4 archive-confirmed, 49 PC TOIs, 1 duo test case), too few for the coverage, bias and duo tests. 1088 of the 1218 niche stars had 2-min or 20-s data.
+- **Folds.** Re-frozen as version 2 with new hashes; the version 1 hashes stay in `configs/validation.toml` (`*_v1`) and its outputs in `<data>/campaigns/gate/v1`. No gate attempt has been consumed.

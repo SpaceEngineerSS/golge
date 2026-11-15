@@ -61,10 +61,13 @@ def test_the_pool_takes_ffi_only_and_products_from_the_checks_and_marks_duo_case
         }
     )
     spans = {1: (0.0, 27.0), 2: (28.0, 55.0), 30: (750.0, 777.0)}
-    built = pool.build_pool((confirmed, tois), _checks(), set(), CFG, spans)
+    campaign_rule = {**CFG, "pool": {**CFG["pool"], "ffi_only_required": True}}
+    built = pool.build_pool((confirmed, tois), _checks(), set(), campaign_rule, spans)
     by = built.set_index("tic_id")
     # 2: not FFI-only per the checks; 3: no light-curve product.
     assert sorted(by.index) == [1, 6]
+    gate = pool.build_pool((confirmed, tois), _checks(), set(), CFG, spans)
+    assert sorted(gate["tic_id"]) == [1, 2, 6]  # the gate keeps 2, which had 2-min data
     assert by.loc[1, "component"] == "a"
     assert bool(by.loc[1, "duo_case"])  # transits at 10 and 760 d: two, in two seasons
     assert by.loc[6, "component"] == "c"

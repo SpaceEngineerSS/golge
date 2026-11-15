@@ -23,6 +23,14 @@ exclude_hawthorn = true
 # TOI dispositions per component (Phase 3 plan, P3.1 and decision Q3).
 toi_confirmed = ["CP", "KP"]
 toi_detection_only = ["PC"]
+# No FFI-only requirement for the gate (operator decision, 2026-11-15): the
+# FFI-only rule belongs to the campaign's novelty definition, not to
+# validation. The gate tests whether the pipeline recovers known objects from
+# FFI data; a star's 2-min data does not change its FFI light curves, and the
+# pipeline reads only the FFI products (QLP, TESS-SPOC FFI, TGLC) for every
+# star, never 2-min data. Version 1 of the folds (frozen 09:59Z) required
+# FFI-only and left 53 objects; changed before any gate result was read.
+ffi_only_required = false
 
 [folds]
 # Three disjoint folds, a seeded shuffle stratified by Tmag bin and product;
@@ -30,10 +38,12 @@ toi_detection_only = ["PC"]
 n_folds = 3
 seed = 20261114
 tmag_bins = [10.0, 12.0, 13.5, 14.5, 15.5, 16.0]
-# Frozen by golge gate-freeze (folds.json); the gate's records must match.
-pool_sha256 = "a63077faf5a7236e32b94d8b770d3976fbc1ea70da8d124fe41e4621412adc3c"
-fold_sha256 = ["c534023cf45b2bafc2c2802f0e8792e848e6eab3a18461b494bdae4d047bb55c", "9837315414191bfdcd18723e32740386e6d5937ed68ebd0359775d957f318b60", "e8d032d3827435a8e00a2d390f6dd8c9ba223669b6bd6fe1f0c23458fa91783e"]
-frozen_utc = "2026-11-15T09:59:27+00:00"
+# Version 1 (superseded 2026-11-15, before any gate result was read: the
+# pool required FFI-only and held 53 objects; outputs kept in <gate>/v1).
+pool_sha256_v1 = "a63077faf5a7236e32b94d8b770d3976fbc1ea70da8d124fe41e4621412adc3c"
+fold_sha256_v1 = ["c534023cf45b2bafc2c2802f0e8792e848e6eab3a18461b494bdae4d047bb55c", "9837315414191bfdcd18723e32740386e6d5937ed68ebd0359775d957f318b60", "e8d032d3827435a8e00a2d390f6dd8c9ba223669b6bd6fe1f0c23458fa91783e"]
+frozen_utc_v1 = "2026-11-15T09:59:27+00:00"
+version = 2
 
 [duo_cases]
 # A confirmed object is a duo test case when its published ephemeris predicts

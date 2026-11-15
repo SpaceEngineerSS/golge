@@ -9,6 +9,7 @@ caller (scripts/p3_gate_chain.sh).
 """
 
 import json
+import re
 from pathlib import Path
 
 from golge.campaign.store import campaign_dir
@@ -20,7 +21,7 @@ def main() -> None:
     """Write the hashes into the configuration."""
     folds = json.loads((campaign_dir("gate") / "folds.json").read_text(encoding="utf-8"))
     text = CONFIG.read_text(encoding="utf-8")
-    if "fold_sha256" in text:
+    if re.search(r"^fold_sha256 = ", text, flags=re.MULTILINE):
         print("fold hashes already recorded")
         return
     hashes = [folds["folds"][str(i)]["sha256"] for i in range(len(folds["folds"]))]

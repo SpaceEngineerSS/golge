@@ -28,15 +28,21 @@ class NotFrozenError(RuntimeError):
 
 
 def in_niche(table: pd.DataFrame, cfg: Mapping[str, Any]) -> pd.Series:
-    """Return the rows in the project's niche: P > period_min, Tmag range, FFI-only."""
+    """Return the rows in the niche: P > period_min and the Tmag range.
+
+    FFI-only is required too unless ``ffi_only_required`` is false (the gate,
+    operator decision 2026-11-15: FFI-only is the campaign's novelty rule).
+    """
     period = pd.to_numeric(table["period_days"], errors="coerce")
     tmag = pd.to_numeric(table["tmag"], errors="coerce")
-    return (
+    keep = (
         (period > float(cfg["period_min_days"]))
         & (tmag >= float(cfg["tmag_min"]))
         & (tmag <= float(cfg["tmag_max"]))
-        & table["ffi_only"].astype(bool)
     )
+    if bool(cfg.get("ffi_only_required", True)):
+        keep &= table["ffi_only"].astype(bool)
+    return keep
 
 
 def components(
