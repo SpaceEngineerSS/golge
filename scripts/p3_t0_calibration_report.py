@@ -64,7 +64,7 @@ def coverage(z: np.ndarray, cfg: dict[str, Any]) -> dict[str, Any]:
     return {"n": n, "coverage": rows, "underestimated": under}
 
 
-def inflation(z: np.ndarray, seed: int) -> dict[str, float]:
+def inflation(z: np.ndarray, seed: int) -> dict[str, Any]:
     """Return the 68.27th percentile of |z| with a bootstrap 95 % interval."""
     a = np.abs(z[np.isfinite(z)])
     rng = np.random.default_rng(seed)

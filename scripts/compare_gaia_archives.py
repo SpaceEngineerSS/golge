@@ -11,6 +11,7 @@ a JSON summary, and writes every response as an ECSV fixture under
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -34,7 +35,8 @@ def _metadata(url: str) -> pd.DataFrame:
     frame = run_query(url, METADATA_ADQL).to_pandas()
     for column in frame.columns:
         frame[column] = frame[column].astype("string").str.strip().str.lower()
-    return frame.fillna("")
+    filled: pd.DataFrame = frame.fillna("")
+    return filled
 
 
 def _write(table: Table, name: str) -> str:
@@ -83,8 +85,8 @@ def main() -> None:
     chosen = chosen[chosen["selected"]]
     dr2_ids = sorted(int(i) for i in chosen["gaia_dr2_id"].dropna())
 
-    manifest: dict[str, dict[str, object]] = {}
-    results: dict[str, dict[str, object]] = {}
+    manifest: dict[str, dict[str, Any]] = {}
+    results: dict[str, dict[str, Any]] = {}
     for key in ENDPOINTS:
         gaia = gaia_from_config(key)
         retrieved = datetime.now(UTC).isoformat(timespec="seconds")
@@ -169,7 +171,7 @@ def main() -> None:
         lines.append(f'tap_url = "{entry["tap_url"]}"')
         lines.append(f'retrieved_utc = "{entry["retrieved_utc"]}"')
         lines.append(f"dr2_ids_queried = {entry['dr2_ids_queried']}")
-        lines.append("files = [" + ", ".join(f'"{f}"' for f in entry["files"]) + "]")  # type: ignore[union-attr]
+        lines.append("files = [" + ", ".join(f'"{f}"' for f in entry["files"]) + "]")
         lines.append("")
     (FIXTURES / "MANIFEST.toml").write_text("\n".join(lines), encoding="utf-8", newline="\n")
     print(json.dumps(summary, indent=2, default=str))

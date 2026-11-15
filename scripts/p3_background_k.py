@@ -125,9 +125,9 @@ def main() -> None:
         events = events[events["snr"] >= snr] if len(events) else events
         if not len(events):
             events = pd.DataFrame({"t0_btjd": [], "sector": []})
-        losses, hits = _star(lc, events, masks_cfg, ks)
-        loss_rows += losses
-        hit_rows += hits
+        star_losses, star_hits = _star(lc, events, masks_cfg, ks)
+        loss_rows += star_losses
+        hit_rows += star_hits
     orbits = pd.concat(orbit_rows, ignore_index=True)
     losses, hits = pd.DataFrame(loss_rows), pd.DataFrame(hit_rows)
     gained = orbits[orbits["orbits_new"] > orbits["orbits_gap_rule"]]

@@ -36,6 +36,7 @@ from golge.search.duo import DuoPair, duration_err, pair_events
 from golge.search.periodic import PeriodicResult, search_season, seasons
 from golge.search.stitch import StarLightCurve, load_star
 from golge.search.tce import STATISTIC_DEFINITIONS, table, tce_id
+from golge.vetting.background import excursion_cadences, flag_rows
 
 _LOG = logging.getLogger(__name__)
 
@@ -606,13 +607,21 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     started = clock.perf_counter()
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
     digest = str(job.get("config_hash") or search_config_hash())
-    variant, seed = str(job["variant"]), int(job["seed"])
+    # An injection-recovery job carries its own label as variant and searches
+    # as "observed" (search_variant); every other job searches its variant.
+    variant, seed = str(job.get("search_variant", job["variant"])), int(job["seed"])
     out_dir = Path(job["out_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
     lc = load_star(
         Path(job["lightcurve_dir"]), int(job["tic_id"]), search_cfg["stitch"]["priority"]
     )
+    if job.get("injections"):
+        # Labelled-synthetic injections into the raw flux (validation P3.2);
+        # imported here because golge.validation imports the search.
+        from golge.validation.injection import apply_job_injections  # noqa: PLC0415
+
+        lc = apply_job_injections(lc, job)
     stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
     t14_max = _t14_max(stellar, detrend_cfg["window"])
     lc, masks, cotrend_context = prepare_light_curve(lc, job, detrend_cfg)
@@ -671,6 +680,9 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     n_single = len(rows)
     rows += duo_rows
     rows += [_periodic_row(r, base) for r in periodic if r.sde >= sde_threshold]
+    # Vetting flag on the TCE output only; the search above does not see it.
+    excursion = excursion_cadences(lc, detrend_cfg["masks"], search_cfg["background_flag"])
+    rows = flag_rows(rows, lc, excursion)
 
     _write_outputs(
         out_dir / f"tic{lc.tic_id}",

@@ -1,0 +1,181 @@
+"""Minimal transit fits for the gate (Phase 3 plan P3.3, decision Q2): batman with dynesty.
+
+A single, duo or periodic transit is fitted to a detrended light curve with a
+Gaussian likelihood, giving posteriors for the gate's parameters: period,
+mid-time, radius ratio and duration (T14). The full Phase 5 fits stay in
+Phase 5.
+
+Limb darkening enters through Gaussian priors on the quadratic coefficients
+(u1, u2), given by the caller; the gate uses the Claret (2017) TESS tables
+through the catalog adapter (Phase 3 plan, correction 5), which this module
+does not read.
+"""
+
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+import batman
+import numpy as np
+from scipy.stats import norm
+
+# Period used for single events: long enough that one transit is in the data,
+# so the model has one event; it does not enter any reported value.
+SINGLE_PERIOD_DAYS = 1.0e4
+
+
+@dataclass(frozen=True, slots=True)
+class FitResult:
+    """Posterior medians and standard deviations of the gate parameters."""
+
+    kind: str
+    values: dict[str, float]
+    errors: dict[str, float]
+    log_evidence: float
+    n_samples: int
+
+
+def light_curve(time: np.ndarray, t0: float, period: float, shape: Sequence[float]) -> np.ndarray:
+    """Return a batman quadratic limb-darkened transit; ``shape`` is (T14, k, b, u1, u2).
+
+    a/R* follows from T14, k, b and P (Winn 2010, eq. 14, small-angle form,
+    as in golge.search.t0_calibration).
+    """
+    t14, k, b, u1, u2 = (float(v) for v in shape)
+    params = batman.TransitParams()
+    params.t0, params.per, params.rp = t0, period, k
+    chord = math.sqrt(max((1 + k) ** 2 - b**2, 1e-12))
+    params.a = max(period * chord / (math.pi * t14), 1.0 + 1e-6)
+    params.inc = math.degrees(math.acos(min(b / params.a, 1.0)))
+    params.ecc, params.w = 0.0, 90.0
+    params.u, params.limb_dark = [u1, u2], "quadratic"
+    return np.asarray(batman.TransitModel(params, time).light_curve(params))
+
+
+def t23_from_t14(t14: float, k: float, b: float) -> float:
+    """Return the flat-bottom duration T23 from T14 (Winn 2010, eqs. 14-15, small-angle form).
+
+    Used where a literature duration is T23 and ours is T14 (Phase 3 plan,
+    correction 4). NaN for a grazing transit, which has no flat bottom.
+    """
+    outer, inner = (1 + k) ** 2 - b**2, (1 - k) ** 2 - b**2
+    if inner <= 0 or outer <= 0:
+        return float("nan")
+    return float(t14 * math.sqrt(inner / outer))
+
+
+@dataclass(frozen=True, slots=True)
+class Start:
+    """Starting values (from the search) that centre the priors."""
+
+    kind: str
+    t0: float
+    t14: float
+    depth: float
+    period: float | None = None
+    period_err: float | None = None
+    t0_2: float | None = None
+
+
+def _names(kind: str) -> list[str]:
+    base = ["t0", "t14", "k", "b", "u1", "u2"]
+    if kind == "periodic":
+        return [*base, "period"]
+    if kind == "duo":
+        return [*base, "t0_2"]
+    return base
+
+
+def _prior(
+    start: Start, ld_prior: Mapping[str, tuple[float, float]]
+) -> Callable[[np.ndarray], np.ndarray]:
+    """Return the prior transform (see ``fit_transit``)."""
+    k_max = 2.0 * math.sqrt(max(start.depth, 1e-8))
+    period = float(start.period) if start.period is not None else 0.0
+    period_err = float(start.period_err) if start.period_err is not None else 0.01 * period
+    second = float(start.t0_2) if start.t0_2 is not None else 0.0
+
+    def transform(cube: np.ndarray) -> np.ndarray:
+        x = np.empty(cube.size)
+        x[0] = start.t0 + (cube[0] - 0.5) * start.t14
+        x[1] = start.t14 * 2.0 ** (2.0 * cube[1] - 1.0)
+        x[2] = cube[2] * k_max
+        x[3] = cube[3] * 0.999
+        x[4] = norm.ppf(cube[4], *ld_prior["u1"])
+        x[5] = norm.ppf(cube[5], *ld_prior["u2"])
+        if start.kind == "periodic":
+            x[6] = period + (cube[6] - 0.5) * 10.0 * period_err
+        if start.kind == "duo":
+            x[6] = second + (cube[6] - 0.5) * start.t14
+        return x
+
+    return transform
+
+
+def _model(time: np.ndarray, kind: str) -> Callable[[np.ndarray], np.ndarray]:
+    """Return the model flux for a parameter vector (see ``_names``)."""
+
+    def model(x: np.ndarray) -> np.ndarray:
+        shape = (x[1], x[2], x[3], x[4], x[5])
+        if kind == "periodic":
+            return light_curve(time, x[0], x[6], shape)
+        out = light_curve(time, x[0], SINGLE_PERIOD_DAYS, shape)
+        if kind == "duo":
+            out = out * light_curve(time, x[6], SINGLE_PERIOD_DAYS, shape)
+        return out
+
+    return model
+
+
+def fit_transit(
+    data: tuple[np.ndarray, np.ndarray, np.ndarray],
+    start: Start,
+    ld_prior: Mapping[str, tuple[float, float]],
+    cfg: Mapping[str, Any],
+) -> FitResult:
+    """Fit one TCE to (time, flux, flux_err); return the gate parameters' posteriors.
+
+    Priors: mid-times uniform within half a duration of the start; T14
+    log-uniform within a factor 2; k uniform in (0, 2 sqrt(depth)); b uniform
+    in [0, 1); u1, u2 Gaussian (``ld_prior``); the period of a periodic TCE
+    uniform within 5 of its search errors. A duo's period is not fitted: its
+    alias set comes from the search.
+    """
+    import dynesty  # noqa: PLC0415
+
+    time, flux, flux_err = data
+    names = _names(start.kind)
+    model = _model(time, start.kind)
+
+    def loglike(x: np.ndarray) -> float:
+        if not (0.0 <= x[4] <= 1.0 and 0.0 <= x[4] + x[5] <= 1.0):
+            return -1e300
+        resid = (flux - model(x)) / flux_err
+        return float(-0.5 * np.sum(resid**2))
+
+    rng = np.random.default_rng(int(cfg["seed"]))
+    sampler = dynesty.NestedSampler(
+        loglike, _prior(start, ld_prior), len(names), nlive=int(cfg["nlive"]), rstate=rng
+    )
+    sampler.run_nested(dlogz=float(cfg["dlogz"]), print_progress=False)
+    results = sampler.results
+    weights = np.exp(results.logwt - results.logz[-1])
+    samples = dynesty.utils.resample_equal(results.samples, weights / weights.sum(), rstate=rng)
+    columns = {name: samples[:, i] for i, name in enumerate(names)}
+    gate = {
+        "t0_btjd": columns["t0"],
+        "duration_days": columns["t14"],
+        "radius_ratio": columns["k"],
+    }
+    if start.kind == "periodic":
+        gate["period_days"] = columns["period"]
+    if start.kind == "duo":
+        gate["t0_2_btjd"] = columns["t0_2"]
+    return FitResult(
+        kind=start.kind,
+        values={k: float(np.median(v)) for k, v in gate.items()},
+        errors={k: float(np.std(v)) for k, v in gate.items()},
+        log_evidence=float(results.logz[-1]),
+        n_samples=int(samples.shape[0]),
+    )

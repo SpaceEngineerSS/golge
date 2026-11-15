@@ -155,6 +155,22 @@ depth_tolerance = 0.25
 prune_min_coverage = 0.7
 prune_n_sigma = 3.0
 
+[background_flag]
+# Vetting flag on TCEs (golge.vetting.background): an event whose duration
+# overlaps a background excursion is flagged; no data is removed and the
+# search does not see the flag. Added 2026-11-14 at the operator's request
+# after ADR 0004's background-ramp mask was not adopted.
+# k and margin: the loosest candidate of the mask rule with its
+# pre-registered margin (configs/detrend.toml [masks] background_k_candidates,
+# background_margin_hours). For the mask, k = 10 failed only on the cadences
+# it would remove; a flag removes none, and with the 6 h margin k = 10
+# covered 100 % of the pilot null events at SNR >= 20 in excursions
+# (ADR 0004, "Implementation and outcome"). Approved by the operator on
+# 2026-11-15: a vetting flag removes no data, so inclusiveness is right; its
+# use is decided in P4.
+k = 10.0
+margin_hours = 6.0
+
 [far]
 # Target: 0.01 false single events per star (decided 2026-11-03), shared
 # equally among products (golge.search.far.product_targets).

@@ -94,13 +94,13 @@ convention = "numpy"
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src"]
+files = ["src", "scripts"]
 warn_unreachable = true
 
 # Libraries without type information. Listed explicitly; nothing is ignored globally.
 [[tool.mypy.overrides]]
 module = [
-    "astropy.*", "astroquery.*", "batman.*", "psutil.*", "pyarrow.*", "pyvo.*", "scipy.*", "threadpoolctl.*", "transitleastsquares.*", "wotan.*",
+    "astropy.*", "astroquery.*", "batman.*", "dynesty.*", "juliet.*", "leo_vetter.*", "lightkurve.*", "psutil.*", "pyarrow.*", "pyvo.*", "scipy.*", "threadpoolctl.*", "transitleastsquares.*", "wotan.*",
 ]
 ignore_missing_imports = true
 

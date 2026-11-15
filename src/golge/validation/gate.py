@@ -1,0 +1,232 @@
+"""Validation gate (ADR 0001; Phase 3 plan P3.3): statistics, record, attempts, enforcement.
+
+Statistics on matched gate objects, every threshold from
+``configs/validation.toml [gate]``:
+
+1. detection: the recovered fraction of expected-detectable objects, with its
+   Clopper-Pearson interval, against ``min_detection_fraction``;
+2. coverage: for each parameter, z = (ours - literature) / sqrt(sigma_ours^2
+   + sigma_lit^2); the fractions with |z| < 1 and |z| < 2 must be consistent
+   with 0.683 and 0.954 in a two-sided binomial test at ``coverage_alpha``;
+3. bias: |mean z| below ``bias_max_sigma`` standard errors (1 / sqrt(n));
+4. duo containment: the fraction of duo test cases whose literature period is
+   in our surviving alias set, against ``min_duo_containment``.
+
+The gate record holds the search configuration hash, the git tree hashes of
+``src/`` and ``configs/``, the fold hash and the results. Export refuses
+unless a passing record matches the current code, configuration and fold.
+An attempt is logged before its results are read; a changed parameter moves
+to the next fold.
+"""
+
+import json
+import subprocess
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from scipy.stats import binomtest
+
+from golge.validation.injection import clopper_pearson
+
+
+class GateError(RuntimeError):
+    """Export refused: no passing gate record matches the current state."""
+
+
+def z_scores(ours: pd.Series, ours_err: pd.Series, lit: pd.Series, lit_err: pd.Series) -> pd.Series:
+    """Return z = (ours - lit) / sqrt(ours_err^2 + lit_err^2); NaN where undefined."""
+    scale = (ours_err.astype(float) ** 2 + lit_err.astype(float) ** 2).pow(0.5)
+    z: pd.Series = (ours.astype(float) - lit.astype(float)) / scale.where(scale > 0)
+    return z
+
+
+def detection(recovered: Sequence[bool], cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the detection statistic over expected-detectable objects."""
+    k, n = int(sum(bool(r) for r in recovered)), len(recovered)
+    lo, hi = clopper_pearson(k, n)
+    fraction = k / n if n else float("nan")
+    return {
+        "n": n,
+        "recovered": k,
+        "fraction": fraction,
+        "interval": [lo, hi],
+        "passed": bool(n and fraction >= float(cfg["min_detection_fraction"])),
+    }
+
+
+def coverage(z: pd.Series, cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the |z| < 1 and |z| < 2 fractions and their binomial tests, and the bias."""
+    values = z.dropna().to_numpy(dtype=float)
+    n = values.size
+    out: dict[str, Any] = {"n": n, "levels": []}
+    passed = n > 0
+    for level, target in zip((1.0, 2.0), cfg["coverage_targets"], strict=True):
+        k = int(np.sum(np.abs(values) < level))
+        p = float(binomtest(k, n, float(target)).pvalue) if n else float("nan")
+        ok = bool(n and p >= float(cfg["coverage_alpha"]))
+        passed = passed and ok
+        out["levels"].append(
+            {
+                "abs_z_below": level,
+                "target": float(target),
+                "fraction": k / n if n else None,
+                "p_value": p,
+                "passed": ok,
+            }
+        )
+    mean = float(np.mean(values)) if n else float("nan")
+    bias_sigma = abs(mean) * np.sqrt(n) if n else float("nan")
+    bias_ok = bool(n and bias_sigma < float(cfg["bias_max_sigma"]))
+    out.update({"mean_z": mean, "bias_sigma": bias_sigma, "bias_passed": bias_ok})
+    out["passed"] = bool(passed and bias_ok)
+    return out
+
+
+def duo_containment(contained: Sequence[bool], cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the fraction of duo test cases whose true period survived our pruning."""
+    k, n = int(sum(bool(c) for c in contained)), len(contained)
+    lo, hi = clopper_pearson(k, n)
+    fraction = k / n if n else float("nan")
+    return {
+        "n": n,
+        "contained": k,
+        "fraction": fraction,
+        "interval": [lo, hi],
+        "passed": bool(n and fraction >= float(cfg["min_duo_containment"])),
+    }
+
+
+def evaluate(
+    recovered: Sequence[bool],
+    z_by_parameter: Mapping[str, pd.Series],
+    contained: Sequence[bool],
+    cfg: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return every gate statistic and whether the gate passes."""
+    result: dict[str, Any] = {
+        "detection": detection(recovered, cfg),
+        "coverage": {p: coverage(z, cfg) for p, z in z_by_parameter.items()},
+        "duo_containment": duo_containment(contained, cfg),
+    }
+    result["passed"] = bool(
+        result["detection"]["passed"]
+        and all(c["passed"] for c in result["coverage"].values())
+        and result["duo_containment"]["passed"]
+    )
+    return result
+
+
+def tree_hash(repo: Path, path: str) -> str:
+    """Return the git tree hash of ``path`` in ``repo``'s working tree (edits on disk count).
+
+    ``git add`` into a temporary index, then ``git write-tree``, so the hash
+    covers the files as they are on disk, not only the last commit.
+    """
+    import os  # noqa: PLC0415
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    git = shutil.which("git")
+    if git is None:
+        msg = "git not found: the gate record needs the code's tree hash"
+        raise GateError(msg)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        # Inherited GIT_* variables (a pre-commit hook exports GIT_DIR and
+        # GIT_INDEX_FILE) would point git at another repository; drop them all.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env["GIT_INDEX_FILE"] = str(Path(tmp) / "index")
+        subprocess.run(  # noqa: S603 - fixed git arguments
+            [git, "add", "--all", "--", path],
+            cwd=repo,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        out = subprocess.run(  # noqa: S603 - fixed git arguments
+            [git, "write-tree", f"--prefix={path}/"],
+            cwd=repo,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    return out.stdout.strip()
+
+
+def state(repo: Path, config_hash: str, fold_sha256: str) -> dict[str, str]:
+    """Return the state a gate record must match: config, code and fold hashes."""
+    return {
+        "config_hash": config_hash,
+        "src_tree": tree_hash(repo, "src"),
+        "configs_tree": tree_hash(repo, "configs"),
+        "fold_sha256": fold_sha256,
+    }
+
+
+def log_attempt(path: Path, fold: int, current: Mapping[str, str]) -> int:
+    """Append an attempt before its results are read; return its number.
+
+    An attempt on a fold that was already used under a different state is
+    refused: a changed parameter must move to the next fold.
+    """
+    attempts = (
+        [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        if path.is_file()
+        else []
+    )
+    for earlier in attempts:
+        if int(earlier["fold"]) == fold and earlier["state"] != dict(current):
+            msg = f"fold {fold} was already used under another state; use the next fold"
+            raise GateError(msg)
+    number = len(attempts) + 1
+    entry = {
+        "attempt": number,
+        "fold": fold,
+        "state": dict(current),
+        "logged_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(entry) + "\n")
+    return number
+
+
+def write_record(
+    path: Path, current: Mapping[str, str], fold: int, attempt: int, result: Mapping[str, Any]
+) -> None:
+    """Write ``gate_record.json`` for one attempt."""
+    record = {
+        "state": dict(current),
+        "fold": fold,
+        "attempt": attempt,
+        "passed": bool(result["passed"]),
+        "results": result,
+        "written_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    path.write_text(json.dumps(record, indent=2, default=float), encoding="utf-8")
+
+
+def require_gate(path: Path, current: Mapping[str, str]) -> None:
+    """Raise unless a passing gate record matches the current state exactly.
+
+    Raises
+    ------
+    GateError
+        No record, a failed gate, or a record for another configuration,
+        code tree or fold.
+    """
+    if not path.is_file():
+        msg = f"no gate record at {path}: run the validation gate first"
+        raise GateError(msg)
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if not record.get("passed"):
+        msg = "the validation gate did not pass; no candidate may be exported"
+        raise GateError(msg)
+    changed = sorted(k for k, v in current.items() if record["state"].get(k) != v)
+    if changed:
+        msg = f"the gate record does not match the current {', '.join(changed)}"
+        raise GateError(msg)
