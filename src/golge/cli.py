@@ -1950,6 +1950,44 @@ def gate_freeze_command() -> None:
     typer.echo(json.dumps(summary, indent=2))
 
 
+@app.command("retention-plan")
+def retention_plan_command() -> None:
+    """Write the raw-file manifest and a deletion list (ADR 0006); delete nothing.
+
+    Every raw file is hashed against its manifest entry.
+    """
+    from golge.data.retention import plan  # noqa: PLC0415
+
+    _, listing = plan(data_dir())
+    typer.echo(f"deletion list: {listing}")
+    typer.echo(listing.with_suffix(".json").read_text(encoding="utf-8"))
+
+
+@app.command("retention-prune")
+def retention_prune_command(
+    listing: Annotated[Path, typer.Argument(help="A deletion list from retention-plan.")],
+) -> None:
+    """Delete exactly the raw FITS of a deletion list (ADR 0006).
+
+    Every path is checked to lie inside <data>/cache/mast/ and end in .fits
+    before anything is deleted; one failure stops the command with nothing
+    deleted. Each file is hashed again just before deletion.
+    """
+    from golge.data.retention import UnsafePathError, prune  # noqa: PLC0415
+
+    data = data_dir()
+    try:
+        result = prune(listing, data)
+    except UnsafePathError as error:
+        typer.echo(f"refused, nothing deleted: {error}")
+        raise typer.Exit(code=3) from None
+    record = {"listing": str(listing), **result}
+    listing.with_name(listing.stem + "_done.json").write_text(
+        json.dumps(record, indent=2), encoding="utf-8"
+    )
+    typer.echo(json.dumps(record, indent=2))
+
+
 @app.command("benchmark")
 @locked(_benchmark_root)
 def benchmark_command(
