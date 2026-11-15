@@ -30,6 +30,10 @@ toi_detection_only = ["PC"]
 n_folds = 3
 seed = 20261114
 tmag_bins = [10.0, 12.0, 13.5, 14.5, 15.5, 16.0]
+# Frozen by golge gate-freeze (folds.json); the gate's records must match.
+pool_sha256 = "a63077faf5a7236e32b94d8b770d3976fbc1ea70da8d124fe41e4621412adc3c"
+fold_sha256 = ["c534023cf45b2bafc2c2802f0e8792e848e6eab3a18461b494bdae4d047bb55c", "9837315414191bfdcd18723e32740386e6d5937ed68ebd0359775d957f318b60", "e8d032d3827435a8e00a2d390f6dd8c9ba223669b6bd6fe1f0c23458fa91783e"]
+frozen_utc = "2026-11-15T09:59:27+00:00"
 
 [duo_cases]
 # A confirmed object is a duo test case when its published ephemeris predicts
