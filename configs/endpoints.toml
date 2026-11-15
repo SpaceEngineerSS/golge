@@ -72,3 +72,11 @@ checked = "2026-11-04"
 # from the bucket listing (ListObjectsV2), never built.
 bucket = "https://stpubdata.s3.amazonaws.com"
 hlsp_prefix = "mast/hlsp/"
+
+[vizier]
+doc = "https://vizier.cfa.harvard.edu/viz-bin/VizieR?-meta.mirrors"
+checked = "2026-11-15"
+# The official VizieR mirror at CfA, listed on its own mirrors page (served by
+# CDS's VizieR software); used while CDS refused connections on 2026-11-15.
+# ASU tab-separated output.
+asu_tsv = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"

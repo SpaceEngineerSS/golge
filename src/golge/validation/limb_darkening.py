@@ -2,10 +2,12 @@
 
 Injection and recovery share one limb-darkening model: the same per-star
 coefficients go into the injected transits and centre the fits' priors. The
-coefficients come from a grid of (Teff, log g, [Fe/H]) -> (u1, u2), the
-Claret (2017) TESS-band table (``configs/validation.toml [limb_darkening]``);
-its reader maps that table to the grid columns used here. Stellar parameters
-come from the TIC through the catalog adapter (``Teff``, ``logg``, ``MH``).
+coefficients come from the Claret (2017) TESS-band grid
+(``golge.catalog.claret``; ``configs/validation.toml [limb_darkening]``) by
+linear interpolation on the table's own Teff, log g and [Fe/H] axes. A star
+outside the grid takes the nearest edge, and a point whose grid cell lacks a
+model takes the nearest grid point with a model; both are flagged. Stellar
+parameters come from the TIC through the catalog adapter (Teff, logg, MH).
 """
 
 from collections.abc import Mapping
@@ -14,23 +16,37 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+from scipy.interpolate import RegularGridInterpolator
 
 GRID_COLUMNS = ("teff", "logg", "feh", "u1", "u2")
 
 
 class LimbDarkeningError(ValueError):
-    """A star's limb darkening cannot be computed (missing parameters, outside the grid)."""
+    """A star's limb darkening cannot be computed (missing Teff or log g)."""
 
 
 @dataclass(frozen=True, slots=True)
 class StarParameters:
-    """The atmospheric parameters a limb-darkening grid needs, and whether [Fe/H] was assumed."""
+    """The atmospheric parameters the grid needs, and whether [Fe/H] was assumed."""
 
     teff: float
     logg: float
     feh: float
     feh_assumed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Coefficients:
+    """Quadratic (u1, u2) for one star and how they were obtained.
+
+    ``flag`` is empty for a plain interpolation; otherwise it says that the
+    star lay outside the grid (nearest edge) or that its grid cell lacked a
+    model (nearest grid point).
+    """
+
+    u1: float
+    u2: float
+    flag: str
 
 
 def star_parameters(row: Mapping[str, Any], cfg: Mapping[str, Any]) -> StarParameters:
@@ -54,44 +70,49 @@ def star_parameters(row: Mapping[str, Any], cfg: Mapping[str, Any]) -> StarParam
 
 
 class GridModel:
-    """Quadratic coefficients interpolated linearly in a (Teff, log g, [Fe/H]) grid.
+    """Linear interpolation of (u1, u2) on the grid's own (Teff, log g, [Fe/H]) axes."""
 
-    Teff is scaled by ``teff_scale`` so that one unit of each axis is
-    comparable in the interpolation. Points outside the grid's convex hull
-    raise, unless they are within the grid's bounds on every axis, where the
-    nearest grid point is used (edges of an irregular grid).
-    """
-
-    def __init__(self, grid: pd.DataFrame, teff_scale: float) -> None:
+    def __init__(self, grid: pd.DataFrame) -> None:
         missing = [c for c in GRID_COLUMNS if c not in grid.columns]
         if missing:
             msg = f"limb-darkening grid lacks columns {missing}"
             raise ValueError(msg)
-        self._scale = teff_scale
-        points = np.column_stack(
-            [grid["teff"].to_numpy(float) / teff_scale, grid["logg"], grid["feh"]]
+        self._axes = tuple(np.unique(grid[c].to_numpy(float)) for c in ("teff", "logg", "feh"))
+        shape = tuple(axis.size for axis in self._axes)
+        self._values = np.full((*shape, 2), np.nan)
+        index = tuple(
+            np.searchsorted(axis, grid[c].to_numpy(float))
+            for axis, c in zip(self._axes, ("teff", "logg", "feh"), strict=True)
         )
-        values = grid[["u1", "u2"]].to_numpy(float)
-        self._linear = LinearNDInterpolator(points, values)
-        self._nearest = NearestNDInterpolator(points, values)
-        self._low, self._high = points.min(axis=0), points.max(axis=0)
+        self._values[index] = grid[["u1", "u2"]].to_numpy(float)
+        self._interp = RegularGridInterpolator(
+            self._axes, self._values, method="linear", bounds_error=False, fill_value=np.nan
+        )
+        self._known = np.argwhere(np.isfinite(self._values[..., 0]))
 
-    def coefficients(self, star: StarParameters) -> tuple[float, float]:
-        """Return (u1, u2) for a star."""
-        point = np.array([star.teff / self._scale, star.logg, star.feh])
-        if np.any(point < self._low) or np.any(point > self._high):
-            msg = f"star {star} lies outside the limb-darkening grid"
-            raise LimbDarkeningError(msg)
-        u = np.asarray(self._linear(point)).ravel()
+    def coefficients(self, star: StarParameters) -> Coefficients:
+        """Return (u1, u2) for a star, with a flag when the grid could not be used as is."""
+        point = np.array([star.teff, star.logg, star.feh])
+        low = np.array([axis[0] for axis in self._axes])
+        high = np.array([axis[-1] for axis in self._axes])
+        clipped = np.clip(point, low, high)
+        flag = "outside the grid: nearest edge" if np.any(clipped != point) else ""
+        u = np.asarray(self._interp(clipped)).ravel()
         if not np.all(np.isfinite(u)):
-            u = np.asarray(self._nearest(point)).ravel()
-        return float(u[0]), float(u[1])
+            # Distance in grid steps, so that one step weighs alike on every axis.
+            position = np.array(
+                [
+                    np.interp(v, axis, np.arange(axis.size))
+                    for v, axis in zip(clipped, self._axes, strict=True)
+                ]
+            )
+            nearest = self._known[np.argmin(np.sum((self._known - position) ** 2, axis=1))]
+            u = self._values[tuple(nearest)]
+            flag = (flag + "; " if flag else "") + "grid cell without a model: nearest grid point"
+        return Coefficients(float(u[0]), float(u[1]), flag)
 
 
-def fit_prior(
-    model: GridModel, star: StarParameters, cfg: Mapping[str, Any]
-) -> dict[str, tuple[float, float]]:
+def fit_prior(coefficients: Coefficients, cfg: Mapping[str, Any]) -> dict[str, tuple[float, float]]:
     """Return the fits' Gaussian priors on u1 and u2, centred on the star's coefficients."""
-    u1, u2 = model.coefficients(star)
     sigma = float(cfg["prior_sigma"])
-    return {"u1": (u1, sigma), "u2": (u2, sigma)}
+    return {"u1": (coefficients.u1, sigma), "u2": (coefficients.u2, sigma)}

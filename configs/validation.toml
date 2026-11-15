@@ -94,15 +94,23 @@ parameters = ["period_days", "t0_btjd", "radius_ratio", "duration_days"]
 [limb_darkening]
 # Per-star quadratic limb darkening for injections and fits alike (operator,
 # 2026-11-15): Claret (2017), TESS band, from Teff, log g and [Fe/H] of the
-# TIC through the catalog adapter. Reference and table: Claret, A&A 600, A30
-# (2017), VizieR J/A+A/600/A30. UNVERIFIED: CDS refused connections on
-# 2026-11-15, so the citation, the file and its columns are not yet checked
-# and the reader is not written; `provisional` above stays true until they
-# are.
+# TIC through the catalog adapter (golge.catalog.claret). Reference: Claret,
+# A&A 600, A30 (2017), bibcode 2017A&A...600A..30C; VizieR J/A+A/600/A30, data
+# DOI 10.26093/cds/vizier.36000030. Verified on 2026-11-15 from the catalogue
+# metadata of the official VizieR mirror at CfA (CDS refused connections):
+# table25, quadratic a, b for ATLAS models, all metallicities, xi = 0, 1, 2,
+# 4, 8 km/s, LSM and PCM.
+# Linear interpolation on the table's own Teff, log g and [Fe/H] axes
+# (operator, 2026-11-15); outside the grid the nearest edge, and in a grid
+# cell lacking a model the nearest grid point, both flagged.
+# coefficients: LSM (least-squares fit to the model intensities), the
+# method Claret lists first. PROPOSED, for the operator.
+coefficients = "LSM"
+# Microturbulence 2 km/s, a value typical of FGK dwarfs and the middle of the
+# table's set. PROPOSED, for the operator.
+microturbulence_km_s = 2.0
 # [Fe/H] missing in the TIC (frequent) is taken as solar and marked assumed.
 feh_default = 0.0
-# Teff (K) per unit of the interpolation axes, so that a grid step in Teff
-# weighs about like one in log g and [Fe/H]. PROPOSED, for the operator.
-teff_scale = 1000.0
-# Width of the fits' Gaussian priors on u1 and u2. PROPOSED, for the operator.
+# Width of the fits' Gaussian priors on u1 and u2 (approved, operator,
+# 2026-11-15).
 prior_sigma = 0.1
