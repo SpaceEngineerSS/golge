@@ -145,3 +145,12 @@ def test_looked_up_files_are_released_only_when_recorded(tmp_path: Path) -> None
     assert deleted == [a.path.resolve()]
     assert b.path.exists()
     assert a.path.with_name(a.path.name + ".provenance.json").exists()
+
+
+def test_a_decision_of_the_adoption_run_stands(tmp_path: Path) -> None:
+    bases, work, adopt = tmp_path / "bases", tmp_path / "work", tmp_path / "adopt"
+    key = (36, 2, 1)
+    (adopt / "retention").mkdir(parents=True)
+    (adopt / "retention" / "s0036_c2_1_summary.json").write_text("{}", encoding="utf-8")
+    assert stream_bases.status(key, bases, work) == "pending"
+    assert stream_bases.status(key, bases, [work, adopt]) == "none"

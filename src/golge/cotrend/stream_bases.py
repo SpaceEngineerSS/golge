@@ -19,7 +19,7 @@ deleted once the compact copy or the header lookup holds what they gave.
 
 import json
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -74,12 +74,19 @@ def fetched_keys(lightcurve_dir: Path, priority: list[str]) -> dict[Key, list[in
     return out
 
 
-def status(key: Key, bases_dir: Path, work: Path) -> str:
-    """Return "basis", "none" (decided: stays uncotrended) or "pending" for a CCD-sector."""
+def status(key: Key, bases_dir: Path, work: Path | Sequence[Path]) -> str:
+    """Return "basis", "none" (decided: stays uncotrended) or "pending" for a CCD-sector.
+
+    ``work`` is the builder's directory, or several: every directory whose
+    ``retention/<key>_summary.json`` records a decision under the adopted
+    rules (the adoption run's among them), so a CCD-sector decided once is
+    never drawn again.
+    """
     if basis_file(bases_dir, key).is_file():
         return "basis"
-    summary = work / "retention" / f"{key_name(key)}_summary.json"
-    return "none" if summary.is_file() else "pending"
+    works = [work] if isinstance(work, Path) else list(work)
+    decided = any((w / "retention" / f"{key_name(key)}_summary.json").is_file() for w in works)
+    return "none" if decided else "pending"
 
 
 def order(needs: Mapping[Key, Iterable[int]]) -> list[Key]:

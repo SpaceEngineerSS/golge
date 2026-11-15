@@ -268,8 +268,12 @@ def match_gaia(
     ] = None,
 ) -> None:
     """Add the Gaia DR3 counterpart of every selected star to the campaign selection."""
-    selection = load_config("selection")
-    path = campaign_dir(selection["sample"]["name"]) / "selection.parquet"
+    _match_gaia_at(campaign_dir(load_config("selection")["sample"]["name"]), endpoint_key)
+
+
+def _match_gaia_at(root: Path, endpoint_key: str | None) -> None:
+    """Add the Gaia DR3 counterpart of every selected star of a campaign (``match-gaia``)."""
+    path = root / "selection.parquet"
     evaluated = pd.read_parquet(path)
     stale = [
         c for c in evaluated.columns if c.startswith(("gaia_dr3", "gaia_match", "gaia_endpoint"))
@@ -379,8 +383,11 @@ def fetch(
 @locked(_pilot_root)
 def tglc_lists() -> None:
     """Check the official TGLC target lists for selected stars in Sectors 12-55."""
-    selection = load_config("selection")
-    root = campaign_dir(selection["sample"]["name"])
+    _tglc_lists_at(campaign_dir(load_config("selection")["sample"]["name"]))
+
+
+def _tglc_lists_at(root: Path) -> None:
+    """Check the official TGLC target lists for a campaign's selected stars (``tglc-lists``)."""
     evaluated = pd.read_parquet(root / "selection.parquet")
     chosen = evaluated[evaluated["selected"] & evaluated["gaia_dr3_id"].notna()]
     record_run(root, "tglc-lists")
@@ -2111,14 +2118,20 @@ def gate_bases_command(
             for k, v in needs.items()
         ]
     ).to_parquet(work / "needs.parquet", index=False)
-    pending = [k for k in order(needs) if status(k, bases_dir, work) == "pending"]
+    # Decisions of the adoption run (ADR 0005 configuration) stand: a pilot
+    # CCD-sector it left uncotrended is not drawn again.
+    decided = [work, _adopt_root()]
+    pending = [k for k in order(needs) if status(k, bases_dir, decided) == "pending"]
     typer.echo(f"{len(needs)} CCD-sectors needed, {len(pending)} pending")
-    exclude, positions = _bases_exclusions(cotrend)
+    _, positions = _bases_exclusions(cotrend)
     lookup = work / "ccd_header_lookup.parquet"
     need = int(cfg["basis_cap"]) + int(cfg["retention_stars"])
     digest = search_config_hash()
 
     def draw(key: tuple[int, int, int]) -> pd.DataFrame:
+        # Read again for every CCD-sector: injection stars selected while this
+        # command runs are excluded from the bases drawn after their selection.
+        exclude, _ = _bases_exclusions(cotrend)
         centre = positions[min(t for t in needs[key] if t in positions)]
         candidates = cone_rows(
             centre,
@@ -2177,11 +2190,168 @@ def gate_bases_command(
             f"{freed} looked-up files released, {evicted} evicted, "
             f"{time.monotonic() - started:.0f} s"
         )
-    statuses = {k: status(k, bases_dir, work) for k in needs}
+    statuses = {k: status(k, bases_dir, decided) for k in needs}
     typer.echo(
         f"status: {sum(s == 'basis' for s in statuses.values())} with a basis, "
         f"{sum(s == 'none' for s in statuses.values())} without, "
         f"{sum(s == 'pending' for s in statuses.values())} pending"
+    )
+
+
+def _injection_root() -> Path:
+    return campaign_dir("injection")
+
+
+def _validation_fetch(root: Path) -> None:
+    """Fetch a validation campaign's stars as the campaign fetch does (P3.2, P3.3).
+
+    The same steps as the pilot: Gaia DR2 from the TIC, the DR3 match, the
+    official TGLC target lists for Sectors 12-55, then every selected star's
+    QLP, TESS-SPOC and TGLC light curves (FFI products only). Resumable: a
+    star whose tables exist is not fetched again.
+    """
+    from golge.campaign.select import id_column  # noqa: PLC0415
+
+    path = root / "selection.parquet"
+    selection = pd.read_parquet(path)
+    if "gaia_dr2_id" not in selection:
+        rows = tic_from_config().fetch_by_ids([int(t) for t in selection["tic_id"]]).to_pandas()
+        gaia = dict(zip(rows["ID"].astype(int), rows["GAIA"], strict=True))
+        selection["gaia_dr2_id"] = id_column([gaia.get(int(t)) for t in selection["tic_id"]])
+        selection.to_parquet(path, index=False)
+    if "gaia_dr3_id" not in pd.read_parquet(path):
+        _match_gaia_at(root, None)
+    lists_path = root / "tglc_target_lists.parquet"
+    if not lists_path.is_file():
+        _tglc_lists_at(root)
+    chosen = _selected(root)
+    extra = tglc_bulk_urls(chosen, pd.read_parquet(lists_path))
+    pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
+    log_path = root / "fetch_log.parquet"
+    done = pd.read_parquet(log_path) if log_path.is_file() else pd.DataFrame()
+    todo = [
+        int(t)
+        for t in chosen["tic_id"]
+        if not (root / "lightcurves" / f"tic{int(t)}_segments.parquet").is_file()
+    ]
+    typer.echo(f"{len(chosen)} stars, {len(todo)} to fetch")
+    rows_out = []
+    for count, tic in enumerate(todo, start=1):
+        started = time.monotonic()
+        result = fetch_star(tic, root / "lightcurves", extra.get(tic, []))
+        time.sleep(max(0.0, pause - (time.monotonic() - started)))
+        rows_out.append(
+            {
+                "tic_id": result.tic_id,
+                "segments": result.segments,
+                "points": result.points,
+                "products": ",".join(result.products),
+                "failures": "; ".join(result.failures),
+                "fetch_s": result.fetch_s,
+                "normalise_s": result.normalise_s,
+            }
+        )
+        if count % 20 == 0 or count == len(todo):
+            pd.concat([done, pd.DataFrame(rows_out)], ignore_index=True).to_parquet(
+                log_path, index=False
+            )
+            typer.echo(f"fetched {count} of {len(todo)}")
+
+
+@app.command("gate-fetch")
+@locked(_gate_root)
+def gate_fetch_command() -> None:
+    """Fetch the gate stars' light curves (``gate-prepare`` first)."""
+    root = _gate_root()
+    record_run(root, "gate-fetch")
+    _validation_fetch(root)
+
+
+@app.command("injection-fetch")
+@locked(_injection_root)
+def injection_fetch_command() -> None:
+    """Fetch the injection stars' light curves (``injection-select`` first)."""
+    root = _injection_root()
+    record_run(root, "injection-fetch")
+    _validation_fetch(root)
+
+
+def _basis_star_tics() -> set[int]:
+    """Return every star drawn as a cotrending basis or retention star so far."""
+    cotrend = campaign_dir("cotrend")
+    tics: set[int] = set()
+    tables = [*cotrend.rglob("sample.parquet"), *cotrend.rglob("*_plan.parquet")]
+    for path in tables:
+        columns = pd.read_parquet(path, columns=None).columns
+        if "tic_id" in columns:
+            tics |= {int(t) for t in pd.read_parquet(path, columns=["tic_id"])["tic_id"]}
+    return tics
+
+
+@app.command("injection-select")
+@locked(_injection_root)
+def injection_select_command() -> None:
+    """Draw the P3.2 injection stars by the pilot selection rules (configs/validation.toml).
+
+    Held out: pilot, benchmark and ADR 0005 test stars, the gate pool, and
+    every cotrending basis or retention star recorded so far.
+    """
+    from golge.cotrend.sample import campaign_tics  # noqa: PLC0415
+
+    root = _injection_root()
+    if (root / "selection.parquet").is_file():
+        typer.echo("the injection stars are already drawn (selection.parquet); not redone")
+        return
+    cfg = load_config("validation")["injection"]
+    selection = load_config("selection")
+    sample = {
+        **selection["sample"],
+        "name": "injection",
+        "per_bin": int(cfg["stars_per_tmag_bin"]),
+        "max_tested_per_bin": int(cfg["selection_max_tested_per_bin"]),
+        "seed": int(cfg["selection_seed"]),
+        "field_radius_deg": float(cfg["selection_radius_deg"]),
+    }
+    rules = {**selection, "sample": sample}
+    dates = SectorDates.from_config(
+        load_config("tess_sectors"), selection["baseline"]["non_regular_sectors"]
+    )
+    hawthorn_tics = {int(t) for t in read_table("hawthorn2024")["tic_id"]}
+    held_out = campaign_tics(
+        [
+            campaign_dir(selection["sample"]["name"]),
+            campaign_dir("benchmark"),
+            campaign_dir("cotrend") / "confirm" / "stars",
+        ]
+    )
+    held_out |= {int(t) for t in pd.read_parquet(_gate_root() / "pool.parquet")["tic_id"]}
+    held_out |= _basis_star_tics()
+    pool = candidate_pool(tic_from_config(), rules)
+    pool = pool[~pool["ID"].astype(int).isin(held_out)].reset_index(drop=True)
+    typer.echo(f"TIC pool: {len(pool)} stars after holding out {len(held_out)}")
+    evaluated = select(pool, selection=rules, dates=dates, hawthorn_tics=hawthorn_tics)
+    product_columns = {
+        "QLP": "sectors_qlp",
+        "TESS-SPOC": "sectors_tess_spoc",
+        "TGLC": "sectors_tglc",
+    }
+    evaluated["products"] = [
+        json.dumps(
+            {
+                product: [int(s) for s in row.get(column, [])]
+                if isinstance(row.get(column), (list, np.ndarray))
+                else []
+                for product, column in product_columns.items()
+            }
+        )
+        for row in evaluated.to_dict("records")
+    ]
+    evaluated["config_hash"] = record_run(root, "injection-select")
+    evaluated.to_parquet(root / "selection.parquet", index=False)
+    chosen = evaluated[evaluated["selected"]]
+    typer.echo(
+        f"tested {len(evaluated)}, selected {len(chosen)}; per bin "
+        f"{chosen['tmag_bin'].value_counts().sort_index().to_dict()}"
     )
 
 

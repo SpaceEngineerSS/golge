@@ -76,6 +76,26 @@ qlp_min_transits = 2
 [injection]
 # P3.2 injection-recovery grids (Phase 3 plan).
 stars_per_tmag_bin = 60
+# Injection stars, (d) of the Phase 3 plan: FFI-only stars drawn by the
+# pilot selection rules (golge.campaign.select: the same eight fields, TIC
+# filters, Tmag bins, FFI-only and multi-year tests), stars_per_tmag_bin per
+# bin. Fixed before any injection star was drawn (2026-11-16):
+# - selection_radius_deg: the pilot's 0.2 deg fields gave 20 per bin from at
+#   most 120 tested; three times as many stars need about three times the
+#   tested pool per bin, and bright stars (Tmag 10-12) are the sparsest, so
+#   the radius is 1.0 deg (25x the area);
+# - selection_max_tested_per_bin: the pilot's ratio of 6 tested per selected;
+# - selection_seed: a new shuffle, so the order is not the pilot's;
+# - held out: every star of the pilot, benchmark and ADR 0005 test
+#   campaigns, the gate pool, and every cotrending basis or retention star
+#   recorded when the selection runs, as campaign stars are kept out of
+#   bases. Bases built afterwards exclude the injection stars
+#   (golge gate-bases). An injection star that is nevertheless a basis or
+#   retention star of a CCD-sector it is searched in (a basis drawn while the
+#   selection ran) is dropped from the injection results and counted.
+selection_radius_deg = 1.0
+selection_max_tested_per_bin = 360
+selection_seed = 20261116
 period_min_days = 20.0
 period_max_days = 1000.0
 radius_ratio_min = 0.02
