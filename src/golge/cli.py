@@ -1849,6 +1849,107 @@ def export_candidates_command() -> None:
     typer.echo("validation gate passed for the current state; candidate export is Phase 4 work")
 
 
+def _gate_root() -> Path:
+    return campaign_dir("gate")
+
+
+def _known_sha256(name: str) -> str:
+    from golge.catalog.known import known_dir  # noqa: PLC0415
+
+    return hashlib.sha256((known_dir() / f"{name}.parquet").read_bytes()).hexdigest()
+
+
+@app.command("gate-pool")
+@locked(_gate_root)
+def gate_pool_command() -> None:
+    """Build the gate pool (P3.1) from the cached catalogues and per-object MAST checks.
+
+    Checks are cached in ``<gate>/pool_checks.parquet`` (resumable); the pool
+    goes to ``<gate>/pool.parquet`` with ``pool.json`` (counts, inputs).
+    """
+    from golge.cotrend.sample import campaign_tics  # noqa: PLC0415
+    from golge.search.pipeline import sector_spans_btjd  # noqa: PLC0415
+    from golge.validation.pool import build_pool, prefilter, run_checks  # noqa: PLC0415
+    from golge.validation.sample import (  # noqa: PLC0415
+        confirmed_from_archive,
+        tois_from_exofop,
+    )
+
+    root = _gate_root()
+    cfg = load_config("validation")
+    record_run(root, "gate-pool")
+    confirmed = confirmed_from_archive(read_table("nea_pscomppars"), {})
+    tois = tois_from_exofop(read_table("exofop_toi"), {})
+    stars = prefilter(confirmed, tois, cfg["pool"])
+    typer.echo(f"{len(stars)} niche stars before the FFI-only test")
+    check_cfg = {
+        "exptimes_s": load_config("selection")["ffi_only"]["short_cadence_exptimes_s"],
+        "priority": load_config("search")["stitch"]["priority"],
+    }
+    pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
+    checks = run_checks(stars, root / "pool_checks.parquet", check_cfg, pause)
+    exclude = campaign_tics([campaign_dir(n) for n in cfg["pool"]["exclude_campaigns"]])
+    if bool(cfg["pool"]["exclude_hawthorn"]):
+        exclude |= {int(t) for t in read_table("hawthorn2024")["tic_id"]}
+    spans = sector_spans_btjd(load_config("tess_sectors"))
+    pool = build_pool((confirmed, tois), checks, exclude, cfg, spans)
+    pool.to_parquet(root / "pool.parquet", index=False)
+    summary = {
+        "n_checked": len(checks),
+        "n_ffi_only": int(checks["ffi_only"].astype(bool).sum()),
+        "n_pool": len(pool),
+        "by_component": pool["component"].value_counts().to_dict(),
+        "duo_cases": int(pool["duo_case"].sum()),
+        "excluded_development_hosts": len(exclude),
+        "inputs": {n: _known_sha256(n) for n in ("nea_pscomppars", "exofop_toi", "hawthorn2024")},
+    }
+    (root / "pool.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    typer.echo(json.dumps(summary, indent=2))
+
+
+@app.command("gate-freeze")
+@locked(_gate_root)
+def gate_freeze_command() -> None:
+    """Freeze the gate pool into folds with their sha256 (P3.1); refused while provisional.
+
+    Writes ``<gate>/fold<i>.parquet`` and ``<gate>/folds.json``; the hashes
+    are then recorded in configs/validation.toml (scripts/p3_gate_record_folds.py).
+    An existing freeze is never redone.
+    """
+    from golge.validation.sample import NotFrozenError, freeze  # noqa: PLC0415
+
+    root = _gate_root()
+    if (root / "folds.json").is_file():
+        typer.echo("the gate sample is already frozen (folds.json); not redone")
+        return
+    cfg = load_config("validation")
+    record_run(root, "gate-freeze")
+    pool = pd.read_parquet(root / "pool.parquet")
+    try:
+        frozen = freeze(pool, cfg)
+    except NotFrozenError as error:
+        typer.echo(f"refusing to freeze: {error}")
+        raise typer.Exit(code=3) from None
+    for index, fold in frozen["folds"].items():
+        fold["rows"].to_parquet(root / f"fold{index}.parquet", index=False)
+    summary = {
+        "pool_sha256": frozen["pool_sha256"],
+        "n_pool": frozen["n_pool"],
+        "folds": {
+            str(i): {
+                "sha256": f["sha256"],
+                "n": len(f["rows"]),
+                "by_component": f["rows"]["component"].value_counts().to_dict(),
+                "duo_cases": int(f["rows"]["duo_case"].sum()),
+            }
+            for i, f in frozen["folds"].items()
+        },
+        "frozen_utc": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"),
+    }
+    (root / "folds.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    typer.echo(json.dumps(summary, indent=2))
+
+
 @app.command("benchmark")
 @locked(_benchmark_root)
 def benchmark_command(

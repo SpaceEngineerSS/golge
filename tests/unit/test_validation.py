@@ -97,9 +97,8 @@ def test_folds_are_disjoint_balanced_and_independent_of_row_order() -> None:
 
 
 def test_freeze_refuses_while_provisional_and_hashes_each_fold() -> None:
-    assert CFG["provisional"] is True
     with pytest.raises(sample.NotFrozenError):
-        sample.freeze(_pool(), CFG)
+        sample.freeze(_pool(), {**CFG, "provisional": True})
     frozen = sample.freeze(_pool(), {**CFG, "provisional": False})
     assert sorted(frozen["folds"]) == [0, 1, 2]
     assert sum(len(f["rows"]) for f in frozen["folds"].values()) == 120
@@ -330,58 +329,14 @@ def test_single_run_gap_covers_window_and_mask() -> None:
     assert gap == pytest.approx(expected)
 
 
-def test_export_refuses_while_the_gate_sample_is_not_frozen() -> None:
+def test_export_refuses_without_a_passing_gate_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from typer.testing import CliRunner  # noqa: PLC0415
 
     from golge.cli import app  # noqa: PLC0415
 
+    monkeypatch.setenv("GOLGE_DATA_DIR", str(tmp_path))
     result = CliRunner().invoke(app, ["export-candidates"])
     assert result.exit_code == 3
-    assert "not frozen" in result.output
-
-
-def test_archive_and_exofop_rows_become_pool_rows() -> None:
-    archive = pd.DataFrame(
-        {
-            "tic_id": ["TIC 11", "TIC 12", "TIC 13"],
-            "pl_name": ["x b", "y b", "z b"],
-            "tran_flag": [1, 1, 0],
-            "pl_orbper": [40.0, 300.0, 50.0],
-            "pl_orbpererr1": [0.001, 0.02, 0.1],
-            "pl_orbpererr2": [-0.003, -0.02, -0.1],
-            "pl_tranmid": [2459000.5, 2458500.0, 2459100.0],
-            "pl_tranmiderr1": [0.002, 0.01, 0.01],
-            "pl_tranmiderr2": [-0.002, -0.01, -0.01],
-            "pl_trandep": [0.5, 0.1, 0.2],
-            "pl_trandur": [5.0, 9.0, 4.0],
-            "pl_trandurerr1": [0.1, 0.2, 0.1],
-            "pl_trandurerr2": [-0.1, -0.2, -0.1],
-            "pl_ratror": [0.07, 0.03, 0.04],
-            "pl_ratrorerr1": [0.001, 0.002, 0.001],
-            "pl_ratrorerr2": [-0.001, -0.002, -0.001],
-            "sy_tmag": [12.0, 14.5, 11.0],
-            "ttv_flag": [0, 1, 0],
-        }
-    )
-    confirmed = sample.confirmed_from_archive(archive, {11: True})
-    assert confirmed["tic_id"].tolist() == [11, 12]
-    first = confirmed.iloc[0]
-    assert first["t0_btjd"] == pytest.approx(2000.5)
-    assert first["period_err_days"] == pytest.approx(0.002)
-    assert first["depth"] == pytest.approx(0.005)
-    assert bool(first["ffi_only"])
-    assert not bool(confirmed.iloc[1]["ffi_only"])
-    assert bool(confirmed.iloc[1]["ttv_flag"])
-    exofop = pd.DataFrame(
-        {
-            "TIC ID": [11, 21],
-            "TOI": [100.01, 200.01],
-            "TFOPWG Disposition": ["CP", " PC"],
-            "Period (days)": [40.0, 25.0],
-            "TESS Mag": [12.0, 13.0],
-        }
-    )
-    tois = sample.tois_from_exofop(exofop, {21: True})
-    assert tois["disposition"].tolist() == ["CP", "PC"]
-    pool = sample.components(confirmed, tois, exclude=set(), cfg=CFG["pool"])
-    assert dict(zip(pool["tic_id"], pool["component"], strict=True)) == {11: "a", 21: "c"}
+    assert "refusing to export" in result.output

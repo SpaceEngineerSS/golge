@@ -1,11 +1,13 @@
 # Validation gate (ADR 0001, "Validation gate"; Phase 3 plan P3.1-P3.3).
 #
-# Code only so far: nothing here has been applied to real data. The gate
-# sample is frozen after the pipeline-final review. The code refuses to
-# freeze or to run the gate while `provisional = true`; it stays true until
-# the per-star limb darkening ([limb_darkening]) is wired to its verified
-# source, which the operator requires before the gate (2026-11-15).
-provisional = true
+# The code refuses to freeze or to run the gate while `provisional = true`.
+# Set false on 2026-11-15: the operator declared the pipeline final and
+# ordered the freeze; the gate values were approved; the per-star limb
+# darkening is wired to its verified source (Claret 2017 via the VizieR
+# mirror). The limb-darkening choices still marked PROPOSED (LSM,
+# microturbulence, PHOENIX type, switch temperature) affect injections and
+# fits, not the membership of the gate sample.
+provisional = false
 
 [pool]
 # P3.1 pool, by a recorded query on the cached ExoFOP TOI table and the NASA
@@ -32,6 +34,9 @@ tmag_bins = [10.0, 12.0, 13.5, 14.5, 15.5, 16.0]
 [duo_cases]
 # A confirmed object is a duo test case when its published ephemeris predicts
 # exactly two transits in our light-curve sectors, in different seasons.
+# Seasons as the search groups sectors (configs/search.toml [stitch]
+# season_gap_days).
+season_gap_days = 60.0
 # Below min_cases the duo test is reported as a limitation (operator,
 # 2026-11-15): with fewer, the containment fraction's binomial interval is
 # wider than the difference between a working and a failing alias pruning.
@@ -43,6 +48,12 @@ min_cases = 10
 # expected SNR = depth / sigma_per_point * sqrt(points in transit), with the
 # star's own measured noise (the search's depth_floor method).
 use_product_threshold = true
+# The threshold is the one that promotes a TCE of the object's product
+# (configs/search.toml, two-tier rule of 2026-11-15): the single-event
+# threshold for TESS-SPOC and TGLC; for QLP, whose lone single events are not
+# promoted, the QLP duo threshold, and only when our data hold at least two of
+# the object's predicted transits (fixed 2026-11-15, before the freeze).
+qlp_min_transits = 2
 
 [injection]
 # P3.2 injection-recovery grids (Phase 3 plan).

@@ -194,6 +194,8 @@ def confirmed_from_archive(table: pd.DataFrame, ffi_only: Mapping[int, bool]) ->
             "radius_ratio": pd.to_numeric(rows["pl_ratror"], errors="coerce"),
             "radius_ratio_err": _err(rows, "pl_ratror"),
             "tmag": pd.to_numeric(rows["sy_tmag"], errors="coerce"),
+            "ra_deg": pd.to_numeric(rows["ra"], errors="coerce"),
+            "dec_deg": pd.to_numeric(rows["dec"], errors="coerce"),
             "ttv_flag": pd.to_numeric(rows["ttv_flag"], errors="coerce").fillna(0).astype(bool),
             "product": "unknown",
         }
@@ -209,9 +211,14 @@ def tois_from_exofop(table: pd.DataFrame, ffi_only: Mapping[int, bool]) -> pd.Da
     The disposition is the TFOPWG one (CP, KP, PC, FP, ...); ``ffi_only`` as
     for ``confirmed_from_archive``.
     """
+    from golge.validation.pool import exofop_positions  # noqa: PLC0415
+
+    positions = exofop_positions(table)
     out = pd.DataFrame(
         {
             "tic_id": _tic(table["TIC ID"]),
+            "ra_deg": positions["ra_deg"].to_numpy(),
+            "dec_deg": positions["dec_deg"].to_numpy(),
             "toi": pd.to_numeric(table["TOI"], errors="coerce"),
             "disposition": table["TFOPWG Disposition"].astype(str).str.strip(),
             "period_days": pd.to_numeric(table["Period (days)"], errors="coerce"),
