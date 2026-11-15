@@ -107,3 +107,14 @@ io_priority = "low"
 # otherwise starts one per core (16 here) in every worker: four workers ran
 # about 50 threads each and saturated the CPU (2026-11-04). Operational only.
 blas_threads = 1
+
+[disk]
+# Raw-file disk budget (ADR 0006, operator 2026-11-15: "a configurable disk
+# budget, for example 20 GB"). Streaming steps evict the oldest re-fetchable
+# raw FITS (complete manifest entry, matching size) once the files under
+# <data>/cache/mast exceed it; nothing else is evicted. One CCD-sector of a
+# cotrending basis (600 basis + 60 retention stars, about 0.58 MB per QLP
+# file measured over the 98,814 cached files on 2026-11-15) is about 0.4 GB,
+# and its CCD checks from headers about 0.8 GB more, so 20 GB holds more than
+# ten CCD-sectors in flight.
+raw_budget_gb = 20.0

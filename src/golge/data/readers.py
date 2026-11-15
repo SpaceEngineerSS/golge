@@ -182,39 +182,51 @@ def _orbit_and_background(
     return orbit, background
 
 
+def qlp_segment(
+    provenance: FileProvenance,
+    header: Mapping[str, Any],
+    data: Any,  # noqa: ANN401 - a FITS table or golge.data.compact.Columns
+    table_header: Mapping[str, Any],
+) -> Segment:
+    """Build a QLP segment from its primary header, table and table header.
+
+    ``read_qlp`` passes the FITS objects; ``golge.data.compact`` passes the
+    same columns kept in their file dtypes, so both give the same segment.
+    """
+    cfg = load_config("products")["qlp"]
+    sector = int(header["SECTOR"])
+    flux = np.asarray(data[cfg["flux_column"]], dtype=float)
+    flux_err, err_name = _first_column(data, list(cfg["flux_err_columns"]))
+    quality = np.asarray(data["QUALITY"], dtype=np.int64)
+    cadence_s = float(table_header[cfg["cadence_key"]]) * SECONDS_PER_DAY
+    time = np.asarray(data["TIME"], dtype=float)
+    orbit, background = _orbit_and_background(data, cfg, time.size)
+    method = "TGLC" if sector >= int(cfg["tglc_photometry_from_sector"]) else "FIPHOT"
+    notes = (
+        ("QLP timing notice for this sector (configs/products.toml)",)
+        if sector in cfg["timing_notice_sectors"]
+        else ()
+    )
+    parsed = _Parsed(
+        time=time,
+        flux=flux,
+        flux_err=flux_err,
+        quality=quality,
+        cadence_s=cadence_s,
+        version=_file_version(provenance.path.name),
+        photometry_method=method,
+        flux_err_source=err_name,
+        orbit_id=orbit,
+        background=background,
+        notes=notes,
+    )
+    return _build("QLP", provenance, header, parsed)
+
+
 def read_qlp(provenance: FileProvenance) -> Segment:
     """Read a QLP ``_llc.fits`` file."""
-    cfg = load_config("products")["qlp"]
     with fits.open(provenance.path) as hdul:
-        header = hdul[0].header
-        data = hdul[1].data
-        sector = int(header["SECTOR"])
-        flux = np.asarray(data[cfg["flux_column"]], dtype=float)
-        flux_err, err_name = _first_column(data, list(cfg["flux_err_columns"]))
-        quality = np.asarray(data["QUALITY"], dtype=np.int64)
-        cadence_s = float(hdul[1].header[cfg["cadence_key"]]) * SECONDS_PER_DAY
-        time = np.asarray(data["TIME"], dtype=float)
-        orbit, background = _orbit_and_background(data, cfg, time.size)
-        method = "TGLC" if sector >= int(cfg["tglc_photometry_from_sector"]) else "FIPHOT"
-        notes = (
-            ("QLP timing notice for this sector (configs/products.toml)",)
-            if sector in cfg["timing_notice_sectors"]
-            else ()
-        )
-        parsed = _Parsed(
-            time=time,
-            flux=flux,
-            flux_err=flux_err,
-            quality=quality,
-            cadence_s=cadence_s,
-            version=_file_version(provenance.path.name),
-            photometry_method=method,
-            flux_err_source=err_name,
-            orbit_id=orbit,
-            background=background,
-            notes=notes,
-        )
-        return _build("QLP", provenance, header, parsed)
+        return qlp_segment(provenance, hdul[0].header, hdul[1].data, hdul[1].header)
 
 
 def read_tess_spoc(provenance: FileProvenance) -> Segment:
