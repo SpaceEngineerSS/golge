@@ -1950,6 +1950,241 @@ def gate_freeze_command() -> None:
     typer.echo(json.dumps(summary, indent=2))
 
 
+def _gate_bases_root() -> Path:
+    return campaign_dir("cotrend") / "gate_bases"
+
+
+def _frozen_fold(fold: int) -> pd.DataFrame:
+    """Return a frozen fold's rows after checking its hash against configs/validation.toml."""
+    from golge.validation.sample import fold_hash  # noqa: PLC0415
+
+    rows = pd.read_parquet(_gate_root() / f"fold{fold}.parquet")
+    recorded = str(load_config("validation")["folds"]["fold_sha256"][fold])
+    got = fold_hash(rows.drop(columns="fold", errors="ignore"))
+    if got != recorded:
+        msg = f"fold {fold}: sha256 {got} differs from the frozen {recorded}"
+        raise typer.BadParameter(msg)
+    return rows
+
+
+@app.command("gate-prepare")
+@locked(_gate_root)
+def gate_prepare_command(
+    *, fold: Annotated[int, typer.Option(help="Frozen fold index (0 is the first attempt).")] = 0
+) -> None:
+    """Write the gate campaign's star list for one frozen fold (P3.3), hash checked.
+
+    ``<gate>/selection.parquet``: one row per star with its TESScut placements
+    and product sectors from the frozen pool checks, in the columns the fetch,
+    the bases and the search jobs read.
+    """
+    root = _gate_root()
+    rows = _frozen_fold(fold)
+    checks = pd.read_parquet(root / "pool_checks.parquet").set_index("tic_id")
+    record_run(root, f"gate-prepare --fold {fold}")
+    stars = []
+    for tic, group in rows.groupby("tic_id", sort=True):
+        check = checks.loc[int(str(tic))]
+        ccds = [[int(v) for v in c] for c in check["observed_ccds"]]
+        stars.append(
+            {
+                "tic_id": int(str(tic)),
+                "ra_deg": float(group["ra_deg"].iloc[0]),
+                "dec_deg": float(group["dec_deg"].iloc[0]),
+                "tmag": float(group["tmag"].iloc[0]),
+                "observed_ccds": ccds,
+                "observed_sectors": sorted({c[0] for c in ccds}),
+                "products": str(check["products"]),
+                "fold": fold,
+                "n_objects": len(group),
+                "selected": True,
+            }
+        )
+    pd.DataFrame(stars).to_parquet(root / "selection.parquet", index=False)
+    typer.echo(f"fold {fold}: {len(stars)} stars, {len(rows)} objects")
+
+
+def _provenance_of(path: str) -> Any:  # noqa: ANN401 - golge.data.readers.FileProvenance
+    from datetime import datetime  # noqa: PLC0415
+
+    from golge.data.readers import FileProvenance  # noqa: PLC0415
+
+    file = Path(path)
+    record = json.loads(file.with_name(file.name + ".provenance.json").read_text(encoding="utf-8"))
+    return FileProvenance(
+        file,
+        str(record["source_url"]),
+        str(record["sha256"]),
+        datetime.fromisoformat(str(record["retrieved_utc"])),
+    )
+
+
+def _bases_needs(priority: list[str]) -> dict[tuple[int, int, int], list[int]]:
+    """Return the QLP CCD-sectors the gate and injection stars need, with their stars."""
+    from golge.cotrend.stream_bases import fetched_keys, predicted_keys  # noqa: PLC0415
+
+    needs: dict[tuple[int, int, int], list[int]] = {}
+    for name in ("gate", "injection"):
+        root = campaign_dir(name)
+        if not (root / "selection.parquet").is_file():
+            continue
+        selected = _selected(root)
+        fetched = {
+            int(p.name[3:].split("_")[0])
+            for p in (root / "lightcurves").glob("tic*_segments.parquet")
+        }
+        parts = [fetched_keys(root / "lightcurves", priority)]
+        waiting = selected[~selected["tic_id"].astype(int).isin(fetched)]
+        if "products" in waiting:
+            parts.append(predicted_keys(waiting, priority))
+        for part in parts:
+            for key, tics in part.items():
+                needs.setdefault(key, []).extend(tics)
+    return {k: sorted(set(v)) for k, v in needs.items()}
+
+
+def _bases_exclusions(
+    cotrend: dict[str, Any],
+) -> tuple[set[int], dict[int, tuple[float, float]]]:
+    """Return the stars no basis may use (campaigns, gate pool, injection) and star positions."""
+    from golge.cotrend.sample import campaign_tics  # noqa: PLC0415
+
+    exclude = campaign_tics([campaign_dir(n) for n in cotrend["sample"]["exclude_campaigns"]])
+    exclude |= {int(t) for t in pd.read_parquet(_gate_root() / "pool.parquet")["tic_id"]}
+    positions: dict[int, tuple[float, float]] = {}
+    for name in ("gate", "injection"):
+        path = campaign_dir(name) / "selection.parquet"
+        if path.is_file():
+            table = pd.read_parquet(path)
+            exclude |= {int(t) for t in table["tic_id"]}
+            positions.update(
+                {
+                    int(t): (float(r), float(d))
+                    for t, r, d in zip(
+                        table["tic_id"], table["ra_deg"], table["dec_deg"], strict=True
+                    )
+                }
+            )
+    return exclude, positions
+
+
+@app.command("gate-bases")
+@locked(_gate_bases_root)
+def gate_bases_command(
+    *, limit: Annotated[int | None, typer.Option(help="Stop after this many CCD-sectors.")] = None
+) -> None:
+    """Build the cotrending bases the gate and injection stars need, by streaming (option a).
+
+    Configuration as adopted (``golge.cotrend.stream_bases``); bases go to the
+    directory the search reads. Resumable: a CCD-sector with a basis or a
+    recorded decision is skipped. Raw files are deleted once compacted or
+    looked up, and the cache is kept under ``[disk] raw_budget_gb``.
+    """
+    from golge.config import search_config_hash  # noqa: PLC0415
+    from golge.cotrend.confirm import basis_job, cone_rows, split_roles, tile_query  # noqa: PLC0415
+    from golge.cotrend.sample import fetch_sample, header_ccds  # noqa: PLC0415
+    from golge.cotrend.stage2 import find_stars  # noqa: PLC0415
+    from golge.cotrend.stream_bases import (  # noqa: PLC0415
+        build_key,
+        keep_under_budget,
+        key_name,
+        order,
+        release_looked_up,
+        status,
+    )
+    from golge.data.compact import write_ccd_sector  # noqa: PLC0415
+    from golge.data.stream import budget_bytes, release  # noqa: PLC0415
+
+    work = _gate_bases_root()
+    record_run(work, "gate-bases")
+    data = data_dir()
+    cotrend, runtime = load_config("cotrend"), load_config("runtime")
+    cfg = {**cotrend["study"], **cotrend["confirm"]}
+    apply_cfg = cotrend["apply"]
+    bases_dir = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
+    pause = float(runtime["campaign"]["mast_min_interval_s"])
+    threads = int(runtime["cotrend"]["aws_threads"])
+    needs = _bases_needs(list(load_config("search")["stitch"]["priority"]))
+    pd.DataFrame(
+        [
+            {"sector": k[0], "camera": k[1], "ccd": k[2], "n_stars": len(v), "stars": v}
+            for k, v in needs.items()
+        ]
+    ).to_parquet(work / "needs.parquet", index=False)
+    pending = [k for k in order(needs) if status(k, bases_dir, work) == "pending"]
+    typer.echo(f"{len(needs)} CCD-sectors needed, {len(pending)} pending")
+    exclude, positions = _bases_exclusions(cotrend)
+    lookup = work / "ccd_header_lookup.parquet"
+    need = int(cfg["basis_cap"]) + int(cfg["retention_stars"])
+    digest = search_config_hash()
+
+    def draw(key: tuple[int, int, int]) -> pd.DataFrame:
+        centre = positions[min(t for t in needs[key] if t in positions)]
+        candidates = cone_rows(
+            centre,
+            float(cotrend["stage2"]["cone_radius_deg"]),
+            float(runtime["cotrend"]["cone_tile_deg"]),
+            tile_query([key[0]], work / "tiles", pause),
+            threads=int(runtime["cotrend"]["tile_threads"]),
+        )
+        candidates = candidates[~candidates["tic_id"].astype(int).isin(exclude)]
+        chosen = find_stars(
+            candidates[["tic_id", "ra_deg", "dec_deg", "sector", "obsid"]],
+            {key: need},
+            lambda batch: header_ccds(batch, lookup, pause, threads),
+            float(cfg["lookup_factor"]),
+            int(cfg["seed"]),
+        )
+        return split_roles(chosen, int(cfg["retention_stars"]), int(cfg["seed"]) + 1)
+
+    def run(key: tuple[int, int, int], sample: pd.DataFrame) -> dict[str, Any]:
+        basis = sample[sample["role"] == "basis"].sort_values("tic_id")
+        kept = sample[sample["role"] == "retention"].sort_values("tic_id")
+        provenances = [_provenance_of(str(p)) for p in [*basis["path"], *kept["path"]]]
+        cadences, files = write_ccd_sector(key, provenances, data / "compact" / "qlp")
+        summary = basis_job(
+            {
+                "sector": key[0],
+                "camera": key[1],
+                "ccd": key[2],
+                "basis_paths": [str(p) for p in basis["path"]],
+                "retention_paths": [str(p) for p in kept["path"]],
+                "compact": [str(cadences), str(files)],
+                "cfg": cfg,
+                "out_dir": str(work / "retention"),
+                "bases_dir": str(bases_dir),
+                "config_hash": digest,
+                "run_id": CURRENT_RUN_ID.get(),
+            }
+        )
+        release(provenances, files, data)
+        # The basis, the retention table and the compact file list (names and
+        # sha256) stay; the cadence table is re-derivable from the manifest
+        # and is not kept (ADR 0006).
+        cadences.unlink()
+        return summary
+
+    for count, key in enumerate(pending[:limit], start=1):
+        started = time.monotonic()
+        steps = (draw, lambda plan: fetch_sample(plan, pause, threads), run)
+        summary = build_key(key, steps, cfg, work)
+        freed = len(release_looked_up(data, lookup, [key[0]]))
+        evicted = keep_under_budget(data, budget_bytes())
+        typer.echo(
+            f"{count}/{len(pending)} {key_name(key)} ({len(needs[key])} stars): "
+            f"basis {summary['basis']}, n_basis {summary['n_basis']}, "
+            f"retention measurable {summary['retention_measurable']}; "
+            f"{freed} looked-up files released, {evicted} evicted, "
+            f"{time.monotonic() - started:.0f} s"
+        )
+    statuses = {k: status(k, bases_dir, work) for k in needs}
+    typer.echo(
+        f"status: {sum(s == 'basis' for s in statuses.values())} with a basis, "
+        f"{sum(s == 'none' for s in statuses.values())} without, "
+        f"{sum(s == 'pending' for s in statuses.values())} pending"
+    )
+
+
 @app.command("retention-plan")
 def retention_plan_command() -> None:
     """Write the raw-file manifest and a deletion list (ADR 0006); delete nothing.

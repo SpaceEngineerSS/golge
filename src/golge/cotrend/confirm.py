@@ -399,12 +399,24 @@ def basis_job(job: Mapping[str, Any]) -> dict[str, Any]:
 
     from golge.cotrend.apply import save_basis  # noqa: PLC0415
     from golge.cotrend.basis import residual_matrix  # noqa: PLC0415
-    from golge.cotrend.study import BUILDERS, load_ccd_sector, retention  # noqa: PLC0415
+    from golge.cotrend.study import (  # noqa: PLC0415
+        BUILDERS,
+        load_ccd_sector,
+        load_compact_ccd_sector,
+        retention,
+    )
 
     cfg = job["cfg"]
     key = (int(job["sector"]), int(job["camera"]), int(job["ccd"]))
     basis_paths, retention_paths = list(job["basis_paths"]), list(job["retention_paths"])
-    time, flux = load_ccd_sector(basis_paths + retention_paths)
+    if job.get("compact"):
+        # Streaming (ADR 0006): the compact tables hold the basis stars, then
+        # the retention stars, in the order of the two lists; identical to
+        # reading the FITS files (tests/unit/test_compact.py).
+        cadences, files = (Path(p) for p in job["compact"])
+        time, flux = load_compact_ccd_sector(cadences, files)
+    else:
+        time, flux = load_ccd_sector(basis_paths + retention_paths)
     build = residual_matrix(list(flux[: len(basis_paths)]))
     method_k = (str(cfg["method"]), int(cfg["k"]))
     kept = retention(time, build, flux[len(basis_paths) :], method_k, cfg)
