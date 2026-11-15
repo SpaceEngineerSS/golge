@@ -126,3 +126,31 @@ def test_the_preflight_names_a_missing_key(monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setattr(preflight, "load_config", without_tile)
     assert missing() == ["configs/runtime.toml [cotrend] cone_tile_deg"]
+
+
+def test_adoption_refuses_without_a_pass_and_without_pilot_qlp_sectors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GOLGE_DATA_DIR", str(tmp_path))
+    confirm_dir = tmp_path / "campaigns" / "cotrend" / "confirm"
+    confirm_dir.mkdir(parents=True)
+    report = confirm_dir / "confirm_report.json"
+    report.write_text(json.dumps({"verdict": "fail"}), encoding="utf-8")
+    refused = CliRunner().invoke(cli.app, ["cotrend-adopt-sample"])
+    assert refused.exit_code == 3
+    assert "not adopted" in refused.output
+    report.write_text(json.dumps({"verdict": "pass"}), encoding="utf-8")
+    pilot = tmp_path / "campaigns" / "pilot"
+    pilot.mkdir(parents=True)
+    pd.DataFrame(
+        {
+            "tic_id": [1],
+            "ra_deg": [10.0],
+            "dec_deg": [20.0],
+            "observed_ccds": [[[61, 4, 2]]],
+            "selected": [True],
+        }
+    ).to_parquet(pilot / "selection.parquet")
+    empty = CliRunner().invoke(cli.app, ["cotrend-adopt-sample"])
+    assert empty.exit_code == 1
+    assert "golge reingest" in empty.output

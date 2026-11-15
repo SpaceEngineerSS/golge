@@ -189,7 +189,7 @@ seed = 20261105
 # accepted on the stage 1 study and the recalibrated false-alarm rates
 # (Phase 3 plan, exit criteria). Bases live in <data>/campaigns/cotrend/bases
 # and are part of the search hash when present.
-enabled = false
+enabled = true
 products = ["QLP"]
 bases_campaign = "cotrend"
 bases_dir = "bases"

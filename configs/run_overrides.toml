@@ -2,7 +2,8 @@
 # Each entry lists outputs that may differ in config_hash or run_id from the rest
 # of the run they are combined with, the exact values they carry, and why.
 # This file is operational (golge.config.OPERATIONAL_CONFIGS): it is not part of
-# the search hash.
+# the search hash. An entry with `retired` (and its reason) exempts nothing:
+# its outputs were archived.
 
 [[override]]
 campaign = "pilot"
@@ -13,6 +14,12 @@ config_hash = "1efc9179d9a73b03b8296ed916edf305a6694519b13280ebcfea3f3a3c0fd48c"
 run_id = ""
 commit = "5ed61f0"
 date = "2026-11-03"
+retired = """
+2026-11-15: the Phase 2 far outputs this entry covers were moved to
+pilot/stages/p2_final/far by the P3.0d recalibration (scripts/
+p3_confirm_chain.sh, archive_p2) before the new far run; the new run's
+outputs for this star carry its own hash and run ID and need no exception.
+"""
 reason = """
 A superseded false-alarm run (started 16:55Z, not stopped) overwrote this
 star's outputs in the final run (started 17:39Z, config hash cdab17b40818...).

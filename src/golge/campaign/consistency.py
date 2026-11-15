@@ -76,6 +76,10 @@ def _override_for(
 ) -> Mapping[str, Any] | None:
     campaign, step = scope
     for entry in overrides:
+        # A retired entry documents outputs that were archived; it no longer
+        # exempts anything (its reason stays in the file).
+        if entry.get("retired"):
+            continue
         if (
             entry["campaign"] == campaign
             and entry["step"] == step
