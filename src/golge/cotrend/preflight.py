@@ -67,7 +67,8 @@ REQUIRED: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "search": {
         "stitch": ("priority",),
-        "single": ("snr_threshold",),
+        "single": ("snr_threshold", "unpromoted_products", "unpromoted_far"),
+        "duo": ("snr_threshold",),
         "periodic": ("sde_threshold",),
         "veto": ("bin_days", "event_variants", "event_min_snr", "seed"),
         "cross_star": ("products", "bin_hours", "min_common_bins", "correlation"),
@@ -80,7 +81,7 @@ REQUIRED: dict[str, dict[str, tuple[str, ...]]] = {
             "seed",
         ),
         "benchmark": ("tc_tolerance_days",),
-        "t0_calibration": (),
+        "t0_calibration": ("inflation", "duration_bins_hours", "cadence_bins_s"),
         "background_flag": ("k", "margin_hours"),
     },
     "detrend": {

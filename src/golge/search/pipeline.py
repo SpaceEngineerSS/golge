@@ -30,7 +30,7 @@ from golge.config import load_config, search_config_hash
 from golge.detrend.biweight import detrend
 from golge.detrend.masks import build_masks, orbit_numbers
 from golge.detrend.window import k_for, t14_days, window_days, windows_by_duration
-from golge.search import single
+from golge.search import single, t0_inflation
 from golge.search.aliases import Alias, enumerate_aliases
 from golge.search.duo import DuoPair, duration_err, pair_events
 from golge.search.periodic import PeriodicResult, search_season, seasons
@@ -51,6 +51,11 @@ class Detection:
 
     search: single.SingleEvent
     masked: single.SingleEvent | None
+
+    @property
+    def best(self) -> single.SingleEvent:
+        """Return the masked-pass event when there is one, else the search-pass event."""
+        return self.masked if self.masked is not None else self.search
 
 
 def stellar_parameters(row: Mapping[str, Any], fallback: Mapping[str, float]) -> dict[str, Any]:
@@ -152,8 +157,13 @@ def _measurements(detections: Sequence[Detection], width_factor: float) -> list[
 
 
 def _single_row(
-    detection: Detection, base: Mapping[str, Any], cfg: Mapping[str, Any], width_factor: float
+    detection: Detection,
+    base: Mapping[str, Any],
+    cfg: Mapping[str, Any],
+    widths: tuple[float, float],
 ) -> dict[str, Any]:
+    """Return a single TCE row; ``widths`` is (mask width factor, t0_err inflation)."""
+    width_factor, inflation = widths
     found, masked = detection.search, detection.masked
     best = masked if masked is not None else found
     return {
@@ -163,9 +173,12 @@ def _single_row(
         ),
         "kind": "single",
         "t0_btjd": best.t0_btjd,
-        "t0_err_days": best.t0_err_days
-        if np.isfinite(best.t0_err_days)
-        else best.duration_days * float(cfg["step_fraction"]) / 2,
+        "t0_err_days": inflation
+        * (
+            best.t0_err_days
+            if np.isfinite(best.t0_err_days)
+            else best.duration_days * float(cfg["step_fraction"]) / 2
+        ),
         "duration_days": best.duration_days,
         "duration_err_days": duration_err(best, float(cfg["step_factor"])),
         "depth": best.depth,
@@ -478,6 +491,8 @@ def _duos(
         first, second = (
             {
                 **asdict(masked),
+                # Empirical inflation of the timing error (golge.search.t0_inflation).
+                "t0_err_days": masked.t0_err_days * inflation(lc, masked, search_cfg),
                 "depth": detection.search.depth,
                 "depth_err": detection.search.depth_err,
                 "duration_err_days": duration_err(masked, step),
@@ -510,6 +525,39 @@ def _periodic(
         if result is not None:
             out.append(result)
     return out
+
+
+def inflation(
+    lc: StarLightCurve, event: single.SingleEvent, search_cfg: Mapping[str, Any]
+) -> float:
+    """Return the t0_err inflation of an event from its product, sector cadence and duration."""
+    members = lc.sector == event.sector
+    cadence = float(np.median(lc.cadence_s[members])) if members.any() else float("nan")
+    return t0_inflation.factor(
+        search_cfg["t0_calibration"], event.product, cadence, event.duration_days
+    )
+
+
+def promotion(row: dict[str, Any], single_cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a single TCE row with its promotion status (two-tier rule, 2026-11-15).
+
+    Products whose single-event false-alarm rate never meets the target
+    (``unpromoted_products``) keep their single TCEs, labelled with the
+    product and the measured rate at the event's SNR (the curve point at or
+    below it, the higher rate); their events still feed duo TCEs.
+    """
+    product = str(row["products"][0])
+    if product not in {str(p) for p in single_cfg["unpromoted_products"]}:
+        return {**row, "promotion": "single, promoted"}
+    curve = single_cfg["unpromoted_far"][product]
+    snrs = [float(s) for s in curve["snr"]]
+    below = [i for i, s in enumerate(snrs) if s <= float(row["snr"])]
+    rate = float(curve["rate"][below[-1]]) if below else float("nan")
+    return {
+        **row,
+        "promotion": f"single, {product}, FAR target not met",
+        "far_rate_per_star": rate,
+    }
 
 
 def promoted(row: Mapping[str, Any], thresholds: Mapping[str, float]) -> bool:
@@ -588,6 +636,47 @@ def prepare_light_curve(
     masks = build_masks(cotrended, detrend_cfg["masks"], detrend_cfg["outliers"], veto)
     extra.update({"cotrended": done, "bases": bases, "placements": placements})
     return cotrended, masks, extra
+
+
+def _tce_rows(
+    lc: StarLightCurve,
+    found: tuple[Sequence[Detection], Sequence[PeriodicResult]],
+    job: Mapping[str, Any],
+    context: Mapping[str, Any],
+    thresholds: Mapping[str, float],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    """Return the TCE rows, the duo candidates and the number of single TCEs (two-tier rule).
+
+    Single TCEs at their product's single-event threshold, labelled by
+    ``promotion``; duo TCEs whose events pass the duo thresholds; periodic
+    TCEs at the SDE threshold.
+    """
+    detections, periodic = found
+    search_cfg, base = context["search_cfg"], context["base"]
+    width_factor = float(context["width_factor"])
+    rows = [
+        promotion(
+            _single_row(
+                d, base, search_cfg["single"], (width_factor, inflation(lc, d.best, search_cfg))
+            ),
+            search_cfg["single"],
+        )
+        for d in detections
+        if d.search.snr >= thresholds[d.search.product]
+    ]
+    n_single = len(rows)
+    duo_candidates = _duos(lc, detections, job, context)
+    duo_thresholds = {str(k): float(v) for k, v in search_cfg["duo"]["snr_threshold"].items()}
+    rows += [
+        {**r, "promotion": "duo, promoted"} for r in duo_candidates if promoted(r, duo_thresholds)
+    ]
+    sde_threshold = float(search_cfg["periodic"]["sde_threshold"])
+    rows += [
+        {**_periodic_row(r, base), "promotion": "periodic, promoted"}
+        for r in periodic
+        if r.sde >= sde_threshold
+    ]
+    return rows, duo_candidates, n_single
 
 
 def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
@@ -669,17 +758,7 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         detections.append(Detection(event, masked_pass(lc, masks.good, flats, event, context)))
     t_masked = clock.perf_counter()
 
-    sde_threshold = float(search_cfg["periodic"]["sde_threshold"])
-    rows = [
-        _single_row(d, base, search_cfg["single"], width_factor)
-        for d in detections
-        if d.search.snr >= thresholds[d.search.product]
-    ]
-    duo_candidates = _duos(lc, detections, job, context)
-    duo_rows = [r for r in duo_candidates if promoted(r, thresholds)]
-    n_single = len(rows)
-    rows += duo_rows
-    rows += [_periodic_row(r, base) for r in periodic if r.sde >= sde_threshold]
+    rows, duo_candidates, n_single = _tce_rows(lc, (detections, periodic), job, context, thresholds)
     # Vetting flag on the TCE output only; the search above does not see it.
     excursion = excursion_cadences(lc, detrend_cfg["masks"], search_cfg["background_flag"])
     rows = flag_rows(rows, lc, excursion)
@@ -711,8 +790,8 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "n_single": n_single,
         "n_masked_failed": sum(d.masked is None for d in detections),
         "n_duo_candidates": len(duo_candidates),
-        "n_duo": len(duo_rows),
-        "n_periodic": sum(r.sde >= sde_threshold for r in periodic),
+        "n_duo": sum(str(r.get("promotion")) == "duo, promoted" for r in rows),
+        "n_periodic": sum(str(r.get("promotion")) == "periodic, promoted" for r in rows),
         "seconds": {
             "detrend": t_detrended - started,
             "single": t_single - t_detrended,

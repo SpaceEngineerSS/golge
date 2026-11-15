@@ -244,7 +244,7 @@ def test_single_row_labels_both_passes() -> None:
     better = single.SingleEvent(13.02, 1.25, 3e-3, 2e-4, 15.0, 1.0, 180, 30, "QLP", 1e-3, 0.0, 3.4)
     base = {"tic_id": 1, "variant": "observed", "synthetic": True}
     cfg = load_config("search")["single"]
-    row = _single_row(Detection(found, better), base, cfg, 2.0)
+    row = _single_row(Detection(found, better), base, cfg, (2.0, 1.0))
     assert row["snr"] == 10.0
     assert row["search_depth"] == 2e-3
     assert row["masked_depth"] == row["depth"] == 3e-3
@@ -253,6 +253,8 @@ def test_single_row_labels_both_passes() -> None:
     built = table([row])
     assert built.column("event_measurements").to_pylist()[0][1]["mask_width_days"] == 2.0
     assert built.column("synthetic").to_pylist() == [True]
+    inflated = _single_row(Detection(found, better), base, cfg, (2.0, 3.0))
+    assert inflated["t0_err_days"] == pytest.approx(3.0 * row["t0_err_days"])
 
 
 def test_duo_is_promoted_only_when_each_event_passes_its_product_threshold() -> None:

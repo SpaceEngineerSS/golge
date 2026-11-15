@@ -41,9 +41,31 @@ detection_floor_snr = 11.2
 # star-equivalent at SNR 20. Duo FAR at SNR 20 (pairs passing all pairing and
 # consistency tests): QLP 0.076-0.29, TGLC 0 (Poisson upper 0.0006), TESS-SPOC
 # 0 (upper 0.0018) per star-equivalent.
-snr_threshold = { "TESS-SPOC" = 11.2, QLP = 20.0, TGLC = 20.0 }
-snr_threshold_status = { "TESS-SPOC" = "calibrated", QLP = "provisional", TGLC = "provisional" }
-snr_threshold_curve_sha256 = "be571b2cda10ad2cac06847658578cdca557c5fdf639de53d1079e17b55eaf8b"
+#
+# Two-tier rule, final (operator decision, 2026-11-15, after the P3.0d
+# recalibration with cotrending; <pilot>/thresholds_p3.json): single TCEs at
+# the SNR where the single-event FAR meets the per-product target (0.0090 per
+# star-equivalent): TESS-SPOC 11.1, taken at the detection floor 11.2 (the
+# rate there is lower); TGLC 30.4. QLP never meets the target up to SNR 40
+# (0.37 per star-equivalent at SNR 20), so QLP single events are recorded at
+# SNR 20 but not promoted (unpromoted_products): each is labelled "single,
+# QLP, FAR target not met" with the measured rate at its SNR
+# (unpromoted_far), and QLP events feed duo TCEs at the duo thresholds
+# ([duo] snr_threshold).
+snr_threshold = { "TESS-SPOC" = 11.2, QLP = 20.0, TGLC = 30.4 }
+snr_threshold_status = { "TESS-SPOC" = "calibrated", QLP = "recorded, not promoted", TGLC = "calibrated" }
+snr_threshold_curve_sha256 = "773452c630f5a322ec021fe71d17024387e97d6de6d0250489a4cba02b43a424"
+unpromoted_products = ["QLP"]
+
+# Measured QLP single-event false-alarm rate per star-equivalent (adopted
+# family, star-bootstrap 95 %) on the P3.0d pilot curve (far_single.parquet,
+# sha256 above). A label takes the rate at the largest SNR here at or below
+# the event's.
+[single.unpromoted_far.QLP]
+snr = [11.2, 12.0, 15.0, 20.0, 25.0, 30.0, 40.0]
+rate = [0.9503, 0.8805, 0.5804, 0.3680, 0.2320, 0.2150, 0.1678]
+boot_lo = [0.3684, 0.3291, 0.1790, 0.0674, 0.0002, 0.0, 0.0]
+boot_hi = [1.6356, 1.5439, 1.0942, 0.7796, 0.6097, 0.5721, 0.4541]
 
 [periodic]
 # TLS (Hippke & Heller 2019, A&A 623, A39) per season, P_max = span / 2.
@@ -126,6 +148,12 @@ duration_z_max = 3.0
 # products, which deblend and dilute differently. Provisional: no pilot star
 # has a transit seen in two products, so this is not yet measured.
 cross_product_depth_frac = 0.1
+# Duo thresholds per product, from the P3.0d duo FAR at the per-product target
+# (two-tier rule, operator decision 2026-11-15; <pilot>/thresholds_p3.json):
+# QLP 14.2. TESS-SPOC and TGLC meet the target already at SNR 5, below the
+# detection floor, so they act at the floor 11.2. Each event of a duo must pass
+# its own product's threshold (cross-product duos too).
+snr_threshold = { "TESS-SPOC" = 11.2, QLP = 14.2, TGLC = 11.2 }
 
 [aliases]
 # The niche starts at 20 d (ADR 0001).
@@ -230,6 +258,15 @@ duration_bins_hours = [2.0, 4.0, 8.0, 16.0, 40.0]
 cadence_bins_s = [200.0, 600.0, 1800.0]
 # Gaussian coverage the |z| fractions are compared with.
 coverage_targets = [[1.0, 0.6827], [2.0, 0.9545], [3.0, 0.9973]]
+# Empirical t0_err inflation (operator decision, 2026-11-15, after the P3.0d
+# calibration found long-duration bins underestimated): per bin, the factor
+# that makes the timing_z = 3 pruning window reach inflation_coverage on the
+# injections, i.e. the bootstrap estimate (median of inflation_bootstrap
+# resamples) of that percentile of |z_used| divided by timing_z, never below 1
+# (scripts/p3_t0_inflation.py). Applied wherever t0_err is used (TCE rows,
+# alias pruning; golge.search.t0_inflation), not to the measurement itself.
+inflation_coverage = 0.9973
+inflation_bootstrap = 1000
 # A bin is "underestimated" when the upper end of the two-sided 95 %
 # Clopper-Pearson interval of a |z| fraction lies below its Gaussian target,
 # with at least min_per_bin events in the bin.
@@ -244,3 +281,233 @@ min_per_bin = 30
 depth_factors = [0.7, 1.3]
 different_t0_sigma = 0.1
 different_err = 0.1
+
+# Inflation per bin, computed by scripts/p3_t0_inflation.py on 2026-11-15 from
+# the P3.0d t0_err calibration (evidence: 89 files, sha256 fb202a7a9ecbb45509727e2cd1f4510b7d350e658fd6131d0c30238053034b29).
+# Duration bins as duration_bins_hours; a cadence takes the nearest of
+# cadence_bins_s; a bin without calibration data takes the factor of the same
+# product and duration bin at the nearest calibrated cadence. Small bins
+# (n < 20) are noisy; the factors are applied as computed.
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 200
+duration_bin = "2-4 h"
+n = 120
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 200
+duration_bin = "4-8 h"
+n = 114
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 200
+duration_bin = "8-16 h"
+n = 88
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 200
+duration_bin = "16-40 h"
+n = 79
+factor = 3.470
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 600
+duration_bin = "2-4 h"
+n = 18
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 600
+duration_bin = "4-8 h"
+n = 13
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 600
+duration_bin = "8-16 h"
+n = 11
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 600
+duration_bin = "16-40 h"
+n = 13
+factor = 1.107
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 1800
+duration_bin = "2-4 h"
+n = 23
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 1800
+duration_bin = "4-8 h"
+n = 23
+factor = 1.055
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 1800
+duration_bin = "8-16 h"
+n = 18
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "QLP"
+cadence_s = 1800
+duration_bin = "16-40 h"
+n = 22
+factor = 4.052
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 200
+duration_bin = "2-4 h"
+n = 8
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 200
+duration_bin = "4-8 h"
+n = 12
+factor = 1.472
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 200
+duration_bin = "8-16 h"
+n = 13
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 200
+duration_bin = "16-40 h"
+n = 9
+factor = 1.109
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 600
+duration_bin = "2-4 h"
+n = 36
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 600
+duration_bin = "4-8 h"
+n = 25
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 600
+duration_bin = "8-16 h"
+n = 34
+factor = 1.171
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 600
+duration_bin = "16-40 h"
+n = 31
+factor = 6.187
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 1800
+duration_bin = "2-4 h"
+n = 14
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 1800
+duration_bin = "4-8 h"
+n = 13
+factor = 1.627
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 1800
+duration_bin = "8-16 h"
+n = 20
+factor = 1.827
+
+[[t0_calibration.inflation]]
+product = "TESS-SPOC"
+cadence_s = 1800
+duration_bin = "16-40 h"
+n = 14
+factor = 1.307
+
+[[t0_calibration.inflation]]
+product = "TGLC"
+cadence_s = 600
+duration_bin = "2-4 h"
+n = 114
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TGLC"
+cadence_s = 600
+duration_bin = "4-8 h"
+n = 100
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TGLC"
+cadence_s = 600
+duration_bin = "8-16 h"
+n = 108
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TGLC"
+cadence_s = 600
+duration_bin = "16-40 h"
+n = 90
+factor = 9.321
+
+[[t0_calibration.inflation]]
+product = "TGLC"
+cadence_s = 1800
+duration_bin = "2-4 h"
+n = 105
+factor = 1.000
+
+[[t0_calibration.inflation]]
+product = "TGLC"
+cadence_s = 1800
+duration_bin = "4-8 h"
+n = 125
+factor = 1.870
+
+[[t0_calibration.inflation]]
+product = "TGLC"
+cadence_s = 1800
+duration_bin = "8-16 h"
+n = 126
+factor = 6.266
+
+[[t0_calibration.inflation]]
+product = "TGLC"
+cadence_s = 1800
+duration_bin = "16-40 h"
+n = 103
+factor = 4.265

@@ -6,7 +6,7 @@ from typing import Any
 
 import pyarrow as pa
 
-TCE_SCHEMA_VERSION = 5
+TCE_SCHEMA_VERSION = 6
 
 ALIAS_TYPE = pa.struct(
     [
@@ -89,6 +89,12 @@ TCE_SCHEMA = pa.schema(
         # background excursion; null without a background column.
         ("background_flag", pa.bool_()),
         ("background_events", pa.int32()),
+        # Two-tier rule (2026-11-15): "single, promoted", "duo, promoted",
+        # "periodic, promoted" or, for a product whose single-event FAR never
+        # meets the target, "single, <product>, FAR target not met" with the
+        # measured false singles per star-equivalent at its SNR.
+        ("promotion", pa.string()),
+        ("far_rate_per_star", pa.float64()),
         ("config_hash", pa.string()),
         ("run_id", pa.string()),
         ("golge_version", pa.string()),

@@ -93,7 +93,7 @@ def test_the_flag_changes_no_other_field_and_fits_the_tce_table() -> None:
     flagged = flag_rows([row], lc, _excursion(lc))[0]
     assert {k: v for k, v in flagged.items() if not k.startswith("background_")} == row
     tces = table([flagged]).to_pylist()[0]
-    assert tces["tce_schema_version"] == TCE_SCHEMA_VERSION == 5
+    assert tces["tce_schema_version"] == TCE_SCHEMA_VERSION == 6
     assert tces["background_flag"] is True
     assert tces["background_events"] == 1
 
