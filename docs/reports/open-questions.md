@@ -41,3 +41,14 @@ The cause is fixed on `p3-gate`: the test and `golge.validation.gate.tree_hash` 
 
 7. The Claret (2017) table cannot be fetched or verified yet: CDS (cdsarc.cds.unistra.fr and vizier.cds.unistra.fr) refused connections or served "Page unavailable" on 2026-11-15; the CfA VizieR mirror had no copy at the path tried. The reference and the VizieR identifier J/A+A/600/A30 are tagged UNVERIFIED in `configs/validation.toml [limb_darkening]`, and the table reader is not written (no column layout from memory). I retry CDS at each supervision check. Everything else is in place on `p3-gate`: a grid model, per-star coefficients in the injections through the fits' batman model, fit priors centred on the same coefficients, and the TIC's `logg`, `MH` (names checked on a TIC v8.2 row). `provisional` stays true until the reader is done.
 8. Two values I proposed in `[limb_darkening]` need your decision: `prior_sigma = 0.1` (width of the Gaussian priors on u1, u2) and `teff_scale = 1000` K (interpolation axis scale). Also: [Fe/H] missing in the TIC (often) is taken as solar and marked as assumed.
+
+## Cotrending bases for gate and injection stars (raised 2026-11-15T10:00Z; blocks P3.2 and P3.3 searches)
+
+The final pipeline cotrends every QLP sector with a basis of its CCD-sector (ADR 0005 configuration: up to 600 confirmed stars, at least 200, per-CCD-sector retention with 60 stars). Bases exist for the 48 pilot and 23 test CCD-sectors only. The gate fold stars and the 300 injection stars lie on other CCD-sectors, likely several hundred; each basis costs about 800 light-curve downloads (header confirmation included), so hundreds of thousands of files: days of MAST/AWS traffic and more than the 56 GB free. Searching their QLP sectors uncotrended would not be the final pipeline (QLP duo thresholds were calibrated with cotrending on). Options, for your decision:
+
+1. Build bases for every QLP CCD-sector of fold 1 and the injection stars as the ADR 0005 rule says (exact count and download volume reported once fold 1 is frozen).
+2. Build them with the minimum 200 stars plus 60 retention stars (about a third of the cost), as a recorded deviation from the 600 cap.
+3. Restrict the gate and injection stars' QLP sectors to CCD-sectors with a basis, and treat the others as "not cotrended, flagged" (the rule's existing path for CCD-sectors without a basis), reporting how many QLP sectors that covers.
+4. Draw the injection stars on CCD-sectors that already have bases (pilot and test fields), which keeps the final pipeline for them, and decide 1-3 for the gate fold separately.
+
+Until you decide, the chain freezes the gate sample (P3.1) and I prepare and test the injection and gate code without running any gate or injection search.
