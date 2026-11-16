@@ -87,7 +87,7 @@ print(lock_state(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))))
 # calls themselves already retry for about 2 h (configs/runtime.toml [network]).
 network_failure() {
     grep -v -i "warning" "$1" | tail -n 40 | grep -E -q \
-        "HTTP (429|500|502|503|504)|(429|500|502|503|504) (Server|Client) Error|Bad Gateway|Service Unavailable|Gateway Time-?out|Internal Server Error|Too Many Requests|ConnectionError|ConnectionResetError|RemoteDisconnected|Connection aborted|Read timed out|ReadTimeout|ConnectTimeout|TimeoutError|Timeout limit of|no response from"
+        "HTTP (429|500|502|503|504)|(429|500|502|503|504) (Server|Client) Error|Bad Gateway|Service Unavailable|Gateway Time-?out|Internal Server Error|Too Many Requests|ConnectionError|ConnectionResetError|RemoteDisconnected|Connection aborted|Read timed out|ReadTimeout|ConnectTimeout|TimeoutError|Timeout limit of|no response from|RemoteServiceError"
 }
 
 # Chain-level retries of a step that failed on a network error, NET_WAIT_S apart.
