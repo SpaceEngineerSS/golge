@@ -54,3 +54,7 @@ The final pipeline cotrends every QLP sector with a basis of its CCD-sector (ADR
 Until you decide, the chain freezes the gate sample (P3.1) and I prepare and test the injection and gate code without running any gate or injection search.
 
 Update 2026-11-15T11:25Z: with fold 0 of the version 2 folds frozen and streaming in place, the counts and the measured costs of options (a), (b) and (c) are in `docs/reports/gate-cotrending-options.md`. The disk is no longer the limit: under streaming, raw files stay under the 20 GB budget, and 107 GB is free. Not decided; waiting for the operator.
+
+## P5 open item: radii and product-specific depth scales (raised 2026-11-16)
+
+Measured on development data (`docs/reports/p3-product-depths.md`), transit depths differ by product: QLP Sector 94+ / TESS-SPOC 0.748 (0.692-0.885, 4 stars), TGLC aperture_flux / TESS-SPOC 1.164 (1.141-1.193, 66 stars), QLP before Sector 94 / TESS-SPOC 1.014. Planet radii from a depth carry the scale of the product it came from. The P5 fits must model or correct product-specific depth scales and report which they do. The QLP Sector 94+ dilution correction itself is proposed, not applied, and awaits the operator's decision.

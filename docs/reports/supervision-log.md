@@ -53,3 +53,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - The same commit serializes the MAST audit log. Concurrent appends on Windows lost lines; the in-memory count confirmed the limit itself held at 3.
   - Alias check after the rule (`11c694e`): host 85's true alias now survives (2 of 18); host 25 unchanged in kind (archive period survives, TOI period still pruned by Sector 98); true aliases kept 6 of 7 (from 5 of 7); surviving aliases 109 -> 119.
   - QLP Sector 94+ dilution correction proposed, not applied (4 stars only).
+- 2026-11-16T09:30Z Paused for the operator's break. Both chains were stopped at clean points:
+  - the bases chain in run 10's first draw, waiting on MAST with nothing written; 1 of 364 CCD-sectors decided, 339 pending;
+  - the run chain between r02 gate-fetch attempts; 38 of 394 gate stars fetched.
+  - No gate search has run. Resume instructions and the pending duo consistency fix are in `docs/reports/resume-note.md`.
