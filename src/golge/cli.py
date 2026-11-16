@@ -11,7 +11,7 @@ import platform
 import shutil
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from importlib.metadata import version
@@ -2454,6 +2454,124 @@ def injection_search_command() -> None:
     root = _injection_root()
     record_run(root, "injection-search")
     _validation_search(root)
+
+
+def _own_basis_stars(root: Path) -> dict[tuple[int, int, int], set[int]]:
+    """Return, per CCD-sector, the stars drawn as its basis or retention stars."""
+    out: dict[tuple[int, int, int], set[int]] = {}
+    tables = [
+        *(_gate_bases_root() / "retention").glob("*_plan.parquet"),
+        _adopt_root() / "sample.parquet",
+    ]
+    for path in tables:
+        if not path.is_file():
+            continue
+        frame = pd.read_parquet(path, columns=["tic_id", "sector", "camera", "ccd"])
+        for (s, c, d), group in frame.groupby(["sector", "camera", "ccd"]):
+            key = (int(str(s)), int(str(c)), int(str(d)))
+            out.setdefault(key, set()).update(int(t) for t in group["tic_id"])
+    del root
+    return out
+
+
+def _injection_report(root: Path, jobs: list[dict[str, Any]], cfg: dict[str, Any]) -> None:
+    """Write the injection recovery table and completeness maps (all labelled synthetic)."""
+    from golge.validation.injection import completeness, recovery  # noqa: PLC0415
+
+    def read_tces(job: Mapping[str, Any]) -> pd.DataFrame:
+        path = Path(str(job["out_dir"])) / f"tic{int(job['tic_id'])}_tces.parquet"
+        return pd.read_parquet(path) if path.is_file() else pd.DataFrame()
+
+    results = recovery(jobs, read_tces, float(cfg["match_duration_fraction"]))
+    if len(results):
+        # Reporting bins only (no threshold): Tmag bin of the selection,
+        # log period and radius-ratio bins over the injected ranges.
+        tmag_bin = dict(
+            zip(_selected(root)["tic_id"].astype(int), _selected(root)["tmag_bin"], strict=True)
+        )
+        results["tmag_bin"] = results["tic_id"].astype(int).map(tmag_bin)
+        results["period_bin"] = pd.cut(
+            results["period_days"], [20, 50, 100, 200, 500, 1000], include_lowest=True
+        ).astype(str)
+        results["k_bin"] = pd.cut(
+            results["radius_ratio"], [0.02, 0.05, 0.1, 0.2], include_lowest=True
+        ).astype(str)
+    results.to_parquet(root / "injection_recovery.parquet", index=False)
+    if len(results):
+        for by in (["mode"], ["mode", "tmag_bin"], ["mode", "period_bin", "k_bin"]):
+            table = completeness(results, by)
+            table.to_parquet(root / f"completeness_{'_'.join(by)}.parquet", index=False)
+            typer.echo(table.to_string())
+
+
+@app.command("injection-run")
+@locked(_injection_root)
+def injection_run_command() -> None:
+    """Run injection-recovery (P3.2) on the ready injection stars; labelled synthetic throughout.
+
+    Per star: the grid of ``golge.validation.injection.build_jobs`` with the
+    star's density (TIC radius and mass, the search's fallback) and its own
+    Claret (2017) coefficients. Stars without Teff or log g get no
+    coefficients and are skipped and counted; a star drawn into the basis of
+    a CCD-sector it is searched in is dropped and counted
+    (configs/validation.toml [injection]). Writes the recovery table and the
+    completeness maps; resumable.
+    """
+    from golge.catalog import claret  # noqa: PLC0415
+    from golge.search.pipeline import _t14_max, search_star, stellar_parameters  # noqa: PLC0415
+    from golge.validation.injection import Star, build_jobs, min_gap_days  # noqa: PLC0415
+    from golge.validation.limb_darkening import (  # noqa: PLC0415
+        ClaretModel,
+        GridModel,
+        LimbDarkeningError,
+        star_parameters,
+    )
+    from golge.validation.run import star_keys  # noqa: PLC0415
+
+    root = _injection_root()
+    record_run(root, "injection-run")
+    validation, detrend_cfg = load_config("validation"), load_config("detrend")
+    cfg, ld_cfg = validation["injection"], validation["limb_darkening"]
+    priority = list(load_config("search")["stitch"]["priority"])
+    base_jobs, _ = _validation_jobs(root)
+    model = ClaretModel(
+        GridModel(claret.load(ld_cfg)), GridModel(claret.load_phoenix(ld_cfg)), ld_cfg
+    )
+    own = _own_basis_stars(root)
+    stars, kept_jobs, dropped = {}, [], {"no limb darkening": 0, "in its own basis": 0}
+    t14_max = 0.0
+    for job in base_jobs:
+        tic = int(job["tic_id"])
+        segments = pd.read_parquet(root / "lightcurves" / f"tic{tic}_segments.parquet")
+        if any(tic in own.get(k, set()) for k in star_keys(segments, priority)):
+            dropped["in its own basis"] += 1
+            continue
+        try:
+            coefficients = model.coefficients(star_parameters(job["stellar"], ld_cfg))
+        except LimbDarkeningError:
+            dropped["no limb darkening"] += 1
+            continue
+        stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
+        t14_max = max(t14_max, _t14_max(stellar, detrend_cfg["window"]))
+        radius_cm = float(stellar["radius_rsun"]) * 6.957e10
+        density = float(stellar["mass_msun"]) * 1.98847e33 / (4.0 / 3.0 * np.pi * radius_cm**3)
+        time_btjd = pd.read_parquet(
+            root / "lightcurves" / f"tic{tic}_points.parquet", columns=["time_btjd"]
+        )["time_btjd"].to_numpy(dtype=float)
+        stars[tic] = Star(tic, time_btjd, density, (coefficients.u1, coefficients.u2))
+        kept_jobs.append(job)
+    jobs = build_jobs(kept_jobs, stars, cfg, min_gap_days(cfg, detrend_cfg, t14_max))
+    typer.echo(f"{len(stars)} stars, {len(jobs)} injection jobs; dropped {dropped}")
+    outcomes = run_jobs(
+        search_star, jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
+    )
+    failed = [o for o in outcomes if o["status"] != "done"]
+
+    (root / "injection_dropped.json").write_text(json.dumps(dropped, indent=2), encoding="utf-8")
+    _injection_report(root, jobs, cfg)
+    typer.echo(f"{len(outcomes)} jobs run now, {len(failed)} failed")
+    if failed:
+        raise typer.Exit(code=1)
 
 
 @app.command("retention-plan")
