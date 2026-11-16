@@ -70,6 +70,7 @@ REQUIRED: dict[str, dict[str, tuple[str, ...]]] = {
         "single": ("snr_threshold", "unpromoted_products", "unpromoted_far"),
         "duo": ("snr_threshold",),
         "uncotrended": ("duo_snr_threshold", "unpromoted_far"),
+        "aliases": ("product_depth_scale", "timing_z", "depth_tolerance"),
         "periodic": ("sde_threshold",),
         "veto": ("bin_days", "event_variants", "event_min_snr", "seed"),
         "cross_star": ("products", "bin_hours", "min_common_bins", "correlation"),

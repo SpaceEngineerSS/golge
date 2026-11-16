@@ -454,6 +454,66 @@ def masked_sector(
     return time, flux, cadence_days
 
 
+def scale_keys(lc: StarLightCurve, from_sector: int) -> np.ndarray:
+    """Return each cadence's depth-scale key: its product, "QLP S94+" for QLP from ``from_sector``.
+
+    QLP moved to TGLC-based photometry at Sector 94 (configs/products.toml
+    [qlp] tglc_photometry_from_sector); its depths differ from earlier QLP
+    (``configs/search.toml [aliases] product_depth_scale``).
+    """
+    keys = np.asarray(lc.product, dtype=object).astype(str)
+    late = (keys == "QLP") & (lc.sector >= from_sector)
+    keys = keys.astype(object)
+    keys[late] = "QLP S94+"
+    return keys
+
+
+def _scale_key(product: str, sector: int, from_sector: int) -> str:
+    return "QLP S94+" if product == "QLP" and int(sector) >= from_sector else product
+
+
+def own_product_coverage(
+    job: Mapping[str, Any], product: str, index: int, context: Mapping[str, Any]
+) -> dict[str, np.ndarray] | None:
+    """Return the duo events' own product's light curve at one trial duration, or None.
+
+    The star's light curve stitched with ``product`` first, kept where it is
+    that product, then put through the search's steps: the job's injections,
+    cleaning and cotrending, the search-pass detrend at the duration, and the
+    variant. None when it would add no sector the stitched curve lacks.
+    """
+    cache: dict[tuple[str, int], dict[str, np.ndarray] | None] = context["own_cache"]
+    if (product, index) in cache:
+        return cache[(product, index)]
+    detrend_cfg, search_cfg = context["detrend_cfg"], context["search_cfg"]
+    priority = [product, *[p for p in search_cfg["stitch"]["priority"] if p != product]]
+    alt = load_star(Path(job["lightcurve_dir"]), int(job["tic_id"]), priority)
+    if job.get("injections"):
+        from golge.validation.injection import apply_job_injections  # noqa: PLC0415
+
+        alt = apply_job_injections(alt, job)
+    stitched = context["product_by_sector"]
+    extra_sectors = {
+        s for s, p in alt.product_by_sector().items() if p == product and stitched.get(s) != product
+    }
+    result = None
+    if extra_sectors:
+        alt, masks, _ = prepare_light_curve(alt, job, detrend_cfg)
+        windows = windows_by_duration(
+            context["durations"], alt.product_by_sector(), detrend_cfg["window"]
+        )
+        flat = search_pass(alt, masks.good, windows)[index]
+        flux = apply_variant(alt, flat, context["variant"], context["seed"])
+        keep = np.asarray(alt.product, dtype=object).astype(str) == product
+        result = {
+            "time": alt.time[keep],
+            "flux": flux[keep],
+            "cadence_days": alt.cadence_s[keep] / SECONDS_PER_DAY,
+        }
+    cache[(product, index)] = result
+    return result
+
+
 def _duos(
     lc: StarLightCurve,
     detections: Sequence[Detection],
@@ -483,11 +543,18 @@ def _duos(
         found = (by_masked[pair.first], by_masked[pair.second])
         mean_duration = 0.5 * (found[0].search.duration_days + found[1].search.duration_days)
         index = int(np.argmin(np.abs(durations - mean_duration)))
-        coverage = {
+        # Cross-product epochs (configs/search.toml [aliases]): cadence and
+        # event depth-scale keys, and the events' own product where shared.
+        from_sector = int(context["qlp_tglc_from_sector"])
+        coverage: dict[str, Any] = {
             "time": lc.time,
             "flux": context["flux_by_duration"][index],
             "cadence_days": lc.cadence_s / SECONDS_PER_DAY,
+            "scale_key": context["scale_keys"],
         }
+        products = {found[0].search.product, found[1].search.product}
+        if len(products) == 1:
+            coverage["own"] = own_product_coverage(job, next(iter(products)), index, context)
         first, second = (
             {
                 **asdict(masked),
@@ -496,11 +563,16 @@ def _duos(
                 "depth": detection.search.depth,
                 "depth_err": detection.search.depth_err,
                 "duration_err_days": duration_err(masked, step),
+                "scale_key": _scale_key(masked.product, masked.sector, from_sector),
             }
             for masked, detection in ((pair.first, found[0]), (pair.second, found[1]))
         )
+        alias_cfg = {
+            **search_cfg["aliases"],
+            "cross_product_depth_frac": search_cfg["duo"]["cross_product_depth_frac"],
+        }
         aliases = enumerate_aliases(
-            (first, second), coverage, unconstrained, context["stellar"], search_cfg["aliases"]
+            (first, second), coverage, unconstrained, context["stellar"], alias_cfg
         )
         rows.append(_duo_row(pair, aliases, found, context["base"], context["width_factor"]))
     return rows
@@ -792,6 +864,15 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "flux_by_duration": flux_by_duration,
         "season_of": {s: i for i, group in enumerate(season_list) for s in group},
         "width_factor": width_factor,
+        "detrend_cfg": detrend_cfg,
+        "variant": variant,
+        "seed": seed,
+        "product_by_sector": lc.product_by_sector(),
+        "qlp_tglc_from_sector": int(load_config("products")["qlp"]["tglc_photometry_from_sector"]),
+        "scale_keys": scale_keys(
+            lc, int(load_config("products")["qlp"]["tglc_photometry_from_sector"])
+        ),
+        "own_cache": {},
         **cotrend_context,
     }
     periodic = _periodic(lc, periodic_flux, season_list, context)

@@ -49,6 +49,9 @@ def test_threads_of_one_process_share_the_same_limit(tmp_path: Path) -> None:
     peak, acquired = _max_concurrent(tmp_path / "runs" / SLOTS_LOG)
     assert acquired == 8
     assert peak <= 3
+    # No audit line is lost to concurrent appends (one release per acquire).
+    lines = (tmp_path / "runs" / SLOTS_LOG).read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 16
 
 
 def test_a_slot_of_a_killed_process_is_free_again(tmp_path: Path) -> None:

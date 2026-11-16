@@ -227,6 +227,33 @@ scan_step_fraction = 0.05
 depth_tolerance = 0.25
 prune_min_coverage = 0.7
 prune_n_sigma = 3.0
+# Cross-product epochs (operator decision 2026-11-16, pre-registered before
+# any gate search; benchmark host 85, docs/reports/p3-host85-development-case.md).
+# Products measure different depths for the same transit, and pruning used to
+# compare an epoch in one product with events measured in another with no
+# allowance (the duo test has [duo] cross_product_depth_frac). Now
+# (golge.search.aliases):
+# - when both events are in one product and that product's own light curve
+#   covers the epoch, the epoch is tested on it, unscaled;
+# - otherwise the required depth is the events' depth carried to the epoch's
+#   product: each event depth over its product's scale below, times the
+#   epoch product's scale; and when the products differ, the duo test's
+#   cross-product term (cross_product_depth_frac x depth) joins the box sigma
+#   in quadrature.
+# Scales relative to TESS-SPOC PDCSAP, measured on development data only
+# (pilot and benchmark; scripts/p3_product_depths.py, product_depths.json,
+# 2026-11-16; median ratio, 95 % star-bootstrap interval):
+# - QLP Sectors < 94 (FIPHOT): same transit 1.014 (0.990-1.022, 169 transits,
+#   88 stars); no offset, 1.0;
+# - QLP Sectors >= 94 (TGLC-based photometry): 0.748 (0.692-0.885, 6 transits,
+#   4 stars, all four below 1; against the same stars' earlier QLP 0.752,
+#   0.666-0.891, where earlier QLP against its own other sectors gives 0.997
+#   with single-transit spread 0.85-1.19);
+# - TGLC aperture_flux: same transit 1.164 (1.141-1.193, 66 transits, 66 stars).
+# Pruning takes the end of each interval that lowers the expected depth (QLP
+# S94+ 0.692, TGLC 1.141), so a true transit is never expected deeper than
+# measured: an uncertain scale can cost pruning power, not the true alias.
+product_depth_scale = { "TESS-SPOC" = 1.0, QLP = 1.0, "QLP S94+" = 0.692, TGLC = 1.141 }
 
 [background_flag]
 # Vetting flag on TCEs (golge.vetting.background): an event whose duration

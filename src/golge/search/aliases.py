@@ -18,9 +18,20 @@ Surviving aliases are weighted by how well the observed duration matches the
 duration expected from the stellar density (Seager & Mallen-Ornelas 2003;
 the method of Osborn et al. 2016) times the geometric transit probability,
 which scales as P^(-2/3).
+
+Cross-product epochs (operator decision 2026-11-16, before any gate search;
+``configs/search.toml [aliases]``). Products measure different depths for
+the same transit (``scripts/p3_product_depths.py``). The required depth at
+an epoch is the events' depth carried to the epoch's product with
+``product_depth_scale`` (each depth over its product's scale, times the
+epoch product's scale), and when that product differs from the events' the
+duo test's cross-product term (``[duo] cross_product_depth_frac`` times the
+depth) joins the box's sigma in quadrature. When the events share one product
+and that product's own light curve covers the epoch, the epoch is tested on
+it instead, with neither term.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -96,11 +107,14 @@ def _epoch_test(  # noqa: PLR0913 - one epoch of one alias, and the residual's r
     cfg: Mapping[str, Any],
     *,
     cumulative: np.ndarray | None = None,
+    extra_sigma: float = 0.0,
 ) -> str:
     """Classify one predicted epoch as "prunes", "allows", "partial" or "none".
 
     ``cumulative`` is ``cumulative_sum`` of the residual, shared by all the
     epochs of a duo instead of recomputed for each (profile, 2026-11-04).
+    ``extra_sigma`` (depth units) joins the box sigma in quadrature: the
+    cross-product depth term.
     """
     t_good, residual, cadence = data
     centre, sigma_m = epoch
@@ -118,13 +132,16 @@ def _epoch_test(  # noqa: PLR0913 - one epoch of one alias, and the residual's r
     centres = np.arange(centre - half, centre + half + step / 2, step)
     mean, count = box_statistics(t_good, residual, centres, duration, cumulative)
     sigma_w, sigma_r = noise
-    sigma = np.sqrt(sigma_w**2 / np.maximum(count, 1) + sigma_r**2)
+    sigma = np.sqrt(sigma_w**2 / np.maximum(count, 1) + sigma_r**2 + extra_sigma**2)
     usable = count * step_days / duration >= float(cfg["prune_min_coverage"])
     if not usable.any():
         return "partial"
     reach = -mean[usable] + float(cfg["prune_n_sigma"]) * sigma[usable]
     needed = (1.0 - float(cfg["depth_tolerance"])) * depth
     return "allows" if bool(np.any(reach >= needed)) else "prunes"
+
+
+EpochRule = Callable[[float, float], tuple[str, float, float] | None]
 
 
 def epoch_outcomes(  # noqa: PLR0913 - one alias, and the residual's running sum
@@ -135,6 +152,7 @@ def epoch_outcomes(  # noqa: PLR0913 - one alias, and the residual's running sum
     cfg: Mapping[str, Any],
     *,
     cumulative: np.ndarray | None = None,
+    rule: EpochRule | None = None,
 ) -> list[tuple[int, float, float, str]]:
     """Return (m, t_m, sigma_m, outcome) for every predicted epoch of alias n.
 
@@ -142,7 +160,10 @@ def epoch_outcomes(  # noqa: PLR0913 - one alias, and the residual's running sum
 
     ``outcome`` is "prunes", "allows", "partial" or "none" (``_epoch_test``).
     Epochs span the data and one period beyond each end; m = 0 and m = n are
-    the events themselves and are left out.
+    the events themselves and are left out. ``rule(t_m, sigma_m)``, when
+    given, decides an epoch itself (the cross-product rule of
+    ``enumerate_aliases``) and returns (outcome, depth, extra sigma), or None
+    to test it as here.
     """
     t_good = data[0]
     (t1, t2), sigmas = timing
@@ -157,17 +178,98 @@ def epoch_outcomes(  # noqa: PLR0913 - one alias, and the residual's running sum
     event, noise = event_noise
     if cumulative is None:
         cumulative = cumulative_sum(data[1])
-    return [
-        (
-            int(m),
-            float(t1 + m * period),
-            float(sm),
-            _epoch_test(
-                data, (t1 + m * period, float(sm)), event, noise, cfg, cumulative=cumulative
-            ),
+    out = []
+    for m, sm in zip(ms, sigma_m, strict=True):
+        centre = float(t1 + m * period)
+        decided = rule(centre, float(sm)) if rule is not None else None
+        outcome = (
+            decided[0]
+            if decided is not None
+            else _epoch_test(data, (centre, float(sm)), event, noise, cfg, cumulative=cumulative)
         )
-        for m, sm in zip(ms, sigma_m, strict=True)
-    ]
+        out.append((int(m), centre, float(sm), outcome))
+    return out
+
+
+def _noise_of(time: np.ndarray, residual: np.ndarray, duration: float) -> tuple[float, float]:
+    sigma_w = float(robust_sigma(residual)) if residual.size else float("nan")
+    sigma_r = red_noise(time, residual, duration, sigma_w) if residual.size else 0.0
+    return sigma_w, float(sigma_r) if np.isfinite(sigma_r) else 0.0
+
+
+def _cross_product_rule(
+    events: tuple[Mapping[str, Any], Mapping[str, Any]],
+    coverage: Mapping[str, Any],
+    duration_noise: tuple[float, tuple[float, float]],
+    cfg: Mapping[str, Any],
+) -> EpochRule | None:
+    """Return the per-epoch rule for products (module docstring), or None without product labels.
+
+    ``coverage["scale_key"]`` labels each cadence with its depth-scale key
+    (``product_depth_scale``), each event carries its own ``scale_key``, and
+    ``coverage["own"]`` (optional) is the events' product's own light curve
+    (time, flux, cadence_days) where they share one product.
+    """
+    scale = cfg.get("product_depth_scale")
+    labels = coverage.get("scale_key")
+    keys = [e.get("scale_key") for e in events]
+    if scale is None or labels is None or any(k is None for k in keys):
+        return None
+    duration, noise = duration_noise
+    reference = 0.5 * sum(
+        float(e["depth"]) / float(scale[str(k)]) for e, k in zip(events, keys, strict=True)
+    )
+    event_keys = {str(k) for k in keys}
+    finite = np.isfinite(coverage["flux"])
+    t_good = coverage["time"][finite]
+    data = (t_good, coverage["flux"][finite] - 1.0, coverage["cadence_days"][finite])
+    running = cumulative_sum(data[1])
+    good_labels = np.asarray(labels, dtype=object)[finite]
+    frac = float(cfg["cross_product_depth_frac"])
+    own = coverage.get("own")
+    own_test = None
+    if own is not None and len(event_keys) == 1:
+        ok = np.isfinite(own["flux"])
+        own_data = (own["time"][ok], own["flux"][ok] - 1.0, own["cadence_days"][ok])
+        own_noise = _noise_of(own_data[0], own_data[1], duration)
+        own_running = cumulative_sum(own_data[1])
+        own_depth = reference * float(scale[next(iter(event_keys))])
+
+        def own_test(centre: float, sigma_m: float) -> str:
+            return _epoch_test(
+                own_data,
+                (centre, sigma_m),
+                (duration, own_depth),
+                own_noise,
+                cfg,
+                cumulative=own_running,
+            )
+
+    def rule(centre: float, sigma_m: float) -> tuple[str, float, float] | None:
+        if own_test is not None:
+            outcome = own_test(centre, sigma_m)
+            if outcome in ("prunes", "allows"):
+                return outcome, own_depth, 0.0
+        half = float(cfg["timing_z"]) * sigma_m + duration / 2
+        window = (t_good >= centre - half) & (t_good <= centre + half)
+        if not window.any():
+            return None
+        values, counts = np.unique(good_labels[window].astype(str), return_counts=True)
+        key = str(values[int(np.argmax(counts))])
+        depth = reference * float(scale[key])
+        extra = 0.0 if key in event_keys else frac * depth
+        outcome = _epoch_test(
+            data,
+            (centre, sigma_m),
+            (duration, depth),
+            noise,
+            cfg,
+            cumulative=running,
+            extra_sigma=extra,
+        )
+        return outcome, depth, extra
+
+    return rule
 
 
 def enumerate_aliases(
@@ -211,6 +313,7 @@ def enumerate_aliases(
     sigma_w = float(robust_sigma(residual)) if residual.size else float("nan")
     sigma_r = red_noise(t_good, residual, duration, sigma_w) if residual.size else 0.0
     noise = (sigma_w, float(sigma_r) if np.isfinite(sigma_r) else 0.0)
+    rule = _cross_product_rule((first_event, second_event), coverage, (duration, noise), cfg)
     n_max = int(np.floor(gap / float(cfg["p_min_days"])))
     out: list[Alias] = []
     data = (t_good, residual, cadence)
@@ -218,7 +321,13 @@ def enumerate_aliases(
     for n in range(1, n_max + 1):
         period = gap / n
         table = epoch_outcomes(
-            data, ((t1, t2), sigmas), n, ((duration, depth), noise), cfg, cumulative=running
+            data,
+            ((t1, t2), sigmas),
+            n,
+            ((duration, depth), noise),
+            cfg,
+            cumulative=running,
+            rule=rule,
         )
         epochs = np.array([row[1] for row in table])
         outcomes = [row[3] for row in table]

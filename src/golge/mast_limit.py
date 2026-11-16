@@ -15,6 +15,7 @@ Every acquire and release is appended to ``<data>/runs/mast_slots.log``
 import functools
 import os
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -57,13 +58,30 @@ else:
         fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
+_AUDIT_THREADS = threading.Lock()
+
+
 def _audit(data: Path, event: str, slot: int) -> None:
+    """Append one line to the audit log under a lock (thread lock, then OS file lock).
+
+    Appends from several handles are not atomic on Windows (the C runtime
+    seeks to the end, then writes), so unlocked writers can overwrite each
+    other's lines; the log would then lose acquisitions or releases.
+    """
     stamp = datetime.now(UTC).isoformat(timespec="milliseconds")
     line = f"{stamp} {event} pid={os.getpid()} slot={slot}\n"
     path = data / "runs" / SLOTS_LOG
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as log:
-        log.write(line)
+    guard = data / "locks" / "mast" / "audit.lock"
+    guard.parent.mkdir(parents=True, exist_ok=True)
+    with _AUDIT_THREADS, guard.open("a+b") as handle:
+        while not _try_lock(handle):
+            time.sleep(0.001)
+        try:
+            with path.open("a", encoding="utf-8") as log:
+                log.write(line)
+        finally:
+            _unlock(handle)
 
 
 @contextmanager
