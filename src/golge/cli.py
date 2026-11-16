@@ -2781,10 +2781,17 @@ def benchmark_command(
     score_only: Annotated[
         bool, typer.Option(help="Rescore the existing benchmark searches; no fetch or search.")
     ] = False,
+    search_only: Annotated[
+        bool,
+        typer.Option(help="Search the stored light curves again and score; no fetch (ADR 0006)."),
+    ] = False,
 ) -> None:
     """Search the Hawthorn et al. 2024 candidates and long-period TOIs, and score recovery."""
     if score_only:
         _rescore_benchmark()
+        return
+    if search_only:
+        _research_benchmark()
         return
     from astropy import units as u  # noqa: PLC0415
     from astropy.coordinates import SkyCoord  # noqa: PLC0415
@@ -2857,6 +2864,32 @@ def benchmark_command(
         attempt_id=CURRENT_RUN_ID.get(),
     )
     _score_benchmark(root, hawthorn, toi_frame, cfg)
+
+
+def _research_benchmark() -> None:
+    """Search the stored benchmark light curves again (current code and configuration) and score.
+
+    The star list and TOI list are those of the last full run; nothing is
+    fetched, so raw files deleted under ADR 0006 are not needed.
+    """
+    from golge.campaign.benchmark import hawthorn_targets  # noqa: PLC0415
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+
+    root = _benchmark_root()
+    record_run(root, "benchmark --search-only")
+    cfg = load_config("search")["benchmark"]
+    selection = pd.read_parquet(root / "selection.parquet")
+    pilot_veto = campaign_dir(load_config("selection")["sample"]["name"]) / "veto_intervals.parquet"
+    if pilot_veto.is_file():
+        shutil.copy2(pilot_veto, root / "veto_intervals.parquet")
+    jobs = search_jobs(root, selection, ["observed"])
+    run_jobs(
+        search_star, jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
+    )
+    previous = pd.read_parquet(root / "benchmark_results.parquet")
+    columns = ["tic_id", "toi", "period_days", "epoch_btjd", "duration_hours"]
+    tois = previous[previous["source"] == "toi"].drop_duplicates("tic_id")[columns]
+    _score_benchmark(root, hawthorn_targets(read_table("hawthorn2024")), tois, cfg)
 
 
 def _rescore_benchmark() -> None:
