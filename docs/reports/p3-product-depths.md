@@ -88,3 +88,17 @@ Tests (`tests/unit/test_cross_product_pruning.py`, synthetic):
 **Also noted (no change).**
 - **The duo consistency test.** It allows only 0.1 extra fractional depth between products. A true duo with one TESS-SPOC event and one QLP Sector 94+ event (ratio about 0.75), or with a TGLC event (about 1.16), may fail it and never form. That would lose a duo, not mis-prune one, which is the conservative direction for false alarms.
 - **TGLC aperture_flux reads about 16 % deeper than TESS-SPOC (66 stars).** TGLC is the faint-star product, so its depths, and radii from them, carry that bias until it is understood.
+
+## Alias development check after the rule (information only)
+
+The benchmark's stored light curves were searched again with the rule (`golge benchmark --search-only`, code `11c694e`, `scripts/p3_alias_xprod.sh`) and the alias check rerun. The earlier outputs are kept in `<data>/campaigns/benchmark/stages/p3_before_xprod`.
+
+| Host | Literature period (source) | Before: true alias, surviving | After: true alias, surviving | True alias pruned by |
+|---|---|---|---|---|
+| 85 | 75.125 d (TOI 5542.01), n = 5 | pruned, 1 of 18 | **survives**, 2 of 18 | Sector 103, then none |
+| 25 | 20.330 d (archive TOI-5153 b), n = 36 | survives, 13 of 36 | survives, 17 of 36 | – |
+| 25 | 20.911 d (TOI 5153.01), n = 35 | pruned, 13 of 36 | pruned, 17 of 36 | Sector 98 (3 epochs), unchanged |
+
+- Over all Hawthorn hosts with an independent period and a found duo, the true alias survives in 6 of 7 (5 of 7 before).
+- Surviving aliases rose from 109 to 119: the rule costs some pruning power, as expected.
+- For host 25, the TOI period (20.911 d) and the archive period (20.330 d) differ. The archive's alias survives. The TOI's is still pruned, by three Sector 98 epochs that the rule does not change.

@@ -47,3 +47,9 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Verified 00:09-00:20Z: peak 3 concurrent slots, no HTTP 429. MAST was failing (RemoteServiceError), so the bases chain reran after 30 min as designed.
 - 2026-11-16T00:20Z Chains run from frozen copies of their commits (`<data>/code/<commit>`). Gate fetch: 394 stars Gaia-matched through ARI, TGLC lists being checked. Bases: 364 CCD-sectors needed, 340 pending.
 - 2026-11-16T00:40Z Host 85 inspected (development case, nothing changed): `docs/reports/p3-host85-development-case.md`. The true alias is pruned at Sector 103 by depth, not timing. QLP from Sector 94 is about 25 % shallower than TESS-SPOC and early QLP (8.3k vs 11k ppm raw), the Sector 103 box measures 5.65k ppm, and the pruning compares it with the TESS-SPOC depth without a cross-product allowance.
+- 2026-11-16T01:55Z Operator: fix cross-product alias pruning before any gate search. No gate search has run (the run chain is still in r02 gate-fetch).
+  - Measured on development data (`docs/reports/p3-product-depths.md`): QLP < Sector 94 / TESS-SPOC 1.014 (0.990-1.022, 88 stars); QLP Sector 94+ / TESS-SPOC 0.748 (0.692-0.885, 4 stars); TGLC / TESS-SPOC 1.164 (1.141-1.193, 66 stars).
+  - `bcc736f` pre-registers the rule: own product first; scaled depth plus the duo test's cross-product term; scales at the interval ends that lower the expected depth.
+  - The same commit serializes the MAST audit log. Concurrent appends on Windows lost lines; the in-memory count confirmed the limit itself held at 3.
+  - Alias check after the rule (`11c694e`): host 85's true alias now survives (2 of 18); host 25 unchanged in kind (archive period survives, TOI period still pruned by Sector 98); true aliases kept 6 of 7 (from 5 of 7); surviving aliases 109 -> 119.
+  - QLP Sector 94+ dilution correction proposed, not applied (4 stars only).
