@@ -21,6 +21,7 @@ from typing import Annotated, Any, ParamSpec, TypeVar
 
 import numpy as np
 import pandas as pd
+import requests
 import typer
 
 from golge import __version__
@@ -56,7 +57,7 @@ from golge.data.tglc_lists import (
     target_list_url,
 )
 from golge.log import configure
-from golge.net import RetryPolicy
+from golge.net import EndpointError, RetryPolicy
 from golge.paths import (
     DataDirError,
     data_dir,
@@ -2220,7 +2221,14 @@ def _validation_fetch(root: Path) -> None:
         selection["gaia_dr2_id"] = id_column([gaia.get(int(t)) for t in selection["tic_id"]])
         selection.to_parquet(path, index=False)
     if "gaia_dr3_id" not in pd.read_parquet(path):
-        _match_gaia_at(root, None)
+        try:
+            _match_gaia_at(root, None)
+        except (OSError, requests.RequestException, EndpointError) as error:
+            # configs/catalogs.toml [gaia]: ARI Heidelberg is the documented
+            # fallback; Phase 1b found it identical to ESA on every column used
+            # (docs/reports/p1b-gaia-archives.md). The endpoint is recorded.
+            typer.echo(f"Gaia ESA archive failed ({type(error).__name__}); using gaia_ari")
+            _match_gaia_at(root, "gaia_ari")
     lists_path = root / "tglc_target_lists.parquet"
     if not lists_path.is_file():
         _tglc_lists_at(root)
