@@ -67,19 +67,28 @@ def point_sigma(lc: StarLightCurve, near: float, window_days: float) -> tuple[fl
 
 
 def promotion_threshold(
-    product: str, n_transits: int, search_cfg: Mapping[str, Any], cfg: Mapping[str, Any]
+    product: str,
+    n_transits: int,
+    search_cfg: Mapping[str, Any],
+    cfg: Mapping[str, Any],
+    *,
+    uncotrended: bool = False,
 ) -> float | None:
     """Return the SNR an object of this product needs to be promoted, or None if it cannot be.
 
     Products with promoted single events use their single-event threshold;
     products whose lone singles are not promoted (QLP) use their duo
     threshold, and only with at least ``qlp_min_transits`` covered transits.
+    ``uncotrended``: every covered transit lies in a sector left uncotrended,
+    so the uncotrended duo threshold applies (``use_uncotrended_threshold``).
     """
     single = search_cfg["single"]
     if product not in {str(p) for p in single["unpromoted_products"]}:
         return float(single["snr_threshold"][product])
     if n_transits < int(cfg["qlp_min_transits"]):
         return None
+    if uncotrended and bool(cfg.get("use_uncotrended_threshold", False)):
+        return float(search_cfg["uncotrended"]["duo_snr_threshold"][product])
     return float(search_cfg["duo"]["snr_threshold"][product])
 
 

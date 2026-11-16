@@ -120,11 +120,13 @@ def evaluate(
     return result
 
 
-def tree_hash(repo: Path, path: str) -> str:
+def tree_hash(repo: Path, path: str, git_dir: Path | None = None) -> str:
     """Return the git tree hash of ``path`` in ``repo``'s working tree (edits on disk count).
 
     ``git add`` into a temporary index, then ``git write-tree``, so the hash
     covers the files as they are on disk, not only the last commit.
+    ``git_dir``: the repository's .git when ``repo`` is a frozen copy of its
+    files (a detached chain runs from one; it has no .git of its own).
     """
     import os  # noqa: PLC0415
     import shutil  # noqa: PLC0415
@@ -140,15 +142,16 @@ def tree_hash(repo: Path, path: str) -> str:
         # GIT_INDEX_FILE) would point git at another repository; drop them all.
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env["GIT_INDEX_FILE"] = str(Path(tmp) / "index")
+        where = [] if git_dir is None else ["--git-dir", str(git_dir), "--work-tree", str(repo)]
         subprocess.run(  # noqa: S603 - fixed git arguments
-            [git, "add", "--all", "--", path],
+            [git, *where, "add", "--all", "--", path],
             cwd=repo,
             env=env,
             check=True,
             capture_output=True,
         )
         out = subprocess.run(  # noqa: S603 - fixed git arguments
-            [git, "write-tree", f"--prefix={path}/"],
+            [git, *where, "write-tree", f"--prefix={path}/"],
             cwd=repo,
             env=env,
             check=True,
@@ -158,12 +161,14 @@ def tree_hash(repo: Path, path: str) -> str:
     return out.stdout.strip()
 
 
-def state(repo: Path, config_hash: str, fold_sha256: str) -> dict[str, str]:
+def state(
+    repo: Path, config_hash: str, fold_sha256: str, git_dir: Path | None = None
+) -> dict[str, str]:
     """Return the state a gate record must match: config, code and fold hashes."""
     return {
         "config_hash": config_hash,
-        "src_tree": tree_hash(repo, "src"),
-        "configs_tree": tree_hash(repo, "configs"),
+        "src_tree": tree_hash(repo, "src", git_dir),
+        "configs_tree": tree_hash(repo, "configs", git_dir),
         "fold_sha256": fold_sha256,
     }
 

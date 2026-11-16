@@ -72,6 +72,20 @@ use_product_threshold = true
 # promoted, the QLP duo threshold, and only when our data hold at least two of
 # the object's predicted transits (fixed 2026-11-15, before the freeze).
 qlp_min_transits = 2
+# Fixed 2026-11-16, before any gate search (operator decision of that day,
+# item 3): a QLP object whose covered transits all fall in sectors left
+# uncotrended takes the uncotrended QLP duo threshold
+# (configs/search.toml [uncotrended]), as its events would in the search;
+# with any covered transit in a cotrended sector, the cotrended threshold.
+use_uncotrended_threshold = true
+# A predicted transit counts as covered when our data hold at least this
+# fraction of the points its duration would hold: the search's own minimum
+# coverage for a trial (configs/search.toml [single] min_coverage).
+epoch_min_coverage = 0.7
+# The per-point noise is measured within this many days of the predicted
+# transit: the biweight window cap (configs/detrend.toml [window] cap_days),
+# the scale over which the search's detrended noise is set.
+noise_window_days = 3.4
 
 [injection]
 # P3.2 injection-recovery grids (Phase 3 plan).
@@ -139,6 +153,19 @@ bias_max_sigma = 2.0
 # literature or event timing errors.
 min_duo_containment = 0.9
 parameters = ["period_days", "t0_btjd", "radius_ratio", "duration_days"]
+# Fixed 2026-11-16, before any gate search. A promoted TCE recovers an object
+# when one of its events lies within match_duration_fraction of the object's
+# (published) duration from a covered predicted transit: the injection
+# recovery rule ([injection] match_duration_fraction).
+match_duration_fraction = 0.5
+# A duo test case is contained when a surviving alias of its matched duo TCE
+# lies within this relative distance of the literature period: the
+# benchmark's period tolerance (configs/search.toml [benchmark]); adjacent
+# aliases P/n and P/(n+1) differ by 1/n, more than 0.01 for every n < 100.
+alias_period_rel_tolerance = 0.01
+# Coverage z-scores need a fit: archive-confirmed objects (component a) that
+# are recovered are fitted (batman with dynesty, [fit]); objects whose star
+# has no Teff or log g for limb darkening are not fitted and are counted.
 
 [limb_darkening]
 # Per-star quadratic limb darkening for injections and fits alike (operator,

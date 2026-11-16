@@ -5,6 +5,7 @@ sample is selected or frozen.
 """
 
 import json
+import shutil
 from dataclasses import asdict
 from pathlib import Path
 
@@ -348,3 +349,13 @@ def test_export_refuses_without_a_passing_gate_record(
     result = CliRunner().invoke(app, ["export-candidates"])
     assert result.exit_code == 3
     assert "refusing to export" in result.output
+
+
+def test_tree_hash_of_a_frozen_copy_uses_the_repository_git_dir(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    copy = tmp_path / "frozen"
+    shutil.copytree(repo / "src", copy / "src")
+    assert not (copy / ".git").exists()
+    assert gate.tree_hash(copy, "src", repo / ".git") == gate.tree_hash(repo, "src")
+    (copy / "src" / "a.txt").write_text("edited in the copy", encoding="utf-8")
+    assert gate.tree_hash(copy, "src", repo / ".git") != gate.tree_hash(repo, "src")

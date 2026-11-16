@@ -2574,6 +2574,168 @@ def injection_run_command() -> None:
         raise typer.Exit(code=1)
 
 
+def _gate_attempt(root: Path, fold: int, current: dict[str, str]) -> int:
+    """Log the attempt before any result is read; a rerun under the same state reuses it."""
+    from golge.validation.gate import log_attempt  # noqa: PLC0415
+
+    path = root / "gate_attempts.jsonl"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            earlier = json.loads(line)
+            if int(earlier["fold"]) == fold and earlier["state"] == current:
+                return int(earlier["attempt"])
+    return log_attempt(path, fold, current)
+
+
+def _gate_fit_jobs(
+    root: Path,
+    objects: list[tuple[dict[str, Any], dict[str, Any] | None]],
+    jobs: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], int]:
+    """Return fit jobs of recovered archive-confirmed objects, and how many lack limb darkening."""
+    from golge.catalog import claret  # noqa: PLC0415
+    from golge.validation.limb_darkening import (  # noqa: PLC0415
+        ClaretModel,
+        GridModel,
+        LimbDarkeningError,
+        fit_prior,
+        star_parameters,
+    )
+
+    cfg = load_config("validation")
+    ld_cfg = cfg["limb_darkening"]
+    model = ClaretModel(
+        GridModel(claret.load(ld_cfg)), GridModel(claret.load_phoenix(ld_cfg)), ld_cfg
+    )
+    by_tic = {int(j["tic_id"]): j for j in jobs}
+    out, no_ld = [], 0
+    for index, (row, matched) in enumerate(objects):
+        if row["component"] != "a" or matched is None:
+            continue
+        job = by_tic[int(row["tic_id"])]
+        try:
+            coefficients = model.coefficients(star_parameters(job["stellar"], ld_cfg))
+        except LimbDarkeningError:
+            no_ld += 1
+            continue
+        out.append(
+            {
+                **job,
+                "step": "gate-fit",
+                "variant": f"fit-{index:04d}",
+                "tce": matched,
+                "ld_prior": fit_prior(coefficients, ld_cfg),
+                "fit_cfg": dict(cfg["fit"]),
+                "fit_path": str(root / "fits" / f"object{index:04d}.json"),
+            }
+        )
+    return out, no_ld
+
+
+def _gate_z(
+    rows: pd.DataFrame, fit_jobs: list[dict[str, Any]], parameters: list[str]
+) -> tuple[dict[str, list[float]], int]:
+    """Return the z-scores per parameter of the fitted objects, and how many were fitted."""
+    from golge.validation.evaluate import z_rows  # noqa: PLC0415
+
+    z_by: dict[str, list[float]] = {p: [] for p in parameters}
+    n_fitted = 0
+    for job in fit_jobs:
+        fit = json.loads(Path(job["fit_path"]).read_text(encoding="utf-8"))
+        if fit["status"] != "fitted":
+            continue
+        n_fitted += 1
+        index = int(str(job["variant"]).split("-")[1])
+        literature = {str(k): v for k, v in rows.iloc[index].to_dict().items()}
+        for name, value in z_rows(literature, fit).items():
+            z_by.setdefault(name, []).append(value)
+    return z_by, n_fitted
+
+
+@app.command("gate-evaluate")
+@locked(_gate_root)
+def gate_evaluate_command(
+    *, fold: Annotated[int, typer.Option(help="Frozen fold index (0 is the first attempt).")] = 0
+) -> None:
+    """Compute the validation gate on one fold (P3.3), only once every fold star is searched.
+
+    Refuses (exit 4) while any star of the fold lacks its search; no partial
+    statistic is computed or written. The attempt is logged before any TCE
+    is read. Writes the object table, the fits, ``gate_record.json`` and the
+    report, with the detection statistic split by QLP cotrending category
+    (information only).
+    """
+    from golge.config import configs_dir  # noqa: PLC0415
+    from golge.search.stitch import load_star  # noqa: PLC0415
+    from golge.validation import gate  # noqa: PLC0415
+    from golge.validation.gate_run import fit_job, object_row, split_statistics  # noqa: PLC0415
+
+    root = _gate_root()
+    rows = _frozen_fold(fold)
+    jobs, _ = _validation_jobs(root)
+    out_dir = root / "search" / "observed"
+    tics = sorted({int(t) for t in rows["tic_id"]})
+    missing = [t for t in tics if not (out_dir / f"tic{t}_summary.json").is_file()]
+    if missing or not jobs:
+        typer.echo(
+            f"{len(missing)} of {len(tics)} fold {fold} stars not searched yet; "
+            "no gate statistic computed"
+        )
+        raise typer.Exit(code=4)
+    record_run(root, f"gate-evaluate --fold {fold}")
+    repo = configs_dir().parent
+    git_dir = os.environ.get("GOLGE_GIT_DIR")
+    fold_sha = str(load_config("validation")["folds"]["fold_sha256"][fold])
+    current = gate.state(
+        repo, str(jobs[0]["config_hash"]), fold_sha, Path(git_dir) if git_dir else None
+    )
+    attempt = _gate_attempt(root, fold, current)
+    typer.echo(f"attempt {attempt} on fold {fold} logged; reading results")
+    search_cfg, cfg = load_config("search"), load_config("validation")
+    priority = list(search_cfg["stitch"]["priority"])
+    objects = []
+    for obj in rows.to_dict("records"):
+        tic = int(obj["tic_id"])
+        lc = load_star(root / "lightcurves", tic, priority)
+        tces_path = out_dir / f"tic{tic}_tces.parquet"
+        tces = pd.read_parquet(tces_path) if tces_path.is_file() else pd.DataFrame()
+        summary = json.loads((out_dir / f"tic{tic}_summary.json").read_text(encoding="utf-8"))
+        objects.append(
+            object_row({str(k): v for k, v in obj.items()}, lc, tces, summary, (search_cfg, cfg))
+        )
+    table = pd.DataFrame([r for r, _ in objects])
+    table.to_parquet(root / f"gate_fold{fold}_objects.parquet", index=False)
+    fit_jobs, no_ld = _gate_fit_jobs(root, objects, jobs)
+    outcomes = run_jobs(
+        fit_job, fit_jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
+    )
+    z_by, n_fitted = _gate_z(rows, fit_jobs, list(cfg["gate"]["parameters"]))
+    detectable = table[table["expected_detectable"].astype(bool)]
+    result = gate.evaluate(
+        list(detectable["recovered"].astype(bool)),
+        {p: pd.Series(v, dtype=float) for p, v in z_by.items()},
+        list(table[table["duo_case"].astype(bool)]["duo_contained"].astype(bool)),
+        cfg["gate"],
+    )
+    result["split_by_qlp_cotrending_information_only"] = split_statistics(
+        table, gate.detection, cfg["gate"]
+    )
+    result["counts"] = {
+        "objects": len(table),
+        "expected_detectable": len(detectable),
+        "fit_jobs": len(fit_jobs),
+        "fitted": n_fitted,
+        "fit_failures": sum(o["status"] != "done" for o in outcomes),
+        "no_limb_darkening": no_ld,
+        "duo_cases": int(table["duo_case"].astype(bool).sum()),
+    }
+    gate.write_record(root / "gate_record.json", current, fold, attempt, result)
+    (root / f"gate_fold{fold}_report.json").write_text(
+        json.dumps(result, indent=2, default=float), encoding="utf-8"
+    )
+    typer.echo(json.dumps({"passed": result["passed"], **result["counts"]}, indent=2))
+
+
 @app.command("retention-plan")
 def retention_plan_command() -> None:
     """Write the raw-file manifest and a deletion list (ADR 0006); delete nothing.

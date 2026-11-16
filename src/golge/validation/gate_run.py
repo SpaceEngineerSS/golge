@@ -1,0 +1,241 @@
+"""Gate evaluation of one frozen fold (Phase 3 plan P3.3): objects, fits, statistics.
+
+Run only once every star of the fold is searched (``golge gate-evaluate``);
+no statistic is computed from part of a fold. Per object, from the
+published ephemeris and our light curve and TCEs (``golge.validation.evaluate``):
+the covered transits, the expected single-transit SNR against the promotion
+threshold of its product (uncotrended QLP sectors take the uncotrended
+threshold), the matching promoted TCE, and for duo test cases whether the
+literature period survives in the TCE's aliases. Archive-confirmed objects
+that are recovered are fitted (``fit_job``), giving the coverage z-scores.
+Each object also gets its QLP cotrending category, for the split the
+operator asked for (information only).
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from golge.config import load_config
+from golge.search.stitch import StarLightCurve
+from golge.validation import evaluate
+
+HOURS_PER_DAY = 24.0
+
+
+def epoch_sectors(lc: StarLightCurve, epochs: Sequence[float]) -> list[int]:
+    """Return the sector of the cadence nearest each epoch."""
+    return [int(lc.sector[int(np.argmin(np.abs(lc.time - e)))]) for e in epochs]
+
+
+def qlp_category(
+    lc: StarLightCurve, sectors: Sequence[int], uncotrended: Sequence[int], products: Sequence[str]
+) -> str:
+    """Return "no QLP", "QLP cotrended", "QLP uncotrended" or "QLP mixed" for covered sectors."""
+    by_sector = lc.product_by_sector()
+    qlp = [s for s in sectors if by_sector.get(int(s)) in products]
+    if not qlp:
+        return "no QLP"
+    left = [s for s in qlp if int(s) in {int(u) for u in uncotrended}]
+    if not left:
+        return "QLP cotrended"
+    return "QLP uncotrended" if len(left) == len(qlp) else "QLP mixed"
+
+
+def object_row(
+    obj: Mapping[str, Any],
+    lc: StarLightCurve,
+    tces: pd.DataFrame,
+    summary: Mapping[str, Any],
+    cfgs: tuple[Mapping[str, Any], Mapping[str, Any]],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Return one object's gate row (no fit) and its matched TCE row, if any."""
+    search_cfg, cfg = cfgs
+    expected_cfg, gate_cfg = cfg["expected_snr"], cfg["gate"]
+    duration = float(obj["duration_hours"]) / HOURS_PER_DAY
+    epochs = evaluate.covered_epochs(
+        lc,
+        float(obj["t0_btjd"]),
+        float(obj["period_days"]),
+        duration,
+        float(expected_cfg["epoch_min_coverage"]),
+    )
+    sectors = epoch_sectors(lc, epochs)
+    by_sector = lc.product_by_sector()
+    products = [by_sector[s] for s in sectors]
+    product = max(set(products), key=products.count) if products else None
+    uncotrended = [int(s) for s in summary.get("uncotrended_sectors", [])]
+    cotrend_products = [str(p) for p in load_config("cotrend")["apply"]["products"]]
+    category = qlp_category(lc, sectors, uncotrended, cotrend_products)
+    sigmas = [evaluate.point_sigma(lc, e, float(expected_cfg["noise_window_days"])) for e in epochs]
+    finite = [(s, c) for s, c in sigmas if np.isfinite(s) and s > 0]
+    snr = float("nan")
+    if finite and np.isfinite(float(obj["depth"])) and np.isfinite(duration):
+        sigma = float(np.median([s for s, _ in finite]))
+        cadence = float(np.median([c for _, c in finite]))
+        snr = evaluate.expected_snr(float(obj["depth"]), duration, sigma, cadence)
+    threshold = (
+        evaluate.promotion_threshold(
+            product,
+            len(epochs),
+            search_cfg,
+            expected_cfg,
+            uncotrended=category == "QLP uncotrended",
+        )
+        if product is not None
+        else None
+    )
+    detectable = bool(epochs) and threshold is not None and np.isfinite(snr) and snr >= threshold
+    matched = evaluate.match(epochs, tces, duration, float(gate_cfg["match_duration_fraction"]))
+    contained = bool(
+        obj.get("duo_case")
+        and matched is not None
+        and str(matched["kind"]) == "duo"
+        and evaluate.alias_contains(
+            matched, float(obj["period_days"]), float(gate_cfg["alias_period_rel_tolerance"])
+        )
+    )
+    row = {
+        "tic_id": int(obj["tic_id"]),
+        "name": str(obj["name"]),
+        "component": str(obj["component"]),
+        "duo_case": bool(obj.get("duo_case")),
+        "n_covered": len(epochs),
+        "covered_sectors": sectors,
+        "product": product,
+        "qlp_category": category,
+        "expected_snr": snr,
+        "threshold": threshold,
+        "expected_detectable": detectable,
+        "recovered": matched is not None,
+        "matched_tce": None if matched is None else str(matched.get("tce_id")),
+        "matched_kind": None if matched is None else str(matched["kind"]),
+        "duo_contained": contained,
+    }
+    return row, matched
+
+
+def fit_events(tce: Mapping[str, Any], time: np.ndarray) -> list[float]:
+    """Return the event mid-times of a TCE within the data (periodic: every epoch)."""
+    if str(tce["kind"]) == "periodic":
+        period, t0 = float(tce["period_days"]), float(tce["t0_btjd"])
+        first = int(np.ceil((time.min() - t0) / period))
+        last = int(np.floor((time.max() - t0) / period))
+        return [t0 + n * period for n in range(first, last + 1)]
+    events = [float(tce["t0_btjd"])]
+    second = tce.get("t0_2_btjd")
+    if second is not None and np.isfinite(float(second)):
+        events.append(float(second))
+    return events
+
+
+def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
+    """Fit one recovered archive-confirmed object's TCE and write its fit (P3.3, decision Q2).
+
+    The data are the search's masked-pass flux around each event (the event
+    excluded from the detrending and cotrending fits), within two durations
+    of it, with the light curve's per-point errors. ``job`` is the star's
+    search job plus ``tce`` (the matched row), ``ld_prior``, ``fit_cfg`` and
+    ``fit_path``.
+    """
+    import json  # noqa: PLC0415
+
+    from golge.config import load_config  # noqa: PLC0415
+    from golge.detrend.window import windows_by_duration  # noqa: PLC0415
+    from golge.search import single  # noqa: PLC0415
+    from golge.search.pipeline import (  # noqa: PLC0415
+        _t14_max,
+        masked_sector,
+        prepare_light_curve,
+        search_pass,
+        stellar_parameters,
+    )
+    from golge.search.stitch import load_star  # noqa: PLC0415
+    from golge.validation.fits import Start, fit_transit  # noqa: PLC0415
+
+    detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
+    tce = job["tce"]
+    lc = load_star(
+        Path(job["lightcurve_dir"]), int(job["tic_id"]), search_cfg["stitch"]["priority"]
+    )
+    stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
+    lc, masks, extra = prepare_light_curve(lc, job, detrend_cfg)
+    durations = single.duration_grid(search_cfg["single"], _t14_max(stellar, detrend_cfg["window"]))
+    duration = float(tce["duration_days"])
+    index = int(np.argmin(np.abs(np.asarray(durations) - duration)))
+    windows = windows_by_duration(durations, lc.product_by_sector(), detrend_cfg["window"])
+    flat = search_pass(lc, masks.good, windows)[index]
+    context = {"masked_cfg": detrend_cfg["masked"], **extra}
+    pieces = []
+    for t0 in fit_events(tce, lc.time):
+        sector = int(lc.sector[int(np.argmin(np.abs(lc.time - t0)))])
+        if sector not in windows:
+            continue
+        event = single.SingleEvent(
+            t0_btjd=t0,
+            duration_days=duration,
+            depth=float(tce.get("depth", np.nan)),
+            depth_err=float("nan"),
+            snr=float("nan"),
+            coverage=float("nan"),
+            n_points=0,
+            sector=sector,
+            product=lc.product_by_sector()[sector],
+            sigma_w=float("nan"),
+            sigma_r=float("nan"),
+            window_days=float(windows[sector][index]),
+        )
+        time, flux, _ = masked_sector(lc, masks.good, (flat, flat), event, context)
+        err = lc.flux_err[lc.sector == sector]
+        keep = (np.abs(time - t0) < 2.0 * duration) & np.isfinite(flux) & np.isfinite(err)
+        pieces.append((time[keep], flux[keep], err[keep]))
+    out: dict[str, Any] = {"tic_id": int(job["tic_id"]), "tce_id": str(tce.get("tce_id"))}
+    if not pieces or sum(p[0].size for p in pieces) < 10:  # noqa: PLR2004 - too few points to fit
+        out["status"] = "no data around the events"
+    else:
+        data = tuple(np.concatenate([p[i] for p in pieces]) for i in range(3))
+        start = Start(
+            kind=str(tce["kind"]),
+            t0=float(tce["t0_btjd"]),
+            t14=duration,
+            depth=float(tce.get("depth", np.nan)),
+            period=float(tce["period_days"]) if str(tce["kind"]) == "periodic" else None,
+            period_err=float(tce.get("period_err_days", np.nan))
+            if str(tce["kind"]) == "periodic"
+            else None,
+            t0_2=float(tce["t0_2_btjd"]) if str(tce["kind"]) == "duo" else None,
+        )
+        result = fit_transit(data, start, job["ld_prior"], job["fit_cfg"])  # type: ignore[arg-type]
+        out.update(
+            {
+                "status": "fitted",
+                "kind": result.kind,
+                "values": dict(result.values),
+                "errors": result.errors,
+                "log_evidence": result.log_evidence,
+                "n_samples": result.n_samples,
+                "n_points": int(data[0].size),
+            }
+        )
+    Path(job["fit_path"]).parent.mkdir(parents=True, exist_ok=True)
+    Path(job["fit_path"]).write_text(json.dumps(out, indent=2, default=float), encoding="utf-8")
+    return {"tic_id": int(job["tic_id"]), "status": out["status"]}
+
+
+def split_statistics(
+    rows: pd.DataFrame,
+    statistic: Callable[[list[bool], Mapping[str, Any]], dict[str, Any]],
+    cfg: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return the detection statistic per QLP cotrending category (information only)."""
+    out = {}
+    for category, group in rows.groupby("qlp_category", sort=True):
+        detectable = group[group["expected_detectable"].astype(bool)]
+        out[str(category)] = {
+            "n_objects": len(group),
+            "detection": statistic(list(detectable["recovered"].astype(bool)), cfg),
+        }
+    return out

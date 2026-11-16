@@ -121,3 +121,9 @@ def test_z_rows_propagate_the_mid_time_and_skip_ttv_objects() -> None:
     assert z["radius_ratio"] == pytest.approx(0.001 / np.hypot(0.001, 0.001))
     assert "period_days" not in z
     assert "t0_btjd" not in evaluate.z_rows({**obj, "ttv_flag": True}, fit)
+
+
+def test_uncotrended_qlp_objects_take_the_uncotrended_duo_threshold() -> None:
+    assert evaluate.promotion_threshold("QLP", 2, SEARCH, EXPECTED, uncotrended=True) == 34.0
+    assert evaluate.promotion_threshold("QLP", 2, SEARCH, EXPECTED, uncotrended=False) == 14.2
+    assert evaluate.promotion_threshold("TGLC", 1, SEARCH, EXPECTED, uncotrended=True) == 30.4
