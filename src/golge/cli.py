@@ -2363,6 +2363,99 @@ def injection_select_command() -> None:
     )
 
 
+def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
+    """Return the search jobs of a validation campaign's ready stars and every star's status.
+
+    Ready: fetched, and every QLP CCD-sector it is searched in decided
+    (``golge.validation.run``). The pilot's veto intervals apply, as for the
+    benchmark (they mark bad times per CCD, calibrated on the pilot). Each
+    job reads the campaign's own copy of the bases, and its hash covers the
+    search configuration, the veto intervals and its own bases.
+    """
+    from golge.config import search_config_hash  # noqa: PLC0415
+    from golge.validation.run import bases_tag, readiness, stage_bases, star_keys  # noqa: PLC0415
+
+    priority = list(load_config("search")["stitch"]["priority"])
+    apply_cfg = load_config("cotrend")["apply"]
+    source = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
+    decided = [_gate_bases_root(), _adopt_root()]
+    pilot_veto = campaign_dir(load_config("selection")["sample"]["name"]) / "veto_intervals.parquet"
+    veto = root / "veto_intervals.parquet"
+    if pilot_veto.is_file() and not veto.is_file():
+        shutil.copy2(pilot_veto, veto)
+    selected = _selected(root)
+    rows, keys_of = [], {}
+    for tic in (int(t) for t in selected["tic_id"]):
+        path = root / "lightcurves" / f"tic{tic}_segments.parquet"
+        if not path.is_file():
+            rows.append({"tic_id": tic, "state": "not fetched", "keys": "{}"})
+            continue
+        keys = star_keys(pd.read_parquet(path), priority)
+        ready, states = readiness(keys, source, decided)
+        rows.append(
+            {"tic_id": tic, "state": "ready" if ready else "waiting", "keys": json.dumps(states)}
+        )
+        if ready:
+            keys_of[tic] = keys
+    stage_bases([k for keys in keys_of.values() for k in keys], source, root / "bases")
+    jobs = search_jobs(root, selected[selected["tic_id"].astype(int).isin(keys_of)], ["observed"])
+    base = search_config_hash()
+    if veto.is_file():
+        veto_sha = hashlib.sha256(veto.read_bytes()).hexdigest()
+        base = hashlib.sha256(f"{base}|veto:{veto_sha}".encode()).hexdigest()
+    switch = {
+        "enabled": bool(apply_cfg["enabled"]),
+        "products": list(apply_cfg["products"]),
+        "bases_path": str(root / "bases"),
+    }
+    # One hash per run (golge.campaign.runner): configuration, veto and the
+    # per-star bases rule; each star's own bases are fixed once it is ready
+    # (a basis is never rewritten) and travel as its bases_tag, which the
+    # search writes into the star's summary.
+    digest = hashlib.sha256(f"{base}|bases:per-star (golge.validation.run)".encode()).hexdigest()
+    for job in jobs:
+        job["config_hash"] = digest
+        job["bases_tag"] = bases_tag(keys_of[int(job["tic_id"])], root / "bases")
+        job["cotrend_apply"] = switch
+    return jobs, pd.DataFrame(rows)
+
+
+def _validation_search(root: Path) -> None:
+    """Search every ready star of a validation campaign not yet searched (resumable)."""
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+
+    jobs, states = _validation_jobs(root)
+    states.to_parquet(root / "search_status.parquet", index=False)
+    outcomes = run_jobs(
+        search_star, jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
+    )
+    failed = [o for o in outcomes if o["status"] != "done"]
+    counts = states["state"].value_counts().to_dict()
+    typer.echo(
+        f"stars: {counts}; {len(jobs)} ready jobs, {len(outcomes)} run now, {len(failed)} failed"
+    )
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@app.command("gate-search")
+@locked(_gate_root)
+def gate_search_command() -> None:
+    """Search the gate stars whose QLP CCD-sectors are decided (P3.3); no statistic is computed."""
+    root = _gate_root()
+    record_run(root, "gate-search")
+    _validation_search(root)
+
+
+@app.command("injection-search")
+@locked(_injection_root)
+def injection_search_command() -> None:
+    """Search the injection stars' observed light curves once their CCD-sectors are decided."""
+    root = _injection_root()
+    record_run(root, "injection-search")
+    _validation_search(root)
+
+
 @app.command("retention-plan")
 def retention_plan_command() -> None:
     """Write the raw-file manifest and a deletion list (ADR 0006); delete nothing.

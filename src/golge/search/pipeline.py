@@ -822,6 +822,9 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
         "variant": variant,
         "config_hash": digest,
         "run_id": job.get("run_id"),
+        # The sha256 of the star's own bases, when its job carries one (gate
+        # and injection searches, golge.validation.run).
+        "bases_tag": job.get("bases_tag"),
         "t14_max_days": t14_max,
         "n_durations": len(durations),
         "n_distinct_windows": len({(s, w) for s, ws in windows.items() for w in ws}),
