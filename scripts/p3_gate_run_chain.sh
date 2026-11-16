@@ -23,7 +23,7 @@ if [ -z "${GOLGE_FROZEN:-}" ]; then
     if [ ! -d "$snap" ]; then
         mkdir -p "$snap.partial" && git -C "$repo" archive HEAD | tar -x -C "$snap.partial"             && mv "$snap.partial" "$snap"
     fi
-    GOLGE_FROZEN=1 GOLGE_VENV="$repo/.venv" exec bash "$snap/scripts/$(basename "$0")"
+    GOLGE_FROZEN=1 GOLGE_VENV="$repo/.venv" GOLGE_GIT_DIR="$repo/.git" exec bash "$snap/scripts/$(basename "$0")"
 fi
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 unset GOLGE_NIGHT_MODE GOLGE_WORKER_PEAK_GB
@@ -163,4 +163,57 @@ run r01_gate_prepare 0   golge gate-prepare --fold 0
 run r02_gate_fetch   0   golge gate-fetch
 run i01_select       0   golge injection-select
 run i03_fetch        0   golge injection-fetch
-finish DONE "gate and injection stars fetched; search steps follow in a later version of this chain" 0
+
+# P3.2 and P3.3 searches, round by round, as the bases chain decides
+# CCD-sectors (scripts/p3_bases_chain.sh). A round runs the gate search, the
+# injection stars' observed search and injection-recovery for every star
+# ready by then; a failed command (MAST outage) is noted and retried in the
+# next round. The gate is evaluated once, when every fold 0 star is searched
+# (gate-evaluate refuses before that, exit 4); injection rounds go on until
+# every injection star is done.
+export GOLGE_GIT_DIR
+
+# complete <campaign>: 0 when every selected star of the campaign is searched.
+complete() {
+    py -c "
+import json, sys
+from pathlib import Path
+import pandas as pd
+root = Path(sys.argv[1])
+status = root / 'search_status.parquet'
+if not status.is_file():
+    sys.exit(1)
+states = pd.read_parquet(status)
+done = all((root / 'search' / 'observed' / f'tic{int(t)}_summary.json').is_file() for t in states['tic_id'])
+sys.exit(0 if done and (states['state'] == 'ready').all() else 1)
+" "$(win "$campaigns/$1")"
+}
+
+round=$(find "$steps" -name "round_*_gate.log" | wc -l)
+while :; do
+    round=$((round + 1))
+    for part in gate injection inject; do
+        case $part in
+            gate) cmd=(gate-search) ;;
+            injection) cmd=(injection-search) ;;
+            inject) cmd=(injection-run) ;;
+        esac
+        clear_stale
+        start=$(date +%s)
+        night "${cmd[@]}" > "$steps/round_${round}_$part.log" 2>&1
+        rc=$?
+        note "round $round ${cmd[*]}: exit $rc, $(( $(date +%s) - start ))s; $(grep -E '^stars:|injection jobs|jobs run now' "$steps/round_${round}_$part.log" | tail -n 1)"
+    done
+    if [ ! -f "$steps/g10_evaluate.done" ] && complete gate; then
+        run g10_evaluate 0,4 golge gate-evaluate --fold 0
+        if [ "$(cat "$steps/g10_evaluate.done")" = "4" ]; then
+            rm -f "$steps/g10_evaluate.done"
+        else
+            note "fold 0 gate report written"
+        fi
+    fi
+    if [ -f "$steps/g10_evaluate.done" ] && complete injection         && grep -q "^0 jobs run now, 0 failed" "$steps/round_${round}_inject.log"; then
+        finish DONE "fold 0 gate report written and every injection star done" 0
+    fi
+    sleep 1800
+done
