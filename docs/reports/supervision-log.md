@@ -30,3 +30,20 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
 - 2026-11-15T10:30Z Disk (operator: urgent). The data directory held 58.6 GB, of which 57.5 GB was raw QLP FITS (98,814 files), with 54.7 GB free. `7c9d740` adds ADR 0006 (data retention) with `golge retention-plan` and `retention-prune`. The plan ran 10:31–11:02Z: 99,557 raw files, 99,178 meeting both conditions. An independent check confirmed every path is under `<data>/cache/mast/`, ends in `.fits` and is unique.
 - 2026-11-15T11:24Z Prune done (11:04–11:24Z): 99,178 deleted, 0 kept at the rehash, 57.40 GB freed, 107.4 GB now free. The manifest sidecars and `manifests/raw_files.parquet` are kept, as are 379 raw files that fail a condition. The load check after deletion matches the baseline: 104 bases with the same digests, 414 light-curve tables and 17,794 result tables and JSON files, none unreadable.
 - 2026-11-15T11:25Z Streaming: on branch `p3-streaming` (`c1176d8`, through the hook), not merged and not applied to any step. On real data (s5 c2 ccd1, 600 stars), compact and FITS give an identical time grid, flux matrix and k = 9 basis; the compact copy is 9.3 MB against 46.7 MB of FITS. The cotrending option table for the operator is in `docs/reports/gate-cotrending-options.md`. The alias check after the inflation (information only): hosts 25 and 85 are unchanged.
+- 2026-11-16T00:00Z Operator decisions: option (a) for cotrending; start P3.2 and P3.3 now; uncotrended thresholds; report the split; inspect host 85. Committed on main, each through the hook:
+  - `d2fb5b1` merge `p3-streaming` (gate green, 388 tests).
+  - `5df65a0` uncotrended QLP thresholds, pre-registered before any gate search: duo 34.0 from the ADR 0005 off arm by the procedure that gave 14.2 (the on arm gives 12.9); singles still unpromoted, with the off-arm rates.
+  - `a862429`, `6da0c0b` streaming basis builder (`gate-bases`); it keeps the adoption run's no-basis decisions.
+  - `09bc727` gate and injection fetch and the injection selection, pre-registered in `[injection]` (pilot rules, 1.0 deg fields, held-out stars).
+  - `f3fe7ff` searches that run as each star's CCD-sectors are decided.
+  - `c07d654` injection-run.
+  - `1c786a4` gate-evaluate; refuses before every fold 0 star is searched; matching tolerances pre-registered.
+  - `f25b6a5` the search rounds in the chain.
+- 2026-11-15T23:43Z Stopped my own bases chain (run 1 at `03b9234`): MAST had been failing since its start and it had written nothing. Its code would have redrawn the 3 CCD-sectors the adoption left uncotrended (88-4-2, 66-4-2, 36-2-1). Fixed in `6da0c0b` and relaunched.
+- 2026-11-16T00:03-00:09Z Operator: one MAST limit across processes. `cb04099` adds file-lock slots (3) in `<data>/locks/mast`, with an audit log. Both chains were switched at clean points:
+  - the bases chain in its first CCD-sector's cone queries, whose tile writes are atomic;
+  - the run chain between r02 retries.
+  - `5f27b89`: the Gaia ARI fallback (ESA timing out; Phase 1b found ARI identical), and tests no longer touch the real slot directory.
+  - Verified 00:09-00:20Z: peak 3 concurrent slots, no HTTP 429. MAST was failing (RemoteServiceError), so the bases chain reran after 30 min as designed.
+- 2026-11-16T00:20Z Chains run from frozen copies of their commits (`<data>/code/<commit>`). Gate fetch: 394 stars Gaia-matched through ARI, TGLC lists being checked. Bases: 364 CCD-sectors needed, 340 pending.
+- 2026-11-16T00:40Z Host 85 inspected (development case, nothing changed): `docs/reports/p3-host85-development-case.md`. The true alias is pruned at Sector 103 by depth, not timing. QLP from Sector 94 is about 25 % shallower than TESS-SPOC and early QLP (8.3k vs 11k ppm raw), the Sector 103 box measures 5.65k ppm, and the pruning compares it with the TESS-SPOC depth without a cross-product allowance.
