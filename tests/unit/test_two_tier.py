@@ -33,9 +33,9 @@ def test_duo_events_pass_their_own_products_duo_threshold() -> None:
             "event_measurements": [{"pass": "search", "product": p, "snr": s} for p, s in events]
         }
 
-    assert promoted(row(("QLP", 14.5), ("QLP", 15.0)), duo)
-    assert not promoted(row(("QLP", 14.5), ("QLP", 13.0)), duo)
-    assert promoted(row(("QLP", 14.5), ("TGLC", 11.5)), duo)
+    assert promoted(row(("QLP", 17.0), ("QLP", 17.5)), duo)
+    assert not promoted(row(("QLP", 17.0), ("QLP", 16.0)), duo)
+    assert promoted(row(("QLP", 17.0), ("TGLC", 11.5)), duo)
     assert not promoted(row(("TGLC", 11.0), ("TGLC", 12.0)), duo)
 
 
@@ -72,15 +72,15 @@ def test_uncotrended_sectors_take_the_uncotrended_thresholds() -> None:
             ]
         }
 
-    assert promoted(row(("QLP", 30, 15.0), ("QLP", 30, 15.0)), duo, cotrend)
-    # Sector 31 stayed uncotrended: its event needs 34.0.
-    assert not promoted(row(("QLP", 30, 15.0), ("QLP", 31, 20.0)), duo, cotrend)
-    assert promoted(row(("QLP", 30, 15.0), ("QLP", 31, 34.5)), duo, cotrend)
+    assert promoted(row(("QLP", 30, 17.0), ("QLP", 30, 17.0)), duo, cotrend)
+    # Sector 31 stayed uncotrended: its event needs 50.6.
+    assert not promoted(row(("QLP", 30, 17.0), ("QLP", 31, 40.0)), duo, cotrend)
+    assert promoted(row(("QLP", 30, 17.0), ("QLP", 31, 51.0)), duo, cotrend)
     # Products that are not cotrended keep their own thresholds.
-    assert promoted(row(("QLP", 30, 15.0), ("TGLC", 31, 11.5)), duo, cotrend)
+    assert promoted(row(("QLP", 30, 17.0), ("TGLC", 31, 11.5)), duo, cotrend)
     # Cotrending off for the whole job: no sector counts as left uncotrended.
     off = {"products": [], "sectors": []}
-    assert promoted(row(("QLP", 31, 15.0), ("QLP", 32, 15.0)), duo, off)
+    assert promoted(row(("QLP", 31, 17.0), ("QLP", 32, 17.0)), duo, off)
     single = {**_single("QLP", 22.0), "sectors": [31]}
     labelled = promotion(single, SEARCH["single"], UNCOTRENDED, cotrend)
     assert labelled["promotion"] == "single, QLP uncotrended, FAR target not met"

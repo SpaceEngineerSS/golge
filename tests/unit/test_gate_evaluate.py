@@ -48,7 +48,7 @@ def test_promotion_threshold_follows_the_two_tier_rule() -> None:
     assert evaluate.promotion_threshold("TESS-SPOC", 1, SEARCH, EXPECTED) == 11.2
     assert evaluate.promotion_threshold("TGLC", 1, SEARCH, EXPECTED) == 30.4
     assert evaluate.promotion_threshold("QLP", 1, SEARCH, EXPECTED) is None
-    assert evaluate.promotion_threshold("QLP", 2, SEARCH, EXPECTED) == 14.2
+    assert evaluate.promotion_threshold("QLP", 2, SEARCH, EXPECTED) == 16.7
 
 
 def test_expected_snr_scales_with_root_points() -> None:
@@ -124,6 +124,6 @@ def test_z_rows_propagate_the_mid_time_and_skip_ttv_objects() -> None:
 
 
 def test_uncotrended_qlp_objects_take_the_uncotrended_duo_threshold() -> None:
-    assert evaluate.promotion_threshold("QLP", 2, SEARCH, EXPECTED, uncotrended=True) == 34.0
-    assert evaluate.promotion_threshold("QLP", 2, SEARCH, EXPECTED, uncotrended=False) == 14.2
+    assert evaluate.promotion_threshold("QLP", 2, SEARCH, EXPECTED, uncotrended=True) == 50.6
+    assert evaluate.promotion_threshold("QLP", 2, SEARCH, EXPECTED, uncotrended=False) == 16.7
     assert evaluate.promotion_threshold("TGLC", 1, SEARCH, EXPECTED, uncotrended=True) == 30.4

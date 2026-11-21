@@ -169,7 +169,16 @@ product_depth_scale_interval = { "TESS-SPOC" = [1.0, 1.0], QLP = [1.0, 1.0], "QL
 # QLP 14.2. TESS-SPOC and TGLC meet the target already at SNR 5, below the
 # detection floor, so they act at the floor 11.2. Each event of a duo must pass
 # its own product's threshold (cross-product duos too).
-snr_threshold = { "TESS-SPOC" = 11.2, QLP = 14.2, TGLC = 11.2 }
+#
+# Recalibrated with the final pairing (operator decision 2026-11-21, before
+# any gate search): the duo depth scales (product_depth_scale_interval below)
+# pair more null events, so the QLP duo threshold at the same per-product
+# target (0.008990), by the same procedure, from the same pilot null runs,
+# is 16.7 (it was 14.2 with the earlier pairing, which the procedure
+# reproduces exactly). scripts/p3_duo_rule_far.py; <pilot>/duo_rule_far.json,
+# sha256 43230a8e46f355ed465db359d651f8c906d4030fdbec6e3e8cde1488cc81582;
+# docs/reports/open-questions.md (2026-11-21).
+snr_threshold = { "TESS-SPOC" = 11.2, QLP = 16.7, TGLC = 11.2 }
 
 [uncotrended]
 # Pre-registered before any gate search (operator decision, 2026-11-16).
@@ -205,7 +214,14 @@ snr_threshold = { "TESS-SPOC" = 11.2, QLP = 14.2, TGLC = 11.2 }
 #   rate below.
 # - Periodic: one SDE threshold for all products; the off arm meets the
 #   target at SDE 18.7, below the adopted 23.4, which therefore stays.
-duo_snr_threshold = { QLP = 34.0 }
+#
+# Recalibrated with the final pairing (operator decision 2026-11-21, before
+# any gate search): 50.6 by the same procedure on the same off-arm null runs
+# with the duo depth scales ([duo] product_depth_scale_interval); 34.0 with
+# the earlier pairing, which the procedure reproduces exactly.
+# scripts/p3_duo_rule_far.py; <confirm>/off/duo_rule_far.json, sha256
+# 1a0369bc7fa591bc04037c3559b89e57f12a7aafc182470be060bf5095ad624.
+duo_snr_threshold = { QLP = 50.6 }
 
 # Off-arm QLP single-event rate per star-equivalent (adopted family, shuffle
 # at every point; star-bootstrap 95 %), at the same SNR points as
