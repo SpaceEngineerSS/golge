@@ -69,7 +69,7 @@ The QLP duo thresholds were calibrated with the earlier pairing. Re-pairing the 
 
 | Null run | QLP-QLP null pairs (shuffle / inverted) | Threshold, old rule | Threshold, new rule |
 |---|---|---|---|
-| Pilot, cotrended | to 102 / 167 | 14.2 | 16.7 |
+| Pilot, cotrended | 101 / 48 to 102 / 167 | 14.2 | 16.7 |
 | ADR 0005 off arm, uncotrended | 2,553 / 1,583 to 4,538 / 3,044 | 34.0 | 50.6 |
 
 On the off arm, null pairs at SNR >= 34 rise from 224 to 774. With the new rule and the current thresholds (14.2 and 34.0), the QLP duo false-alarm rate would exceed its target.
