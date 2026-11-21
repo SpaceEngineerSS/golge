@@ -2239,7 +2239,17 @@ def _validation_fetch(root: Path) -> None:
     if not lists_path.is_file():
         _tglc_lists_at(root)
     chosen = _selected(root)
-    extra = tglc_bulk_urls(chosen, pd.read_parquet(lists_path))
+    # The script lookup reads the large official TGLC download scripts and
+    # takes hours; its result is kept, so a resumed fetch does not repeat it.
+    urls_path = root / "tglc_bulk_urls.json"
+    if urls_path.is_file():
+        stored = json.loads(urls_path.read_text(encoding="utf-8"))
+        extra = {int(t): [(str(p), str(u)) for p, u in v] for t, v in stored.items()}
+    else:
+        extra = tglc_bulk_urls(chosen, pd.read_parquet(lists_path))
+        partial = urls_path.with_name(urls_path.name + ".partial")
+        partial.write_text(json.dumps({str(t): v for t, v in extra.items()}), encoding="utf-8")
+        partial.replace(urls_path)
     pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
     log_path = root / "fetch_log.parquet"
     done = pd.read_parquet(log_path) if log_path.is_file() else pd.DataFrame()
