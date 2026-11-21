@@ -68,7 +68,7 @@ REQUIRED: dict[str, dict[str, tuple[str, ...]]] = {
     "search": {
         "stitch": ("priority",),
         "single": ("snr_threshold", "unpromoted_products", "unpromoted_far"),
-        "duo": ("snr_threshold",),
+        "duo": ("snr_threshold", "cross_product_depth_frac", "product_depth_scale_interval"),
         "uncotrended": ("duo_snr_threshold", "unpromoted_far"),
         "aliases": ("product_depth_scale", "timing_z", "depth_tolerance"),
         "periodic": ("sde_threshold",),

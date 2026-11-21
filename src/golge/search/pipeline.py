@@ -529,7 +529,11 @@ def _duos(
     search_cfg = context["search_cfg"]
     by_masked = {d.masked: d for d in detections if d.masked is not None}
     pairs = pair_events(
-        list(by_masked), context["season_of"], search_cfg["single"], search_cfg["duo"]
+        list(by_masked),
+        context["season_of"],
+        search_cfg["single"],
+        search_cfg["duo"],
+        int(context["qlp_tglc_from_sector"]),
     )
     spans = context["spans"]
     lc_sectors = set(lc.sectors())

@@ -131,13 +131,16 @@ def duo_pairs(
     season_of: Mapping[int, Mapping[int, int]],
     single_cfg: Mapping[str, Any],
     duo_cfg: Mapping[str, Any],
+    from_sector: int | None = None,
 ) -> pd.DataFrame:
     """Return every null duo that passes pairing and the consistency tests.
 
     Pairs are formed per star and realization from masked-pass values, exactly
     as in the search. A pair exists at a single-event threshold t when both
     events have search-pass SNR >= t, so its ``value`` is the smaller SNR.
-    Alias pruning is not applied here.
+    Alias pruning is not applied here. ``from_sector``: the sector from which
+    QLP has its own depth scale (``golge.search.duo.pair_events``); the
+    search passes ``configs/products.toml [qlp] tglc_photometry_from_sector``.
     """
     fields = [f.name for f in dataclasses.fields(SingleEvent)]
     usable = detections.dropna(subset=["masked_snr"])
@@ -152,7 +155,7 @@ def duo_pairs(
             (float(row["masked_t0_btjd"]), int(row["masked_sector"])): float(row["search_snr"])
             for _, row in group.iterrows()
         }
-        for pair in pair_events(events, season_of[tic_id], single_cfg, duo_cfg):
+        for pair in pair_events(events, season_of[tic_id], single_cfg, duo_cfg, from_sector):
             value = min(
                 search_snr[(pair.first.t0_btjd, pair.first.sector)],
                 search_snr[(pair.second.t0_btjd, pair.second.sector)],

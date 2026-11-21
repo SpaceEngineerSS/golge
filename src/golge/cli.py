@@ -789,7 +789,13 @@ def _far_report(root: Path, families: list[str], *, label: str | None = None) ->
         season_of = {
             t: {int(k): int(v) for k, v in s["season_of"].items()} for t, s in summaries.items()
         }
-        pairs = duo_pairs(detections, season_of, search_cfg["single"], search_cfg["duo"])
+        pairs = duo_pairs(
+            detections,
+            season_of,
+            search_cfg["single"],
+            search_cfg["duo"],
+            int(load_config("products")["qlp"]["tglc_photometry_from_sector"]),
+        )
         pairs.to_parquet(root / f"far_duo_pairs_{family}.parquet", index=False)
         exposure = pd.Series({t: s["realizations"] for t, s in summaries.items()}, dtype=float)
         curve = rate_curve(pairs, exposure, snr_grid, boot, seed)

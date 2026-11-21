@@ -148,6 +148,22 @@ duration_z_max = 3.0
 # products, which deblend and dilute differently. Provisional: no pilot star
 # has a transit seen in two products, so this is not yet measured.
 cross_product_depth_frac = 0.1
+# Depth scales in the duo test (operator decision 2026-11-16, pre-registered
+# before any gate search; docs/reports/p3-product-depths.md). Products
+# measure different depths for one transit, so two events of different
+# depth-scale keys (the product; "QLP S94+" for QLP from Sector 94, which is
+# TGLC-based) are compared on the TESS-SPOC scale: each depth and its error
+# divided by an end of its key's measured interval; of the end pairs, the
+# one with the smallest depth z (the most permissive); the term above joins
+# the errors in quadrature (golge.search.duo.depth_z). Intervals: the 95 %
+# star-bootstrap intervals of the median depth ratio to TESS-SPOC PDCSAP on
+# development data (scripts/p3_product_depths.py): QLP Sectors >= 94 0.748
+# (0.692-0.885, 6 transits, 4 stars), TGLC aperture_flux 1.164 (1.141-1.193,
+# 66 transits). QLP before Sector 94 (1.014, 0.990-1.022) and TESS-SPOC are
+# taken at 1. Events of one key are compared as measured, without the term.
+# A QLP event before Sector 94 and one from Sector 94 now have different keys
+# (before, both were "QLP" and had no term).
+product_depth_scale_interval = { "TESS-SPOC" = [1.0, 1.0], QLP = [1.0, 1.0], "QLP S94+" = [0.692, 0.885], TGLC = [1.141, 1.193] }
 # Duo thresholds per product, from the P3.0d duo FAR at the per-product target
 # (two-tier rule, operator decision 2026-11-15; <pilot>/thresholds_p3.json):
 # QLP 14.2. TESS-SPOC and TGLC meet the target already at SNR 5, below the
