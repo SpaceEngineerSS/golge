@@ -67,3 +67,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
 - 2026-11-21T03:45Z Check: bases run 11 healthy. 10 of 364 CCD-sectors decided (9 since the resume); about 9.5 min each (median of 410-1,882 s); 165 looked-up files released per sector (the 1.25 lookup margin); no HTTP 429; 128.8 GB free. Gate fetch: still in the TGLC script lookup (an HTTP read of the official scripts, about 0.4 MB/s, recomputed on every start), 38 of 394 stars fetched.
   - `59bfd5d` keeps that lookup's result per campaign. It applies at the run chain's next clean point; the running step is untouched.
   - Benchmark after the duo depth scales (information): Hawthorn duo recovery 43 of 85 at the configured thresholds and published alias in the set 16, both unchanged (SNR 12: 41 and 16; SNR 20: 19 and 5).
+- 2026-11-21T05:47Z Check: bases run 11, 14 of 364 CCD-sectors decided.
+  - Per-sector time 445-2,161 s. Late sectors (200-s cadence, about 9 times larger files) take the longest; the mean is about 15 min, so the remaining 336 need about 3.5 days at this pace, above the 40-57 h estimate. Network-bound; downloads active (about 600 files per 10 min); no HTTP 429.
+  - Gate fetch: still in the TGLC script lookup (4 h 11 min, 6 GB read so far, no error); 38 of 394 stars fetched.
+  - Search rounds held (HOLD_SEARCH, open question on the QLP duo thresholds).
