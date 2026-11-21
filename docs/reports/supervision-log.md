@@ -72,3 +72,9 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Gate fetch: still in the TGLC script lookup (4 h 11 min, 6 GB read so far, no error); 38 of 394 stars fetched.
   - Search rounds held (HOLD_SEARCH, open question on the QLP duo thresholds).
 - 2026-11-21T07:47Z Check: bases run 11, 20 of 364 CCD-sectors decided (about 3 per hour); no HTTP 429; 128.3 GB free. Gate fetch still in the TGLC script lookup (6 h 12 min, still reading, about 1.4 GB/h, no error); 38 of 394 stars. Search rounds held (open question on the QLP duo thresholds). Nothing to fix.
+- 2026-11-21T09:05Z Operator decisions (fast path), each committed through the hook before any gate search:
+  - `efa8203` QLP duo thresholds recalibrated with the final pairing, 16.7 cotrended and 50.6 uncotrended, with provenance.
+  - `e9fefa7` gate bases switched to option (b): bases only for CCD-sectors with at least 3 fold 0 gate or injection stars (or an existing basis); the rest uncotrended, flagged, with the uncotrended thresholds. The policy is frozen once both star lists exist; ADR 0001 amendment.
+  - At 08:35-08:40Z both chains hit MAST RemoteServiceError (retry waits). The run chain was restarted at 08:49Z from `042cc24` to keep the TGLC lookup (`59bfd5d`).
+  - At 09:04-09:05Z both chains were switched to `e9fefa7` at clean points: the bases chain between runs; the run chain in the TGLC lookup, with no star written since 08:49Z. HOLD_SEARCH was removed.
+  - Bases run 12: 57 CCD-sectors pending under option (b) (20 decided earlier); gate fetch at 76 of 394.
