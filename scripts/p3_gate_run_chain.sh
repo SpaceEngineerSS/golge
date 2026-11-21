@@ -191,6 +191,13 @@ sys.exit(0 if done and (states['state'] == 'ready').all() else 1)
 
 round=$(find "$steps" -name "round_*_gate.log" | wc -l)
 while :; do
+    # Held while <steps>/HOLD_SEARCH exists (an open decision; its first line
+    # says which). Fetch and selection above are not held.
+    if [ -f "$steps/HOLD_SEARCH" ]; then
+        note "search rounds held: $(head -n 1 "$steps/HOLD_SEARCH")"
+        sleep 1800
+        continue
+    fi
     round=$((round + 1))
     for part in gate injection inject; do
         case $part in

@@ -58,3 +58,26 @@ Update 2026-11-15T11:25Z: with fold 0 of the version 2 folds frozen and streamin
 ## P5 open item: radii and product-specific depth scales (raised 2026-11-16)
 
 Measured on development data (`docs/reports/p3-product-depths.md`), transit depths differ by product: QLP Sector 94+ / TESS-SPOC 0.748 (0.692-0.885, 4 stars), TGLC aperture_flux / TESS-SPOC 1.164 (1.141-1.193, 66 stars), QLP before Sector 94 / TESS-SPOC 1.014. Planet radii from a depth carry the scale of the product it came from. The P5 fits must model or correct product-specific depth scales and report which they do. The QLP Sector 94+ dilution correction itself is proposed, not applied, and awaits the operator's decision.
+
+## QLP duo thresholds under the duo depth scales (raised 2026-11-21T02:00Z; holds the gate search rounds)
+
+The duo consistency test now carries events of different depth-scale keys to the TESS-SPOC scale (operator decision of 2026-11-16, `ce43adf`). Two consequences:
+- QLP before Sector 94 and QLP from Sector 94 count as different keys, so their pairs get the scale interval and the 0.1 term;
+- TESS-SPOC with TGLC pairs, and TESS-SPOC with QLP Sector 94+ pairs, pair more easily.
+
+The QLP duo thresholds were calibrated with the earlier pairing. Re-pairing the stored null detections (`scripts/p3_duo_rule_far.py`; no search rerun; the old rule reproduces both calibrated values exactly) gives, at the same per-product target 0.008990 and by the same procedure:
+
+| Null run | QLP-QLP null pairs (shuffle / inverted) | Threshold, old rule | Threshold, new rule |
+|---|---|---|---|
+| Pilot, cotrended | to 102 / 167 | 14.2 | 16.7 |
+| ADR 0005 off arm, uncotrended | 2,553 / 1,583 to 4,538 / 3,044 | 34.0 | 50.6 |
+
+On the off arm, null pairs at SNR >= 34 rise from 224 to 774. With the new rule and the current thresholds (14.2 and 34.0), the QLP duo false-alarm rate would exceed its target.
+
+Options, for your decision:
+
+1. **Recalibrate.** Take 16.7 (cotrended) and 50.6 (uncotrended) as the QLP duo thresholds: the same pre-registered procedure on the same null runs, now with the final pairing.
+2. **Keep QLP eras together in the duo test.** Apply the scales only between different products, so QLP before and from Sector 94 count as one key (as before), and recompute the thresholds. Most of the new null pairs come from that era boundary; this keeps more sensitivity, but drops the measured QLP Sector 94+ scale for QLP-only duos (host 85's later epochs).
+3. **Keep the rule and the thresholds as they are.** The duo false-alarm rate then exceeds the target.
+
+Until you decide, the gate run chain holds its search rounds: `<data>/runs/p3_gate_run/HOLD_SEARCH` (delete it, or let me, after the decision). Bases, the gate fetch and the injection selection and fetch continue. The fold 0 gate cannot be written before this is settled.
