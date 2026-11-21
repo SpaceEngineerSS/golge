@@ -84,3 +84,4 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
 - 2026-11-21T16:50Z Check: the TGLC script lookup finished (about 6 h) and its result is kept (`<gate>/tglc_bulk_urls.json`). Gate fetch: 164 of 394 stars (about 35 per half hour). Bases run 12: 37 CCD-sectors decided in all. No HTTP 429.
 - 2026-11-21T18:51Z Check: gate fetch 235 of 394 stars; bases run 12, 44 CCD-sectors decided in all; no HTTP 429; 134.3 GB free. Nothing to fix.
 - 2026-11-21T20:51Z Check: gate fetch 311 of 394 stars; bases run 12, 50 CCD-sectors decided in all; no HTTP 429. Nothing to fix.
+- 2026-11-21T22:51Z Check: gate fetch 393 of 394 stars, near its end; bases run 12, 55 CCD-sectors decided in all; no HTTP 429. Next in the run chain: the injection selection (i01), then its fetch, then the search rounds.
