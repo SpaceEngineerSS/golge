@@ -71,3 +71,4 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Per-sector time 445-2,161 s. Late sectors (200-s cadence, about 9 times larger files) take the longest; the mean is about 15 min, so the remaining 336 need about 3.5 days at this pace, above the 40-57 h estimate. Network-bound; downloads active (about 600 files per 10 min); no HTTP 429.
   - Gate fetch: still in the TGLC script lookup (4 h 11 min, 6 GB read so far, no error); 38 of 394 stars fetched.
   - Search rounds held (HOLD_SEARCH, open question on the QLP duo thresholds).
+- 2026-11-21T07:47Z Check: bases run 11, 20 of 364 CCD-sectors decided (about 3 per hour); no HTTP 429; 128.3 GB free. Gate fetch still in the TGLC script lookup (6 h 12 min, still reading, about 1.4 GB/h, no error); 38 of 394 stars. Search rounds held (open question on the QLP duo thresholds). Nothing to fix.
