@@ -93,6 +93,11 @@ REQUIRED: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "selection": {"sample": ("name",)},
     "tess_sectors": {"sector": ()},
+    "validation": {
+        "bases": ("min_stars",),
+        "gate": ("match_duration_fraction", "alias_period_rel_tolerance"),
+        "expected_snr": ("epoch_min_coverage", "noise_window_days", "use_uncotrended_threshold"),
+    },
 }
 
 

@@ -54,3 +54,15 @@ def test_staged_bases_and_tags(tmp_path: Path) -> None:
     assert tag == run.bases_tag([(41, 1, 1), (40, 2, 3)], target)
     (target / "s0040_c2_3.npz").write_bytes(b"basis-b")
     assert run.bases_tag([(40, 2, 3), (41, 1, 1)], target) != tag
+
+
+def test_qlp_stars_wait_for_the_frozen_policy(tmp_path: Path) -> None:
+    bases, work = tmp_path / "bases", tmp_path / "work"
+    keys = [(41, 1, 1)]
+    assert not run.readiness(keys, bases, [work])[0]
+    policy = {"build": [], "min_stars": 3}
+    ready, states = run.readiness(keys, bases, [work], policy)
+    assert ready
+    assert states == {"s0041_c1_1": "uncotrended"}
+    built = {"build": ["s0041_c1_1"], "min_stars": 3}
+    assert not run.readiness(keys, bases, [work], built)[0]

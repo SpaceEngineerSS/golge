@@ -87,6 +87,20 @@ epoch_min_coverage = 0.7
 # the scale over which the search's detrended noise is set.
 noise_window_days = 3.4
 
+[bases]
+# Cotrending bases for the gate and injection stars: option (b) (operator
+# decision 2026-11-21, replacing option (a) of 2026-11-16 for run time,
+# before any gate result was read; ADR 0001 amendment). A QLP CCD-sector is
+# cotrended when it already has a basis (adopted pilot bases, or one built
+# for this run), or when at least min_stars fold 0 gate or injection stars
+# are searched in it (built by golge gate-bases). Every other QLP
+# star-sector is searched uncotrended, flagged, with the uncotrended
+# thresholds (configs/search.toml [uncotrended]): the pipeline's defined
+# fallback, so the gate tests a configuration the campaign can use. The
+# list is frozen (<data>/campaigns/cotrend/gate_bases/policy.json, with its
+# sha256) once both star lists exist, before any QLP star is searched.
+min_stars = 3
+
 [injection]
 # P3.2 injection-recovery grids (Phase 3 plan).
 stars_per_tmag_bin = 60

@@ -12,13 +12,14 @@ hash of stars searched earlier.
 
 import hashlib
 import shutil
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
 from golge.cotrend.apply import basis_file
-from golge.cotrend.stream_bases import Key, key_name, status
+from golge.cotrend.stream_bases import Key, key_name, policy_status
 from golge.search.stitch import choose_products
 
 
@@ -36,10 +37,19 @@ def star_keys(segments: pd.DataFrame, priority: Sequence[str]) -> list[Key]:
 
 
 def readiness(
-    keys: Sequence[Key], bases_dir: Path, decided: Sequence[Path]
+    keys: Sequence[Key],
+    bases_dir: Path,
+    decided: Sequence[Path],
+    policy: Mapping[str, Any] | None = None,
 ) -> tuple[bool, dict[str, str]]:
-    """Return whether every key is decided, and each key's status."""
-    states = {key_name(k): status(k, bases_dir, decided) for k in keys}
+    """Return whether every key is decided, and each key's status.
+
+    ``policy``: the frozen option (b) basis policy
+    (``golge.cotrend.stream_bases.freeze_policy``). With it, a key without a
+    basis or a decision that the policy does not build is "uncotrended"
+    (decided); without it, such a key is "pending".
+    """
+    states = {key_name(k): policy_status(k, bases_dir, decided, policy) for k in keys}
     return all(s != "pending" for s in states.values()), states
 
 

@@ -2082,6 +2082,27 @@ def _bases_exclusions(
     return exclude, positions
 
 
+def _bases_build(
+    work: Path, needs: dict[tuple[int, int, int], list[int]]
+) -> tuple[set[tuple[int, int, int]], int]:
+    """Return the CCD-sectors that get a basis under option (b), and the star minimum.
+
+    Option (b) (operator decision 2026-11-21, configs/validation.toml
+    [bases]): only CCD-sectors with at least min_stars gate or injection
+    stars get a basis. The policy is frozen once both star lists exist;
+    until then the CCD-sectors over the limit are built (counts only grow).
+    """
+    from golge.cotrend.stream_bases import build_set, freeze_policy, key_name  # noqa: PLC0415
+
+    min_stars = int(load_config("validation")["bases"]["min_stars"])
+    if (campaign_dir("injection") / "selection.parquet").is_file():
+        policy = freeze_policy(work, needs, min_stars)
+        build = {k for k in needs if key_name(k) in set(policy["build"])}
+        typer.echo(f"basis policy frozen: {len(build)} to build, sha256 {policy['sha256']}")
+        return build, min_stars
+    return build_set(needs, min_stars), min_stars
+
+
 @app.command("gate-bases")
 @locked(_gate_bases_root)
 def gate_bases_command(
@@ -2128,7 +2149,8 @@ def gate_bases_command(
     # Decisions of the adoption run (ADR 0005 configuration) stand: a pilot
     # CCD-sector it left uncotrended is not drawn again.
     decided = [work, _adopt_root()]
-    pending = [k for k in order(needs) if status(k, bases_dir, decided) == "pending"]
+    build, min_stars = _bases_build(work, needs)
+    pending = [k for k in order(needs) if k in build and status(k, bases_dir, decided) == "pending"]
     typer.echo(f"{len(needs)} CCD-sectors needed, {len(pending)} pending")
     _, positions = _bases_exclusions(cotrend)
     lookup = work / "ccd_header_lookup.parquet"
@@ -2197,11 +2219,12 @@ def gate_bases_command(
             f"{freed} looked-up files released, {evicted} evicted, "
             f"{time.monotonic() - started:.0f} s"
         )
-    statuses = {k: status(k, bases_dir, decided) for k in needs}
+    statuses = {k: status(k, bases_dir, decided) for k in needs if k in build}
     typer.echo(
         f"status: {sum(s == 'basis' for s in statuses.values())} with a basis, "
         f"{sum(s == 'none' for s in statuses.values())} without, "
-        f"{sum(s == 'pending' for s in statuses.values())} pending"
+        f"{sum(s == 'pending' for s in statuses.values())} pending; "
+        f"{len(needs) - len(build)} stay uncotrended (fewer than {min_stars} stars)"
     )
 
 
@@ -2395,6 +2418,9 @@ def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
     apply_cfg = load_config("cotrend")["apply"]
     source = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
     decided = [_gate_bases_root(), _adopt_root()]
+    # The frozen option (b) basis policy; QLP stars wait for it.
+    policy_path = _gate_bases_root() / "policy.json"
+    policy = json.loads(policy_path.read_text(encoding="utf-8")) if policy_path.is_file() else None
     pilot_veto = campaign_dir(load_config("selection")["sample"]["name"]) / "veto_intervals.parquet"
     veto = root / "veto_intervals.parquet"
     if pilot_veto.is_file() and not veto.is_file():
@@ -2407,7 +2433,7 @@ def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
             rows.append({"tic_id": tic, "state": "not fetched", "keys": "{}"})
             continue
         keys = star_keys(pd.read_parquet(path), priority)
-        ready, states = readiness(keys, source, decided)
+        ready, states = readiness(keys, source, decided, policy)
         rows.append(
             {"tic_id": tic, "state": "ready" if ready else "waiting", "keys": json.dumps(states)}
         )

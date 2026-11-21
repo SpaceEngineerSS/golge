@@ -154,3 +154,20 @@ def test_a_decision_of_the_adoption_run_stands(tmp_path: Path) -> None:
     (adopt / "retention" / "s0036_c2_1_summary.json").write_text("{}", encoding="utf-8")
     assert stream_bases.status(key, bases, work) == "pending"
     assert stream_bases.status(key, bases, [work, adopt]) == "none"
+
+
+def test_option_b_policy_is_frozen_once_and_decides_small_ccd_sectors(tmp_path: Path) -> None:
+    work, bases = tmp_path / "work", tmp_path / "bases"
+    work.mkdir()
+    needs = {(10, 1, 2): [1, 2, 3], (11, 1, 3): [4, 5], (40, 2, 2): [6, 7, 8, 9]}
+    policy = stream_bases.freeze_policy(work, needs, 3)
+    assert policy["build"] == ["s0010_c1_2", "s0040_c2_2"]
+    again = stream_bases.freeze_policy(work, {**needs, (11, 1, 3): [4, 5, 10]}, 3)
+    assert again == policy  # frozen: later counts do not change it
+    assert stream_bases.policy_status((11, 1, 3), bases, work, policy) == "uncotrended"
+    assert stream_bases.policy_status((10, 1, 2), bases, work, policy) == "pending"
+    assert stream_bases.policy_status((99, 1, 1), bases, work, policy) == "uncotrended"
+    assert stream_bases.policy_status((11, 1, 3), bases, work, None) == "pending"
+    bases.mkdir()
+    (bases / "s0011_c1_3.npz").write_bytes(b"")
+    assert stream_bases.policy_status((11, 1, 3), bases, work, policy) == "basis"

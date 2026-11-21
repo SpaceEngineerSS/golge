@@ -174,3 +174,63 @@ def build_key(key: Key, steps: Steps, cfg: Mapping[str, Any], work: Path) -> dic
 def keep_under_budget(data: Path, budget: int) -> int:
     """Evict re-fetchable raw files beyond the budget; return how many."""
     return len(evict(data, budget))
+
+
+POLICY = "policy.json"
+
+
+def build_set(needs: Mapping[Key, Iterable[int]], min_stars: int) -> set[Key]:
+    """Return the CCD-sectors with at least ``min_stars`` gate or injection stars (option b)."""
+    return {k for k, v in needs.items() if len(set(v)) >= min_stars}
+
+
+def freeze_policy(work: Path, needs: Mapping[Key, Iterable[int]], min_stars: int) -> dict[str, Any]:
+    """Write the frozen basis policy once and return it; an existing one is returned unchanged.
+
+    Option (b) (operator decision 2026-11-21): a CCD-sector gets a basis
+    when at least ``min_stars`` gate (fold 0) or injection stars are
+    searched in it; every other QLP CCD-sector stays uncotrended (flagged,
+    uncotrended thresholds), as do CCD-sectors absent from the list. Frozen
+    when both star lists exist, before any QLP star is searched, so no star
+    is searched uncotrended on a CCD-sector that gets a basis later.
+    """
+    import hashlib  # noqa: PLC0415
+
+    path = work / POLICY
+    if path.is_file():
+        frozen: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return frozen
+    build = sorted(build_set(needs, min_stars))
+    body = {
+        "min_stars": min_stars,
+        "build": [key_name(k) for k in build],
+        "counts": {key_name(k): len(set(v)) for k, v in sorted(needs.items())},
+    }
+    digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    policy = {
+        **body,
+        "sha256": digest,
+        "frozen_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(json.dumps(policy, indent=2), encoding="utf-8")
+    partial.replace(path)
+    return policy
+
+
+def policy_status(
+    key: Key, bases_dir: Path, decided: Path | Sequence[Path], policy: Mapping[str, Any] | None
+) -> str:
+    """Return "basis", "none", "uncotrended" (not built under option b) or "pending".
+
+    Without a frozen policy a CCD-sector without a basis or a decision is
+    "pending": the search waits until the policy is frozen.
+    """
+    state = status(key, bases_dir, decided)
+    if state != "pending":
+        return state
+    if policy is None:
+        return "pending"
+    return "pending" if key_name(key) in set(policy["build"]) else "uncotrended"
