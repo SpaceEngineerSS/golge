@@ -57,3 +57,10 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - the bases chain in run 10's first draw, waiting on MAST with nothing written; 1 of 364 CCD-sectors decided, 339 pending;
   - the run chain between r02 gate-fetch attempts; 38 of 394 gate stars fetched.
   - No gate search has run. Resume instructions and the pending duo consistency fix are in `docs/reports/resume-note.md`.
+- 2026-11-21T01:20Z Resumed after the break. Bases chain relaunched from `c5042ea` (run 11; it moved the stale lock aside).
+- 2026-11-21T02:00Z Duo consistency fix, as instructed (`ce43adf`, through the hook):
+  - events of different depth-scale keys are compared on the TESS-SPOC scale, at the most permissive end of each measured interval (QLP Sector 94+ 0.692-0.885, TGLC 1.141-1.193), with the 0.1 term in quadrature;
+  - tests: true TESS-SPOC + TGLC and TESS-SPOC + QLP S94+ duos pair; mismatched false pairs fail.
+  - Side effect measured on the stored null detections (`scripts/p3_duo_rule_far.py`): the QLP duo thresholds at target would rise from 14.2 to 16.7 (cotrended) and from 34.0 to 50.6 (uncotrended); the old rule reproduces both exactly.
+  - Raised in open-questions (a decision on pre-registered thresholds). The gate search rounds are held (`runs/p3_gate_run/HOLD_SEARCH`, `b489936`); the run chain resumed its fetch from `7cda353` at 01:35Z.
+  - Pilot duo TCEs (information, offline re-pairing of the observed detections): 2 candidates and 1 promoted under both rules. The benchmark check (`scripts/p3_duo_scales_check.sh`) is running.
