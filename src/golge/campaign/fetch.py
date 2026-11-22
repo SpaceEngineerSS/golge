@@ -1,5 +1,6 @@
 """Fetch every HLSP light curve of a star and write it in the internal schema."""
 
+import dataclasses
 import logging
 import time
 from collections.abc import Sequence
@@ -12,7 +13,7 @@ import pyarrow.parquet as pq
 from golge.data import mast
 from golge.data.cache import fetch_mast_file, fetch_url
 from golge.data.readers import READERS, FileProvenance
-from golge.data.schema import POINT_SCHEMA, SEGMENT_SCHEMA
+from golge.data.schema import POINT_SCHEMA, SEGMENT_SCHEMA, Segment
 
 _LOG = logging.getLogger(__name__)
 
@@ -28,6 +29,21 @@ class FetchResult:
     failures: tuple[str, ...]
     fetch_s: float
     normalise_s: float
+
+
+def own_star(segment: Segment, tic_id: int) -> Segment:
+    """Return the segment labelled with the requested star's TIC.
+
+    Files are fetched for one star (MAST products of its TIC, TGLC files of its
+    Gaia ID), so they are its light curves. A file whose header names another
+    TIC (a TIC duplicate of the same Gaia source; seen on TGLC files of two
+    gate stars, 2026-11-22) is relabelled, and the header's TIC kept in the
+    segment's notes.
+    """
+    if int(segment.tic_id) == int(tic_id):
+        return segment
+    note = f"file header TIC {int(segment.tic_id)}; relabelled to the requested TIC {int(tic_id)}"
+    return dataclasses.replace(segment, tic_id=int(tic_id), notes=(*segment.notes, note))
 
 
 def write_tables(
@@ -46,7 +62,7 @@ def write_tables(
             failures.append(f"{cached.path.name}: no reader for product {product!r}")
             continue
         try:
-            segment = reader(cached)
+            segment = own_star(reader(cached), tic_id)
         except (KeyError, ValueError, OSError) as exc:
             failures.append(f"{cached.path.name}: {type(exc).__name__}: {exc}")
             continue
@@ -136,7 +152,7 @@ def reingest_star(tic_id: int, src_dir: Path, out_dir: Path) -> int:
             sha256=digest,
             retrieved_utc=pd.Timestamp(row["retrieved_utc"]).to_pydatetime(),
         )
-        segment = READERS[product](provenance)
+        segment = own_star(READERS[product](provenance), tic_id)
         points.append(segment.points())
         summaries.append(segment.summary())
     point_table = pa.concat_tables(points) if points else POINT_SCHEMA.empty_table()
