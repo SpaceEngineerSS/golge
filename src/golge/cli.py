@@ -2719,18 +2719,18 @@ def _gate_z(
 def gate_evaluate_command(
     *, fold: Annotated[int, typer.Option(help="Frozen fold index (0 is the first attempt).")] = 0
 ) -> None:
-    """Compute the validation gate on one fold (P3.3), only once every fold star is searched.
+    """Run the validation gate's object matching and fits on one fold (P3.3), sealed.
 
-    Refuses (exit 4) while any star of the fold lacks its search; no partial
-    statistic is computed or written. The attempt is logged before any TCE
-    is read. Writes the object table, the fits, ``gate_record.json`` and the
-    report, with the detection statistic split by QLP cotrending category
-    (information only).
+    Refuses (exit 4) while any star of the fold lacks its search; nothing is
+    computed or written. The attempt is logged before any TCE is read. The
+    object table, the fit jobs and the fits go only into the attempt's sealed
+    directory (``golge.validation.sealed``), marked complete when every fit job
+    has ended; no statistic is computed or printed here. ``gate-report`` is the
+    only command that reads them.
     """
-    from golge.config import configs_dir  # noqa: PLC0415
     from golge.search.stitch import load_star  # noqa: PLC0415
-    from golge.validation import gate  # noqa: PLC0415
-    from golge.validation.gate_run import fit_job, object_row, split_statistics  # noqa: PLC0415
+    from golge.validation import sealed  # noqa: PLC0415
+    from golge.validation.gate_run import fit_job, object_row  # noqa: PLC0415
 
     root = _gate_root()
     rows = _frozen_fold(fold)
@@ -2745,14 +2745,10 @@ def gate_evaluate_command(
         )
         raise typer.Exit(code=4)
     record_run(root, f"gate-evaluate --fold {fold}")
-    repo = configs_dir().parent
-    git_dir = os.environ.get("GOLGE_GIT_DIR")
-    fold_sha = str(load_config("validation")["folds"]["fold_sha256"][fold])
-    current = gate.state(
-        repo, str(jobs[0]["config_hash"]), fold_sha, Path(git_dir) if git_dir else None
-    )
+    current = _gate_state(root, jobs, fold)
     attempt = _gate_attempt(root, fold, current)
-    typer.echo(f"attempt {attempt} on fold {fold} logged; reading results")
+    seal = sealed.sealed_dir(root, fold, attempt)
+    typer.echo(f"attempt {attempt} on fold {fold} logged; outputs sealed in {seal}")
     search_cfg, cfg = load_config("search"), load_config("validation")
     priority = list(search_cfg["stitch"]["priority"])
     objects = []
@@ -2766,11 +2762,58 @@ def gate_evaluate_command(
             object_row({str(k): v for k, v in obj.items()}, lc, tces, summary, (search_cfg, cfg))
         )
     table = pd.DataFrame([r for r, _ in objects])
-    table.to_parquet(root / f"gate_fold{fold}_objects.parquet", index=False)
-    fit_jobs, no_ld = _gate_fit_jobs(root, objects, jobs)
+    fit_jobs, no_ld = _gate_fit_jobs(seal, objects, jobs)
+    for job in fit_jobs:
+        job["no_limb_darkening"] = no_ld
+    sealed.write_inputs(seal, table, fit_jobs)
     outcomes = run_jobs(
         fit_job, fit_jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
     )
+    sealed.mark_complete(seal, outcomes, len(fit_jobs))
+    typer.echo(f"attempt {attempt} complete; run gate-report --fold {fold}")
+
+
+def _gate_state(root: Path, jobs: list[dict[str, Any]], fold: int) -> dict[str, str]:
+    """Return the gate state (config, code and fold hashes) the attempt is logged under."""
+    from golge.config import configs_dir  # noqa: PLC0415
+    from golge.validation import gate  # noqa: PLC0415
+
+    del root
+    git_dir = os.environ.get("GOLGE_GIT_DIR")
+    fold_sha = str(load_config("validation")["folds"]["fold_sha256"][fold])
+    return gate.state(
+        configs_dir().parent,
+        str(jobs[0]["config_hash"]),
+        fold_sha,
+        Path(git_dir) if git_dir else None,
+    )
+
+
+@app.command("gate-report")
+@locked(_gate_root)
+def gate_report_command(
+    *, fold: Annotated[int, typer.Option(help="Frozen fold index of the attempt.")] = 0
+) -> None:
+    """Write the gate report of a complete attempt; the only reader of its sealed outputs.
+
+    Refuses (exit 5) until ``gate-evaluate`` has marked the attempt complete.
+    Writes ``gate_record.json`` and ``gate_fold<F>_report.json``, with the
+    detection statistic split by QLP cotrending category (information only).
+    """
+    from golge.validation import gate, sealed  # noqa: PLC0415
+    from golge.validation.gate_run import split_statistics  # noqa: PLC0415
+
+    root = _gate_root()
+    rows = _frozen_fold(fold)
+    jobs, _ = _validation_jobs(root)
+    current = _gate_state(root, jobs, fold)
+    attempt = _gate_attempt(root, fold, current)
+    try:
+        table, fit_jobs = sealed.open_sealed(sealed.sealed_dir(root, fold, attempt))
+    except sealed.SealedError as error:
+        typer.echo(str(error))
+        raise typer.Exit(code=5) from error
+    cfg = load_config("validation")
     z_by, n_fitted = _gate_z(rows, fit_jobs, list(cfg["gate"]["parameters"]))
     detectable = table[table["expected_detectable"].astype(bool)]
     result = gate.evaluate(
@@ -2782,13 +2825,16 @@ def gate_evaluate_command(
     result["split_by_qlp_cotrending_information_only"] = split_statistics(
         table, gate.detection, cfg["gate"]
     )
+    complete = json.loads(
+        (sealed.sealed_dir(root, fold, attempt) / sealed.COMPLETE).read_text(encoding="utf-8")
+    )
     result["counts"] = {
         "objects": len(table),
         "expected_detectable": len(detectable),
         "fit_jobs": len(fit_jobs),
         "fitted": n_fitted,
-        "fit_failures": sum(o["status"] != "done" for o in outcomes),
-        "no_limb_darkening": no_ld,
+        "fit_failures": sum(n for s, n in complete["job_status"].items() if s != "done"),
+        "no_limb_darkening": int(fit_jobs[0]["no_limb_darkening"]) if fit_jobs else 0,
         "duo_cases": int(table["duo_case"].astype(bool).sum()),
     }
     gate.write_record(root / "gate_record.json", current, fold, attempt, result)
@@ -2796,6 +2842,14 @@ def gate_evaluate_command(
         json.dumps(result, indent=2, default=float), encoding="utf-8"
     )
     typer.echo(json.dumps({"passed": result["passed"], **result["counts"]}, indent=2))
+
+
+@app.command("gate-progress")
+def gate_progress_command() -> None:
+    """Count the gate's fit jobs by status from the job manifest; reads no result."""
+    from golge.validation.sealed import progress  # noqa: PLC0415
+
+    typer.echo(json.dumps(progress(_gate_root() / "manifest.duckdb")))
 
 
 @app.command("retention-plan")

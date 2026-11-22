@@ -215,11 +215,14 @@ while :; do
         run g10_evaluate 0,4 golge gate-evaluate --fold 0
         if [ "$(cat "$steps/g10_evaluate.done")" = "4" ]; then
             rm -f "$steps/g10_evaluate.done"
-        else
-            note "fold 0 gate report written"
         fi
     fi
-    if [ -f "$steps/g10_evaluate.done" ] && complete injection         && grep -q "^0 jobs run now, 0 failed" "$steps/round_${round}_inject.log"; then
+    # The report reads the sealed outputs only once gate-evaluate marked the
+    # attempt complete (golge.validation.sealed; exit 5 before that).
+    if [ -f "$steps/g10_evaluate.done" ] && [ ! -f "$steps/g11_report.done" ]; then
+        run g11_report 0 golge gate-report --fold 0 && note "fold 0 gate report written"
+    fi
+    if [ -f "$steps/g11_report.done" ] && complete injection         && grep -q "^0 jobs run now, 0 failed" "$steps/round_${round}_inject.log"; then
         finish DONE "fold 0 gate report written and every injection star done" 0
     fi
     sleep 1800
