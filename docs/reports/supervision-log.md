@@ -117,3 +117,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Round 1 gate-search: 310 of 311 ready stars searched; the last, TIC 177033137 (southern CVZ, 43 sectors S1-S98, QLP and TGLC), has taken about 2.7 h of CPU so far (one worker). CVZ stars were the slowest in the ADR 0005 runs too.
   - Rounds run their steps in sequence, so the injection search and the QLP gate stars wait for it; it is not stopped (work would be lost).
   - No gate statistic read.
+- 2026-11-22T15:31Z Gate round 1 still held by TIC 177033137 (about 3.3 h of CPU), so the injection steps were started separately: `e5cb259` `scripts/p3_injection_now.sh` (detached, idle priority, night-mode rule giving 2 workers, injection lock only).
+  - Observed search of the injection stars: 291 of 300 in 10 min (median 2.3 s per star: FFI-only, mostly faint TGLC stars, median 3 sectors); 359 QLP sectors cotrended, 171 uncotrended under the policy.
+  - Injection-recovery follows in the same process.
+  - 5.5 GB free memory.
