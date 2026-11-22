@@ -225,6 +225,13 @@ def _cross_product_rule(
     data = (t_good, coverage["flux"][finite] - 1.0, coverage["cadence_days"][finite])
     running = cumulative_sum(data[1])
     good_labels = np.asarray(labels, dtype=object)[finite]
+    # Labels as integer codes once (np.unique sorts them), and the epoch
+    # window by binary search on the times, which are sorted: the majority
+    # label of a window is then a bincount over a slice, with ties going to
+    # the first label in sorted order as before (performance, 2026-11-22:
+    # a mask and np.unique per epoch made CVZ stars take hours).
+    names, codes = np.unique(good_labels.astype(str), return_inverse=True)
+    ordered = bool(np.all(np.diff(t_good) >= 0))
     frac = float(cfg["cross_product_depth_frac"])
     own = coverage.get("own")
     own_test = None
@@ -251,11 +258,18 @@ def _cross_product_rule(
             if outcome in ("prunes", "allows"):
                 return outcome, own_depth, 0.0
         half = float(cfg["timing_z"]) * sigma_m + duration / 2
-        window = (t_good >= centre - half) & (t_good <= centre + half)
-        if not window.any():
-            return None
-        values, counts = np.unique(good_labels[window].astype(str), return_counts=True)
-        key = str(values[int(np.argmax(counts))])
+        if ordered:
+            lo = int(np.searchsorted(t_good, centre - half, side="left"))
+            hi = int(np.searchsorted(t_good, centre + half, side="right"))
+            if hi <= lo:
+                return None
+            counts = np.bincount(codes[lo:hi], minlength=len(names))
+        else:
+            window = (t_good >= centre - half) & (t_good <= centre + half)
+            if not window.any():
+                return None
+            counts = np.bincount(codes[window], minlength=len(names))
+        key = str(names[int(np.argmax(counts))])
         depth = reference * float(scale[key])
         extra = 0.0 if key in event_keys else frac * depth
         outcome = _epoch_test(

@@ -89,3 +89,22 @@ def test_the_events_own_product_is_preferred_where_it_covers_the_epoch() -> None
     flat_own = _coverage(0.0, key="QLP")
     with_flat = {**stitched, "own": {k: flat_own[k] for k in ("time", "flux", "cadence_days")}}
     assert _pruned(with_flat, key="QLP")
+
+
+def test_the_fast_window_label_matches_the_mask_and_unique_rule() -> None:
+    """The bincount over a sorted slice picks the label np.unique over a mask did (ties too)."""
+    rng = np.random.default_rng(3)
+    t = np.sort(rng.uniform(0, 100, 5000))
+    labels = rng.choice(np.array(["QLP", "QLP S94+", "TESS-SPOC", "TGLC"], dtype=object), t.size)
+    names, codes = np.unique(labels.astype(str), return_inverse=True)
+    for centre, half in zip(rng.uniform(-5, 105, 300), rng.uniform(0.01, 3, 300), strict=True):
+        window = (t >= centre - half) & (t <= centre + half)
+        lo = int(np.searchsorted(t, centre - half, side="left"))
+        hi = int(np.searchsorted(t, centre + half, side="right"))
+        assert window.sum() == hi - lo
+        if hi <= lo:
+            continue
+        values, counts = np.unique(labels[window].astype(str), return_counts=True)
+        old = str(values[int(np.argmax(counts))])
+        new = str(names[int(np.argmax(np.bincount(codes[lo:hi], minlength=len(names))))])
+        assert old == new
