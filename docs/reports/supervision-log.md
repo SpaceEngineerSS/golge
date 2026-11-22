@@ -95,3 +95,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Bases run 12 failed at 03:29Z and was rerun as run 13 at 03:59Z; 59 decided in all.
   - i01 failed at 03:47Z after 180 star evaluations (kept, `778f1ab`). The run chain was restarted in its retry wait on `7ebe8a9`, which keeps every TIC tile on disk (`<data>/cache/tic_tiles`), so later failures repeat no query. The tiles are being queried once more.
   - No HTTP 429.
+- 2026-11-22T06:15Z Check: MAST recovering.
+  - Bases run 13 failed at 05:12Z (MAST); run 14 started at 05:42Z; 60 decided in all.
+  - i01: 282 TIC tiles kept (`<data>/cache/tic_tiles`), 180 star evaluations kept; the per-star evaluations resume after the tiles.
+  - No HTTP 429. Nothing to fix.
