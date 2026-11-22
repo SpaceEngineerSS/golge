@@ -1,5 +1,7 @@
 """The tiled TIC cone (2026-11-22); the catalogue is synthetic, made up here."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from astropy import units as u
@@ -16,7 +18,7 @@ IDS = RNG.permutation(np.arange(100000, 103000))
 
 
 def test_tiled_cone_returns_exactly_the_stars_within_the_radius_sorted(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     tic = tic_from_config()
     calls = []
@@ -27,7 +29,13 @@ def test_tiled_cone_returns_exactly_the_stars_within_the_radius_sorted(
         return Table({"ID": IDS[inside], "ra": STARS.ra.deg[inside], "dec": STARS.dec.deg[inside]})
 
     monkeypatch.setattr(TICv82, "region", region)
+    monkeypatch.setenv("GOLGE_DATA_DIR", str(tmp_path / "data"))
     got = tic.region_tiled(270.0, 66.56, 1.0, 0.2)
     want = np.sort(IDS[STARS.separation(CENTRE).deg <= 1.0])
     assert np.array_equal(np.asarray(got["ID"]), want)
     assert all(r == 0.2 for r in calls)
+    # A second run reads the kept tiles and queries nothing.
+    first = len(calls)
+    again = tic.region_tiled(270.0, 66.56, 1.0, 0.2)
+    assert len(calls) == first
+    assert np.array_equal(np.asarray(again["ID"]), want)

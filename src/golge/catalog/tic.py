@@ -87,7 +87,7 @@ class TICv82:
                 if np.hypot(i * step, j * step) > radius_deg + step:
                     continue
                 spot = centre.spherical_offsets_by(i * step * u.deg, j * step * u.deg)
-                rows = self.region(float(spot.ra.deg), float(spot.dec.deg), tile_deg)
+                rows = self._tile(float(spot.ra.deg), float(spot.dec.deg), tile_deg)
                 if len(rows):
                     parts.append(rows)
         if not parts:
@@ -97,6 +97,29 @@ class TICv82:
         table = table[found.separation(centre).deg <= radius_deg]
         table.sort("ID")
         return Table(table)
+
+    def _tile(self, ra_deg: float, dec_deg: float, radius_deg: float) -> Table:
+        """Return one tile's rows, kept on disk so a resumed selection repeats no query.
+
+        ``<data>/cache/tic_tiles/<ra>_<dec>_<radius>.ecsv``, written under a
+        temporary name and renamed.
+        """
+        from golge.paths import data_dir  # noqa: PLC0415
+
+        path = (
+            data_dir()
+            / "cache"
+            / "tic_tiles"
+            / f"{ra_deg:.6f}_{dec_deg:+.6f}_{radius_deg:.3f}.ecsv"
+        )
+        if path.is_file():
+            return Table.read(path, format="ascii.ecsv")
+        rows = self.region(ra_deg, dec_deg, radius_deg)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_name(path.name + ".partial")
+        rows.write(partial, format="ascii.ecsv", overwrite=True)
+        partial.replace(path)
+        return rows
 
     def region(self, ra_deg: float, dec_deg: float, radius_deg: float) -> Table:
         """Return TIC rows within a radius of a position."""
