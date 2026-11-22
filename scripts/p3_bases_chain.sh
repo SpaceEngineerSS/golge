@@ -90,7 +90,10 @@ while :; do
         continue
     fi
     failures=0
-    if echo "$state" | grep -q ", 0 pending" && [ -f "$injection_done" ]; then
+    # DONE needs the frozen option (b) policy too: a run that started before
+    # the injection stars existed builds the gate-only list (2026-11-22).
+    if echo "$state" | grep -q ", 0 pending" && [ -f "$injection_done" ] \
+        && [ -f "$data/campaigns/cotrend/gate_bases/policy.json" ]; then
         note "### CHAIN DONE every needed CCD-sector decided"
         exit 0
     fi
