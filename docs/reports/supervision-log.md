@@ -104,3 +104,8 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Verified for 10 min: 310 stars ready (no QLP sector, or every QLP CCD-sector already decided), 84 waiting for pending CCD-sectors; 94 searched by 09:09Z.
   - No gate statistic read. The run chain's later rounds skip finished jobs.
   - Bases: 67 decided in all.
+- 2026-11-22T10:30Z Early gate search done at 09:43Z: 310 run, 308 searched, 2 failed ("points table holds 2 stars").
+  - Cause: TGLC files of the star's own Gaia source whose header names a TIC duplicate (TIC 138969239 / 1880511723, 341630071 / 841423672; the Gaia DR3 ID in each file name equals the star's).
+  - `a716821` (with a test) labels every fetched light curve with the requested star's TIC and keeps the header's TIC in the segment notes.
+  - Rebuilt from the cache (sha256-checked, no network), under the gate lock, for those two stars and a third affected gate star not yet searched (141485843); the old tables are kept in `<gate>/stages/before_tic_relabel`. The run chain's next gate round reruns the 2 failed jobs.
+  - Three injection stars carry the same mismatch so far (358554548, 36818265, 622884880). The injection fetch runs older code; they will be rebuilt the same way once it ends, before their search.
