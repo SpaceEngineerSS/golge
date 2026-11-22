@@ -2358,6 +2358,7 @@ def injection_select_command() -> None:
         "max_tested_per_bin": int(cfg["selection_max_tested_per_bin"]),
         "seed": int(cfg["selection_seed"]),
         "field_radius_deg": float(cfg["selection_radius_deg"]),
+        "tile_deg": float(cfg["selection_tile_deg"]),
     }
     rules = {**selection, "sample": sample}
     dates = SectorDates.from_config(

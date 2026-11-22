@@ -154,8 +154,12 @@ def candidate_pool(tic: TICv82, selection: Mapping[str, Any]) -> pd.DataFrame:
     tic_filter = selection["tic_filter"]
     frames = []
     for field in sample["fields"]:
-        rows = tic.region(
-            float(field["ra"]), float(field["dec"]), float(sample["field_radius_deg"])
+        radius = float(sample["field_radius_deg"])
+        tile = float(sample.get("tile_deg", radius))
+        rows = (
+            tic.region_tiled(float(field["ra"]), float(field["dec"]), radius, tile)
+            if radius > tile
+            else tic.region(float(field["ra"]), float(field["dec"]), radius)
         )
         frame = rows.to_pandas()
         frame["field_ra"] = float(field["ra"])

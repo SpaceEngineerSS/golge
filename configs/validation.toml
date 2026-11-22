@@ -122,6 +122,12 @@ stars_per_tmag_bin = 60
 #   retention star of a CCD-sector it is searched in (a basis drawn while the
 #   selection ran) is dropped from the injection results and counted.
 selection_radius_deg = 1.0
+# The 1.0 deg TIC cone is queried as cones of this radius (the pilot's field
+# radius, known to answer), joined and sorted by TIC ID before the seeded
+# shuffle: one 1.0 deg cone exceeded the MAST job limit (600 s) on
+# 2026-11-22. The same stars, in an order that does not depend on the
+# queries; the selection rule is unchanged.
+selection_tile_deg = 0.2
 selection_max_tested_per_bin = 360
 selection_seed = 20261116
 period_min_days = 20.0

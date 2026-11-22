@@ -4,9 +4,10 @@ import functools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+import numpy as np
 from astropy import units as u
 from astropy.coordinates import SkyCoord
-from astropy.table import Table, vstack
+from astropy.table import Table, unique, vstack
 from astroquery.mast import Catalogs
 
 from golge.config import load_config
@@ -65,6 +66,37 @@ class TICv82:
                 )
             )
         return vstack(parts) if parts else Table()
+
+    def region_tiled(
+        self, ra_deg: float, dec_deg: float, radius_deg: float, tile_deg: float
+    ) -> Table:
+        """Return TIC rows within a radius, from small cones; sorted by TIC ID.
+
+        A large cone exceeds the MAST catalog service's job limit (600 s; a
+        1.0 deg cone failed so, 2026-11-22). Cones of ``tile_deg`` on a grid of
+        spacing tile_deg * sqrt(2) cover the circle; their rows are joined,
+        duplicates dropped, those beyond ``radius_deg`` removed and the rest
+        sorted by ID, so the result does not depend on query order.
+        """
+        centre = SkyCoord(ra_deg, dec_deg, unit="deg")
+        step = tile_deg * float(np.sqrt(2.0))
+        n = int(np.ceil(radius_deg / step))
+        parts = []
+        for i in range(-n, n + 1):
+            for j in range(-n, n + 1):
+                if np.hypot(i * step, j * step) > radius_deg + step:
+                    continue
+                spot = centre.spherical_offsets_by(i * step * u.deg, j * step * u.deg)
+                rows = self.region(float(spot.ra.deg), float(spot.dec.deg), tile_deg)
+                if len(rows):
+                    parts.append(rows)
+        if not parts:
+            return Table()
+        table = unique(vstack(parts), keys="ID")
+        found = SkyCoord(table["ra"], table["dec"], unit="deg")
+        table = table[found.separation(centre).deg <= radius_deg]
+        table.sort("ID")
+        return Table(table)
 
     def region(self, ra_deg: float, dec_deg: float, radius_deg: float) -> Table:
         """Return TIC rows within a radius of a position."""
