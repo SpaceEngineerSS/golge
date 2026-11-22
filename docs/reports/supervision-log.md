@@ -109,3 +109,6 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - `a716821` (with a test) labels every fetched light curve with the requested star's TIC and keeps the header's TIC in the segment notes.
   - Rebuilt from the cache (sha256-checked, no network), under the gate lock, for those two stars and a third affected gate star not yet searched (141485843); the old tables are kept in `<gate>/stages/before_tic_relabel`. The run chain's next gate round reruns the 2 failed jobs.
   - Three injection stars carry the same mismatch so far (358554548, 36818265, 622884880). The injection fetch runs older code; they will be rebuilt the same way once it ends, before their search.
+- 2026-11-22T11:45Z i03 injection-fetch done at 11:24Z (300 stars, 16,164 s).
+  - The search rounds were held briefly (HOLD_SEARCH, 11:2x-11:45Z) so that four injection stars whose TGLC files name a TIC duplicate could be rebuilt first: 219111075, 358554548, 36818265, 622884880. The Gaia source in each file name equals the star's, every file was cached and sha256-checked, and the old tables are kept in `<injection>/stages/before_tic_relabel`. Hold lifted; round 1 begins at the chain's next check.
+  - Bases run 14: 74 decided in all. The basis policy freezes at run 15.
