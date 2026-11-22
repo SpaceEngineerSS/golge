@@ -81,3 +81,22 @@ Options, for your decision:
 3. **Keep the rule and the thresholds as they are.** The duo false-alarm rate then exceeds the target.
 
 Until you decide, the gate run chain holds its search rounds: `<data>/runs/p3_gate_run/HOLD_SEARCH` (delete it, or let me, after the decision). Bases, the gate fetch and the injection selection and fetch continue. The fold 0 gate cannot be written before this is settled.
+
+## Gate fits: path A or path B (operator rule of 2026-11-23, fixed before the copy-fit result is known)
+
+Attempt 1 on fold 0 (logged 2026-11-22T18:25Z) has 20 fit jobs. One finished in about 8 min; two (TOI-700 e, TOI-2525 c: southern CVZ, periodic, 5,370 and 3,948 points) had each run about 4.3 h at 22:55Z. A copy of the TOI-700 e fit runs in the scratchpad with the same data, priors, seed and settings to measure its total time and likelihood calls. No fit result or gate statistic has been read.
+
+Changing any fit setting changes the gate state (src and configs tree hashes), and `gate.log_attempt` refuses a fold already used under another state, so a fit budget needs a new attempt on the next fold.
+
+**Rule (operator, fixed now):**
+- From the copy fit's total time, estimate the wall time of the remaining 19 fits at 4 workers (night mode allowed for this step).
+- **36 h or less: path A.** Attempt 1 finishes unchanged. No code or config change touches it.
+- **More than 36 h: path B.** Adopt the fit budget rule:
+  - the data window stays at +-2 T14 around each event, moved into config;
+  - dlogz stays at 0.1;
+  - a maxcall budget per fit, set from the copy fit's call count with a written rationale, plus a wall-clock safety limit;
+  - a fit that hits either limit is "not converged": excluded from z-coverage and bias, counted and reported by group;
+  - the verdict is "inconclusive" if more than 20 % of fits do not converge.
+  Commit it, seal fold 0 (its results are never read or reported), and run the gate on fold 1. All of it is recorded in the ADR.
+
+**Estimate:** (written here when the copy fit ends, before acting on either path)
