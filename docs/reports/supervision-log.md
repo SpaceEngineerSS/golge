@@ -100,3 +100,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - i01: 282 TIC tiles kept (`<data>/cache/tic_tiles`), 180 star evaluations kept; the per-star evaluations resume after the tiles.
   - No HTTP 429. Nothing to fix.
 - 2026-11-22T07:16Z i01 injection-select done at 06:55Z: 300 stars, 60 per Tmag bin, from 302 tested; TIC pool 35,042 after holding out 48,491. i03 injection-fetch started. The next bases run (run 15, after run 14) will freeze the option (b) basis policy, since both star lists now exist. Bases: 62 decided in all.
+- 2026-11-22T09:09Z Operator: start the fold 0 search for the stars that need no QLP basis, beside the injection fetch. `eaaf68f` `scripts/p3_gate_search_now.sh`, detached through WMI at 08:58Z: idle priority, 2 workers, the shared MAST limit; it locks only the gate campaign, the injection fetch only the injection campaign.
+  - Verified for 10 min: 310 stars ready (no QLP sector, or every QLP CCD-sector already decided), 84 waiting for pending CCD-sectors; 94 searched by 09:09Z.
+  - No gate statistic read. The run chain's later rounds skip finished jobs.
+  - Bases: 67 decided in all.
