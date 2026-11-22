@@ -121,3 +121,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Observed search of the injection stars: 291 of 300 in 10 min (median 2.3 s per star: FFI-only, mostly faint TGLC stars, median 3 sectors); 359 QLP sectors cotrended, 171 uncotrended under the policy.
   - Injection-recovery follows in the same process.
   - 5.5 GB free memory.
+- 2026-11-22T16:25Z Slow searches traced to the cross-product alias rule (`bcc736f`). Stack samples every 60 s of a slow injection star all sat in `aliases.rule`: a full-curve mask and `np.unique` on object labels per epoch candidate, which costs hours on 43-sector CVZ curves.
+  - `5b84e5e` finds the epoch window by binary search on the sorted times and the majority label by `bincount` over integer codes. The label chosen is identical, ties included (test against the old rule on 300 random windows); unsorted times keep the old path. Search outputs do not change.
+  - Gate TIC 177033137 (about 4.3 h of CPU) and the injection search are not stopped. Each process switches to `5b84e5e` at its next clean point: the injection process when injection-search ends (before injection-recovery starts), the run chain when round 1 gate-search ends (before its round 1 injection steps). Rounds 2 on then search the 84 QLP gate stars under the frozen policy.
+  - No gate statistic read.
