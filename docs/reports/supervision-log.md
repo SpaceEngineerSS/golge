@@ -86,3 +86,8 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
 - 2026-11-21T20:51Z Check: gate fetch 311 of 394 stars; bases run 12, 50 CCD-sectors decided in all; no HTTP 429. Nothing to fix.
 - 2026-11-21T22:51Z Check: gate fetch 393 of 394 stars, near its end; bases run 12, 55 CCD-sectors decided in all; no HTTP 429. Next in the run chain: the injection selection (i01), then its fetch, then the search rounds.
 - 2026-11-22T00:52Z Check: r02 gate-fetch done at 22:51Z (394 of 394 stars, 49,599 s). i01 injection-select running since 22:51Z (MAST checks of the candidate pool). Bases run 12: 59 CCD-sectors decided in all. No HTTP 429; 128.1 GB free.
+- 2026-11-22T01:03-02:00Z i01 injection-select failed at 01:03Z (MAST "Timeout limit of 600"). One 1.0 deg TIC cone exceeds the MAST catalog job limit; its transient retries had taken 2.2 h. Two fixes, each applied at a clean point (between attempts, or inside the failing cone query with nothing written):
+  - `778f1ab` keeps each star's evaluation as it is made (`<injection>/selection_progress.jsonl`), so the selection resumes;
+  - `c88f59f` queries each 1.0 deg field as 0.2 deg tiles, joined, cut at 1.0 deg and sorted by TIC ID before the seeded shuffle. The same stars and rule, in an order independent of the queries (`[injection] selection_tile_deg`, with a test).
+  - Relaunched at 01:43Z: about 1 tile query per minute (shared MAST slots), about 400 tiles, so the TIC pool takes about 7 h before the per-star evaluations.
+  - Bases run 12: 59 decided in all.
