@@ -99,3 +99,4 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Bases run 13 failed at 05:12Z (MAST); run 14 started at 05:42Z; 60 decided in all.
   - i01: 282 TIC tiles kept (`<data>/cache/tic_tiles`), 180 star evaluations kept; the per-star evaluations resume after the tiles.
   - No HTTP 429. Nothing to fix.
+- 2026-11-22T07:16Z i01 injection-select done at 06:55Z: 300 stars, 60 per Tmag bin, from 302 tested; TIC pool 35,042 after holding out 48,491. i03 injection-fetch started. The next bases run (run 15, after run 14) will freeze the option (b) basis policy, since both star lists now exist. Bases: 62 decided in all.
