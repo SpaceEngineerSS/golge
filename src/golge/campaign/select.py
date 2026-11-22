@@ -5,7 +5,7 @@ read from ``configs/selection.toml``.
 """
 
 import logging
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from itertools import combinations, pairwise
@@ -243,8 +243,13 @@ def select(
     selection: Mapping[str, Any],
     dates: SectorDates,
     hawthorn_tics: set[int],
+    resume: tuple[Mapping[int, dict[str, Any]], Callable[[dict[str, Any]], None]] | None = None,
 ) -> pd.DataFrame:
     """Evaluate pool stars bin by bin until each bin holds ``per_bin`` selected stars.
+
+    ``resume`` is (done, keep): ``done`` holds earlier evaluations by TIC (a
+    resumed run reuses them, so the order and the result are unchanged), and
+    ``keep`` is called with each new evaluation, so a stopped run can resume.
 
     Returns
     -------
@@ -262,9 +267,15 @@ def select(
             row = {str(key): value for key, value in raw.items()}
             if chosen >= per_bin or tested >= cap:
                 break
-            record = evaluate_star(
-                row, selection=selection, dates=dates, hawthorn_tics=hawthorn_tics
-            )
+            tic = int(row["ID"])
+            if resume is not None and tic in resume[0]:
+                record = dict(resume[0][tic])
+            else:
+                record = evaluate_star(
+                    row, selection=selection, dates=dates, hawthorn_tics=hawthorn_tics
+                )
+                if resume is not None:
+                    resume[1](record)
             records.append(record)
             tested += 1
             chosen += int(record["selected"])

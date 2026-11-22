@@ -2376,7 +2376,26 @@ def injection_select_command() -> None:
     pool = candidate_pool(tic_from_config(), rules)
     pool = pool[~pool["ID"].astype(int).isin(held_out)].reset_index(drop=True)
     typer.echo(f"TIC pool: {len(pool)} stars after holding out {len(held_out)}")
-    evaluated = select(pool, selection=rules, dates=dates, hawthorn_tics=hawthorn_tics)
+    # Each star's evaluation is kept as it is made (one JSON line), so a run
+    # stopped by a MAST outage resumes where it stopped.
+    progress = root / "selection_progress.jsonl"
+    done = (
+        {
+            int(r["tic_id"]): r
+            for r in (json.loads(x) for x in progress.read_text(encoding="utf-8").splitlines())
+        }
+        if progress.is_file()
+        else {}
+    )
+
+    def keep(record: dict[str, Any]) -> None:
+        with progress.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, default=str) + "\n")
+
+    typer.echo(f"{len(done)} stars evaluated earlier")
+    evaluated = select(
+        pool, selection=rules, dates=dates, hawthorn_tics=hawthorn_tics, resume=(done, keep)
+    )
     product_columns = {
         "QLP": "sectors_qlp",
         "TESS-SPOC": "sectors_tess_spoc",
