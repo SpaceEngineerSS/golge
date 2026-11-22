@@ -2825,6 +2825,19 @@ def gate_report_command(
     result["split_by_qlp_cotrending_information_only"] = split_statistics(
         table, gate.detection, cfg["gate"]
     )
+    result["convergence"] = gate.convergence(
+        [
+            (
+                str(table.iloc[int(str(j["variant"]).split("-")[1])]["qlp_category"]),
+                str(json.loads(Path(j["fit_path"]).read_text(encoding="utf-8"))["status"]),
+            )
+            for j in fit_jobs
+        ],
+        cfg["gate"],
+    )
+    result["verdict"] = gate.verdict(result)
+    if result["verdict"] == "inconclusive":
+        result["passed"] = False
     complete = json.loads(
         (sealed.sealed_dir(root, fold, attempt) / sealed.COMPLETE).read_text(encoding="utf-8")
     )
@@ -2841,7 +2854,12 @@ def gate_report_command(
     (root / f"gate_fold{fold}_report.json").write_text(
         json.dumps(result, indent=2, default=float), encoding="utf-8"
     )
-    typer.echo(json.dumps({"passed": result["passed"], **result["counts"]}, indent=2))
+    typer.echo(
+        json.dumps(
+            {"verdict": result["verdict"], "passed": result["passed"], **result["counts"]},
+            indent=2,
+        )
+    )
 
 
 @app.command("gate-progress")

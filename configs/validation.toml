@@ -152,6 +152,23 @@ match_duration_fraction = 0.5
 nlive = 400
 dlogz = 0.1
 seed = 20261116
+# Fit budget (operator rule of 2026-11-23, path B; set before any fit result
+# or gate statistic was read). The data are the points within
+# window_durations x T14 of each event: the +-2 T14 of the first fits, moved
+# here unchanged. A fit stops as "not converged" when it passes maxcall
+# likelihood calls or wall_seconds of wall time; a fit that ends within both
+# follows exactly the sampler path it would follow without them (same seed,
+# same stopping rule dlogz), so its posterior does not change.
+# maxcall: the copy of the TOI-700 e fit (5,370 points, about 1 ms a call)
+# reached 7,000 iterations at 1.6e5 calls in 6 min, then its efficiency fell
+# from 0.09 towards 0.01 and below; a regular fit of this model needs about
+# nlive x (H + 10) / efficiency = 400 x 30 / 0.05 = 2.4e5 calls. 2e6 allows
+# about 8 times that, about 35 min at 1 ms a call.
+# wall_seconds: a safety limit for slower calls (more points); 3 h is 2e6
+# calls at 5 ms. Worst case for 20 fits at 4 workers: 15 h.
+window_durations = 2.0
+maxcall = 2000000
+wall_seconds = 10800
 
 [gate]
 # Minimum detection fraction of expected-detectable objects (operator,
@@ -186,6 +203,11 @@ alias_period_rel_tolerance = 0.01
 # Coverage z-scores need a fit: archive-confirmed objects (component a) that
 # are recovered are fitted (batman with dynesty, [fit]); objects whose star
 # has no Teff or log g for limb darkening are not fitted and are counted.
+# Fits that stop at the [fit] budget are "not converged": left out of the
+# coverage and bias tests, counted and reported by QLP category. When more
+# than this fraction of the fit jobs do not converge, the verdict is
+# "inconclusive" (operator rule of 2026-11-23, set before any result was read).
+max_not_converged_fraction = 0.2
 
 [limb_darkening]
 # Per-star quadratic limb darkening for injections and fits alike (operator,

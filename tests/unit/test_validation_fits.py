@@ -42,3 +42,32 @@ def test_fit_recovers_the_injected_transit_within_its_errors(kind: str) -> None:
 def test_t23_is_shorter_and_undefined_for_grazing_transits() -> None:
     assert t23_from_t14(0.3, 0.1, 0.0) == pytest.approx(0.3 * np.sqrt(0.81 / 1.21))
     assert np.isnan(t23_from_t14(0.3, 0.1, 0.95))
+
+
+def _budget_cfg(**budget: float) -> dict[str, object]:
+    base = {k: v for k, v in load_config("validation")["fit"].items() if k not in budget}
+    for key in ("maxcall", "wall_seconds"):
+        base.pop(key, None)
+    return {**base, "nlive": 60, "dlogz": 2.0, **budget}
+
+
+def test_a_fit_within_its_budget_is_unchanged_by_it() -> None:
+    time, flux, err = _data(7)
+    start = Start(kind="single", t0=TRUE["t0"] + 0.02, t14=0.27, depth=0.0035)
+    free = fit_transit((time, flux, err), start, LD_PRIOR, _budget_cfg())
+    held = fit_transit(
+        (time, flux, err), start, LD_PRIOR, _budget_cfg(maxcall=10**7, wall_seconds=3600)
+    )
+    assert held.converged
+    assert held.values == free.values
+    assert held.errors == free.errors
+    assert held.ncall == free.ncall
+
+
+@pytest.mark.parametrize("budget", [{"maxcall": 500}, {"wall_seconds": 0.0}])
+def test_a_fit_past_its_budget_is_not_converged(budget: dict[str, float]) -> None:
+    time, flux, err = _data(7)
+    start = Start(kind="single", t0=TRUE["t0"] + 0.02, t14=0.27, depth=0.0035)
+    result = fit_transit((time, flux, err), start, LD_PRIOR, _budget_cfg(**budget))
+    assert not result.converged
+    assert result.values == {}

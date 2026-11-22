@@ -120,6 +120,41 @@ def evaluate(
     return result
 
 
+def convergence(fits: Sequence[tuple[str, str]], cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Count fits that did not converge, overall and per group; flag an inconclusive gate.
+
+    ``fits``: (group, status) per fit job, status as written by the fit job
+    ("fitted", "not converged", ...). Not-converged fits are left out of the
+    coverage and bias tests; when more than ``max_not_converged_fraction`` of
+    the fit jobs did not converge, the verdict is "inconclusive" (operator
+    rule of 2026-11-23).
+    """
+    by_group: dict[str, dict[str, int]] = {}
+    for group, status in fits:
+        counts = by_group.setdefault(str(group), {"fit_jobs": 0, "not_converged": 0})
+        counts["fit_jobs"] += 1
+        counts["not_converged"] += int(status == "not converged")
+    n = len(fits)
+    missing = sum(c["not_converged"] for c in by_group.values())
+    fraction = missing / n if n else 0.0
+    limit = float(cfg["max_not_converged_fraction"])
+    return {
+        "fit_jobs": n,
+        "not_converged": missing,
+        "fraction": fraction,
+        "max_fraction": limit,
+        "inconclusive": fraction > limit,
+        "by_group": by_group,
+    }
+
+
+def verdict(result: Mapping[str, Any]) -> str:
+    """Return "inconclusive", "passed" or "failed" for an evaluated gate."""
+    if result.get("convergence", {}).get("inconclusive"):
+        return "inconclusive"
+    return "passed" if result["passed"] else "failed"
+
+
 def tree_hash(repo: Path, path: str, git_dir: Path | None = None) -> str:
     """Return the git tree hash of ``path`` in ``repo``'s working tree (edits on disk count).
 

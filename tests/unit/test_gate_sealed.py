@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from golge.campaign.runner import run_jobs
-from golge.validation import sealed
+from golge.validation import gate, sealed
 
 
 def _job(tic: int, log_dir: Path) -> dict[str, object]:
@@ -42,3 +42,17 @@ def test_progress_counts_job_statuses_from_the_manifest_only(tmp_path: Path) -> 
     assert sealed.progress(manifest) == {}
     run_jobs(_ok, [_job(t, tmp_path / "logs") for t in (1, 2, 3)], manifest, 1)
     assert sealed.progress(manifest) == {"done": 3, "jobs_in_latest_run": 3}
+
+
+def test_convergence_counts_by_group_and_flags_inconclusive() -> None:
+
+    cfg = {"max_not_converged_fraction": 0.2}
+    fits = [("no QLP", "fitted")] * 4 + [("QLP mixed", "not converged")]
+    out = gate.convergence(fits, cfg)
+    assert out["not_converged"] == 1
+    assert out["by_group"]["QLP mixed"] == {"fit_jobs": 1, "not_converged": 1}
+    assert not out["inconclusive"]  # 1 of 5 is not more than 20 %
+    assert gate.verdict({"passed": True, "convergence": out}) == "passed"
+    worse = gate.convergence([*fits, ("no QLP", "not converged")], cfg)
+    assert worse["inconclusive"]
+    assert gate.verdict({"passed": True, "convergence": worse}) == "inconclusive"

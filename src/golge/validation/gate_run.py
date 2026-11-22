@@ -190,7 +190,8 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
         )
         time, flux, _ = masked_sector(lc, masks.good, (flat, flat), event, context)
         err = lc.flux_err[lc.sector == sector]
-        keep = (np.abs(time - t0) < 2.0 * duration) & np.isfinite(flux) & np.isfinite(err)
+        half = float(job["fit_cfg"].get("window_durations", 2.0)) * duration
+        keep = (np.abs(time - t0) < half) & np.isfinite(flux) & np.isfinite(err)
         pieces.append((time[keep], flux[keep], err[keep]))
     out: dict[str, Any] = {"tic_id": int(job["tic_id"]), "tce_id": str(tce.get("tce_id"))}
     if not pieces or sum(p[0].size for p in pieces) < 10:  # noqa: PLR2004 - too few points to fit
@@ -211,7 +212,8 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
         result = fit_transit(data, start, job["ld_prior"], job["fit_cfg"])  # type: ignore[arg-type]
         out.update(
             {
-                "status": "fitted",
+                "status": "fitted" if result.converged else "not converged",
+                "ncall": result.ncall,
                 "kind": result.kind,
                 "values": dict(result.values),
                 "errors": result.errors,
