@@ -91,3 +91,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - `c88f59f` queries each 1.0 deg field as 0.2 deg tiles, joined, cut at 1.0 deg and sorted by TIC ID before the seeded shuffle. The same stars and rule, in an order independent of the queries (`[injection] selection_tile_deg`, with a test).
   - Relaunched at 01:43Z: about 1 tile query per minute (shared MAST slots), about 400 tiles, so the TIC pool takes about 7 h before the per-star evaluations.
   - Bases run 12: 59 decided in all.
+- 2026-11-22T04:15Z Check: MAST degraded again (RemoteServiceError; queries of 4-10 min).
+  - Bases run 12 failed at 03:29Z and was rerun as run 13 at 03:59Z; 59 decided in all.
+  - i01 failed at 03:47Z after 180 star evaluations (kept, `778f1ab`). The run chain was restarted in its retry wait on `7ebe8a9`, which keeps every TIC tile on disk (`<data>/cache/tic_tiles`), so later failures repeat no query. The tiles are being queried once more.
+  - No HTTP 429.
