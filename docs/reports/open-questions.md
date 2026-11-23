@@ -100,3 +100,12 @@ Changing any fit setting changes the gate state (src and configs tree hashes), a
   Commit it, seal fold 0 (its results are never read or reported), and run the gate on fold 1. All of it is recorded in the ADR.
 
 **Estimate:** (written here when the copy fit ends, before acting on either path)
+
+**Path B is ready but not applied** (branch `fit-budget`, 71f3b49, not merged; tests pass): `[fit] window_durations = 2.0`, `maxcall = 2000000`, `wall_seconds = 10800`, `[gate] max_not_converged_fraction = 0.2`, with the rationale in the config. Tests show a fit within its budget gives the identical result (values, errors and call count) and one past either limit is "not converged".
+
+**Two decisions path B needs before fold 1 runs (raised 2026-11-23T00:05Z):**
+
+1. **QLP bases for fold 1.** The option (b) policy (ADR 0001, 2026-11-21) was frozen for fold 0 and the injection stars. Fold 1 has 388 other stars, mostly on other CCD-sectors. Proposal: the same rule for fold 1 (a CCD-sector is cotrended if it has a basis or at least 3 fold 1 stars fall on it; the rest uncotrended and flagged), its list frozen with its sha256 before any fold 1 QLP star is searched.
+2. **The search hash.** `configs/validation.toml` is part of the search configuration hash, so the fit budget changes the hash of every search job. The injection process now running uses the frozen copy (old hash) and is not affected, but any later injection step started from the new code would redo the injection searches and recovery. Proposal: run the injection steps to the end on their frozen copy (`8f7493d`), and record in the ADR that injection-recovery ran under the pre-budget hash, which differs only in `[fit]` and `[gate]`, neither read by the injection steps.
+
+Fold 0's gate run took from 2026-11-15 (prepare) to 2026-11-22 (all searched), with the bases and MAST outages included. Fold 1 needs its own prepare, fetch, bases and search.
