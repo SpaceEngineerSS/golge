@@ -99,7 +99,9 @@ Changing any fit setting changes the gate state (src and configs tree hashes), a
   - the verdict is "inconclusive" if more than 20 % of fits do not converge.
   Commit it, seal fold 0 (its results are never read or reported), and run the gate on fold 1. All of it is recorded in the ADR.
 
-**Estimate:** (written here when the copy fit ends, before acting on either path)
+**Estimate (2026-11-23T06:46Z, written before acting):** the copy fit had not ended. It started at 23:11:23Z (process creation 23:11:20Z), and at 06:46:16Z it had run 27,293 s and was still running: iteration 7,084, 9.50 million likelihood calls, sampling efficiency 0.0007, likelihood flat at -2928.4 for the last 5 hours. Its total time is therefore more than 27,293 s, and 19 x 27,293 s / 4 = 129,642 s = 36.01 h, a lower bound. **More than 36 h: path B.**
+
+The bound only crossed 36 h at 06:46:07Z: at 06:43Z it was 35.75 h, which did not decide either way, because the total time of an unfinished fit is only bounded below. The decision rests on that lower bound together with the stall, which shows no sign of ending: efficiency fell from 0.04 to under 0.001.
 
 **Path B is ready but not applied** (branch `fit-budget`, 71f3b49, not merged; tests pass): `[fit] window_durations = 2.0`, `maxcall = 2000000`, `wall_seconds = 10800`, `[gate] max_not_converged_fraction = 0.2`, with the rationale in the config. Tests show a fit within its budget gives the identical result (values, errors and call count) and one past either limit is "not converged".
 
