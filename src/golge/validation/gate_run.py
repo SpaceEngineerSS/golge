@@ -155,12 +155,14 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
     )
     from golge.search.stitch import load_star  # noqa: PLC0415
     from golge.validation.fits import Start, fit_transit  # noqa: PLC0415
+    from golge.validation.injection import apply_job_injections  # noqa: PLC0415
 
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
     tce = job["tce"]
     lc = load_star(
         Path(job["lightcurve_dir"]), int(job["tic_id"]), search_cfg["stitch"]["priority"]
     )
+    lc = apply_job_injections(lc, job)  # labelled synthetic; none for a gate object
     stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
     lc, masks, extra = prepare_light_curve(lc, job, detrend_cfg)
     durations = single.duration_grid(search_cfg["single"], _t14_max(stellar, detrend_cfg["window"]))

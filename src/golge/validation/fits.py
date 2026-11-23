@@ -90,18 +90,33 @@ def _names(kind: str) -> list[str]:
     return base
 
 
+def reference_epoch(time: np.ndarray, start: Start) -> int:
+    """Return the epoch of a periodic start nearest the mean epoch of its in-transit points.
+
+    The mid-time is sampled at this epoch, near the middle of the data, where
+    it is least correlated with the period (0 for singles and duos, and for a
+    periodic start without points near its transits).
+    """
+    if start.kind != "periodic" or not start.period:
+        return 0
+    epoch = np.round((time - start.t0) / start.period)
+    near = np.abs(time - start.t0 - epoch * start.period) < start.t14
+    return int(np.round(np.mean(epoch[near]))) if near.any() else 0
+
+
 def _prior(
-    start: Start, ld_prior: Mapping[str, tuple[float, float]]
+    start: Start, ld_prior: Mapping[str, tuple[float, float]], n_ref: int = 0
 ) -> Callable[[np.ndarray], np.ndarray]:
-    """Return the prior transform (see ``fit_transit``)."""
+    """Return the prior transform (see ``fit_transit``); the mid-time is at epoch ``n_ref``."""
     k_max = 2.0 * math.sqrt(max(start.depth, 1e-8))
     period = float(start.period) if start.period is not None else 0.0
     period_err = float(start.period_err) if start.period_err is not None else 0.01 * period
     second = float(start.t0_2) if start.t0_2 is not None else 0.0
+    centre = start.t0 + n_ref * period
 
     def transform(cube: np.ndarray) -> np.ndarray:
         x = np.empty(cube.size)
-        x[0] = start.t0 + (cube[0] - 0.5) * start.t14
+        x[0] = centre + (cube[0] - 0.5) * start.t14
         x[1] = start.t14 * 2.0 ** (2.0 * cube[1] - 1.0)
         x[2] = cube[2] * k_max
         x[3] = cube[3] * 0.999
@@ -145,6 +160,13 @@ def fit_transit(
     uniform within 5 of its search errors. A duo's period is not fitted: its
     alias set comes from the search.
 
+    Sampler (``cfg``, optional): ``sample`` is dynesty's sampling method
+    (default "auto": uniform within the ellipsoids for this model), and
+    ``reference_epoch`` (default false) samples a periodic fit's mid-time at
+    ``reference_epoch(time, start)`` instead of the start's epoch, with the
+    same prior width. The reported mid-time is always at the start's epoch:
+    each sample's T_ref - n_ref P.
+
     Budget (``cfg`` maxcall and wall_seconds, optional): a fit that passes
     either stops and is returned with ``converged`` False and no values. A fit
     within both follows the same sampler path as without them.
@@ -155,6 +177,7 @@ def fit_transit(
     names = _names(start.kind)
     model = _model(time, start.kind)
     deadline = clock.monotonic() + float(cfg.get("wall_seconds", math.inf))
+    n_ref = reference_epoch(time, start) if bool(cfg.get("reference_epoch", False)) else 0
 
     def loglike(x: np.ndarray) -> float:
         if clock.monotonic() > deadline:
@@ -169,7 +192,12 @@ def fit_transit(
     sampler = None
     try:
         sampler = dynesty.NestedSampler(
-            loglike, _prior(start, ld_prior), len(names), nlive=int(cfg["nlive"]), rstate=rng
+            loglike,
+            _prior(start, ld_prior, n_ref),
+            len(names),
+            nlive=int(cfg["nlive"]),
+            sample=str(cfg.get("sample", "auto")),
+            rstate=rng,
         )
         sampler.run_nested(dlogz=float(cfg["dlogz"]), maxcall=maxcall, print_progress=False)
     except _OverBudgetError:
@@ -180,6 +208,8 @@ def fit_transit(
     weights = np.exp(results.logwt - results.logz[-1])
     samples = dynesty.utils.resample_equal(results.samples, weights / weights.sum(), rstate=rng)
     columns = {name: samples[:, i] for i, name in enumerate(names)}
+    if n_ref:
+        columns["t0"] = columns["t0"] - n_ref * columns["period"]
     gate = {
         "t0_btjd": columns["t0"],
         "duration_days": columns["t14"],

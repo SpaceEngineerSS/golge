@@ -4,7 +4,13 @@ import numpy as np
 import pytest
 
 from golge.config import load_config
-from golge.validation.fits import Start, fit_transit, light_curve, t23_from_t14
+from golge.validation.fits import (
+    Start,
+    fit_transit,
+    light_curve,
+    reference_epoch,
+    t23_from_t14,
+)
 
 TRUE = {"t0": 2000.3, "t14": 0.30, "k": 0.06, "b": 0.3, "u": (0.4, 0.2)}
 LD_PRIOR = {"u1": (0.4, 0.1), "u2": (0.2, 0.1)}
@@ -71,3 +77,42 @@ def test_a_fit_past_its_budget_is_not_converged(budget: dict[str, float]) -> Non
     result = fit_transit((time, flux, err), start, LD_PRIOR, _budget_cfg(**budget))
     assert not result.converged
     assert result.values == {}
+
+
+def _periodic(epochs: range, seed: int = 11) -> tuple[np.ndarray, ...]:
+    """A synthetic periodic transit (P = 30 d) observed only around the given epochs."""
+    rng = np.random.default_rng(seed)
+    period = 30.0
+    time = np.concatenate(
+        [np.arange(-0.6, 0.6, 600 / 86400) + TRUE["t0"] + n * period for n in epochs]
+    )
+    shape = (TRUE["t14"], TRUE["k"], TRUE["b"], *TRUE["u"])
+    sigma = 4e-4
+    flux = light_curve(time, TRUE["t0"], period, shape) + rng.normal(0, sigma, time.size)
+    return time, flux, np.full(time.size, sigma)
+
+
+def test_the_reference_epoch_is_the_mean_epoch_of_the_in_transit_points() -> None:
+    start = Start(kind="periodic", t0=TRUE["t0"], t14=0.3, depth=0.0036, period=30.0)
+    assert reference_epoch(_periodic(range(11))[0], start) == 5
+    assert reference_epoch(_periodic(range(8, 11))[0], start) == 9
+    single = Start(kind="single", t0=TRUE["t0"], t14=0.3, depth=0.0036)
+    assert reference_epoch(_periodic(range(11))[0], single) == 0
+
+
+def test_a_periodic_fit_at_the_reference_epoch_reports_the_start_epoch() -> None:
+    time, flux, err = _periodic(range(12))
+    start = Start(
+        kind="periodic",
+        t0=TRUE["t0"] + 0.02,
+        t14=0.27,
+        depth=0.0035,
+        period=30.0005,
+        period_err=0.002,
+    )
+    cfg = {**_budget_cfg(), "sample": "rslice", "reference_epoch": True}
+    result = fit_transit((time, flux, err), start, LD_PRIOR, cfg)
+    assert result.converged
+    assert abs(result.values["t0_btjd"] - TRUE["t0"]) < 4 * result.errors["t0_btjd"]
+    assert abs(result.values["period_days"] - 30.0) < 4 * result.errors["period_days"]
+    assert abs(result.values["duration_days"] - TRUE["t14"]) < 4 * result.errors["duration_days"]

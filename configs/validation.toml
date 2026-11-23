@@ -169,6 +169,20 @@ seed = 20261116
 window_durations = 2.0
 maxcall = 2000000
 wall_seconds = 10800
+# Sampler (path B, 2026-11-23; diagnosis in docs/reports/open-questions.md):
+# the uniform sampler within ellipsoids stalled on long multi-sector periodic
+# fits, where the posterior is a thin P-T0 ridge (correlation -0.86 and
+# -0.93, T0 at the first epoch of 165 and 54) joined to a curved b-k-T14
+# grazing region. Two changes, neither touching the likelihood:
+# - reference_epoch: a periodic fit samples its mid-time at the epoch
+#   nearest the mean epoch of its in-transit points (golge.validation.fits
+#   reference_epoch), with the same prior width (+-T14/2 about the start's
+#   ephemeris there); the reported T0 is still at the start's epoch;
+# - sample = "rslice": random-direction slice sampling (dynesty's own advice
+#   for such shapes), 3 + ndim slices per new point, independent of the
+#   ellipsoids' volume.
+sample = "rslice"
+reference_epoch = true
 
 [gate]
 # Minimum detection fraction of expected-detectable objects (operator,
