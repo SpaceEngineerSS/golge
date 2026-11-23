@@ -109,3 +109,16 @@ Changing any fit setting changes the gate state (src and configs tree hashes), a
 2. **The search hash.** `configs/validation.toml` is part of the search configuration hash, so the fit budget changes the hash of every search job. The injection process now running uses the frozen copy (old hash) and is not affected, but any later injection step started from the new code would redo the injection searches and recovery. Proposal: run the injection steps to the end on their frozen copy (`8f7493d`), and record in the ADR that injection-recovery ran under the pre-budget hash, which differs only in `[fit]` and `[gate]`, neither read by the injection steps.
 
 Fold 0's gate run took from 2026-11-15 (prepare) to 2026-11-22 (all searched), with the bases and MAST outages included. Fold 1 needs its own prepare, fetch, bases and search.
+
+## Injection-recovery: one star takes about two days (raised 2026-11-23T03:55Z)
+
+Injection-recovery (`8f7493d`, 2 workers) has done 3,696 of 11,704 jobs; every star so far takes seconds per job (median 3 s) except TIC 35911383 (southern CVZ, many sectors). Its observed search took 2.4 h on the current code, and both workers have been on its periodic injections since 03:05Z. With 44 injection jobs at about 2.4 h each, that star alone is about 53 h at 2 workers (26 h at 4); everything else needs a few hours more.
+
+The time goes to duo alias enumeration over a baseline of about 2,900 d: every alias n up to gap / p_min, each tested at every predicted epoch, so the work grows with the square of the baseline. Each alias's counts of constrained and partial epochs are outputs, so pruning cannot stop early without changing them.
+
+Options, for your decision:
+1. **Let it run** (no change). Injection-recovery ends in about two days.
+2. **An output-identical speed-up** of the epoch tests (vectorised over the epochs of one alias), proved identical by test as `5b84e5e`, applied at a clean point from a new frozen copy. The search hash depends on the configs only, so it stays the same. Not written yet; it departs from "injection completes on 8f7493d", hence your decision.
+3. **Leave TIC 35911383 out of injection-recovery**, counted and reported as dropped for run time. It is the one southern-CVZ star of this length among the 266, so the injection set would lose its longest baseline.
+
+Until you decide, option 1 continues.
