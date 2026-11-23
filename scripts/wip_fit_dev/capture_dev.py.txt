@@ -1,0 +1,36 @@
+"""Capture the fit inputs of every fold 0 fit job (development data; no fit result or statistic is printed)."""
+import ctypes, json, os, sys, pickle
+os.environ.update({k: "1" for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")})
+ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+from pathlib import Path
+import pandas as pd
+from golge.cli import _gate_root, _frozen_fold, _validation_jobs, _gate_fit_jobs
+from golge.config import load_config
+from golge.search.stitch import load_star
+from golge.validation import gate_run, fits
+from golge.validation.gate_run import object_row
+out = Path(sys.argv[1])
+root = _gate_root(); rows = _frozen_fold(0); jobs, _ = _validation_jobs(root)
+search_cfg, cfg = load_config("search"), load_config("validation")
+od = root / "search" / "observed"
+objects = []
+for obj in rows.to_dict("records"):
+    tic = int(obj["tic_id"])
+    lc = load_star(root / "lightcurves", tic, list(search_cfg["stitch"]["priority"]))
+    objects.append(object_row({str(k): v for k, v in obj.items()}, lc, pd.read_parquet(od / f"tic{tic}_tces.parquet"),
+                              json.loads((od / f"tic{tic}_summary.json").read_text(encoding="utf-8")), (search_cfg, cfg)))
+fj, _ = _gate_fit_jobs(root, objects, jobs)
+real = fits.fit_transit
+for i, job in enumerate(fj):
+    cap = {}
+    def grab(data, start, ld, c):
+        cap.update(data=data, start=start, ld=ld); raise SystemExit
+    fits.fit_transit = grab
+    try: gate_run.fit_job({**job, "fit_path": str(out / "scratch.json")})
+    except SystemExit: pass
+    if cap:
+        cap["tic_id"] = int(job["tic_id"]); cap["variant"] = str(job["variant"])
+        pickle.dump(cap, open(out / f"dev{i:02d}.pkl", "wb"))
+        print(i, job["variant"], cap["tic_id"], cap["start"].kind, cap["data"][0].size, flush=True)
+    else:
+        print(i, job["variant"], "no data", flush=True)

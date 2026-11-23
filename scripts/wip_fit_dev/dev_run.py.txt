@@ -1,0 +1,17 @@
+"""Fit the 20 fold 0 development inputs with the committed fitter (convergence and run time only)."""
+import ctypes, os, sys, pickle, time, json, glob
+os.environ.update({k: "1" for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")})
+ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+from golge.config import load_config
+from golge.validation.fits import fit_transit
+cfg = load_config("validation")["fit"]; out = sys.argv[1]
+print("fit cfg", dict(cfg), flush=True)
+for path in sorted(glob.glob(os.path.join(out, "dev*.pkl"))):
+    res_path = path.replace(".pkl", "_new.json")
+    if os.path.exists(res_path): continue
+    cap = pickle.load(open(path, "rb")); t = time.time()
+    r = fit_transit(cap["data"], cap["start"], cap["ld"], cfg)
+    rec = {"dev": os.path.basename(path), "kind": cap["start"].kind, "points": int(cap["data"][0].size),
+           "converged": r.converged, "ncall": r.ncall, "seconds": round(time.time() - t, 1)}
+    json.dump(rec, open(res_path, "w")); print(json.dumps(rec), flush=True)
+print("DONE", flush=True)
