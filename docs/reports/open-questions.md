@@ -99,4 +99,28 @@ Changing any fit setting changes the gate state (src and configs tree hashes), a
   - the verdict is "inconclusive" if more than 20 % of fits do not converge.
   Commit it, seal fold 0 (its results are never read or reported), and run the gate on fold 1. All of it is recorded in the ADR.
 
-**Estimate:** (written here when the copy fit ends, before acting on either path)
+**Estimate (2026-11-23T06:46Z, written before acting):** the copy fit had not ended. It started at 23:11:23Z (process creation 23:11:20Z), and at 06:46:16Z it had run 27,293 s and was still running: iteration 7,084, 9.50 million likelihood calls, sampling efficiency 0.0007, likelihood flat at -2928.4 for the last 5 hours. Its total time is therefore more than 27,293 s, and 19 x 27,293 s / 4 = 129,642 s = 36.01 h, a lower bound. **More than 36 h: path B.**
+
+The bound only crossed 36 h at 06:46:07Z: at 06:43Z it was 35.75 h, which did not decide either way, because the total time of an unfinished fit is only bounded below. The decision rests on that lower bound together with the stall, which shows no sign of ending: efficiency fell from 0.04 to under 0.001.
+
+**Path B is ready but not applied** (branch `fit-budget`, 71f3b49, not merged; tests pass): `[fit] window_durations = 2.0`, `maxcall = 2000000`, `wall_seconds = 10800`, `[gate] max_not_converged_fraction = 0.2`, with the rationale in the config. Tests show a fit within its budget gives the identical result (values, errors and call count) and one past either limit is "not converged".
+
+**Two decisions path B needs before fold 1 runs (raised 2026-11-23T00:05Z):**
+
+1. **QLP bases for fold 1.** The option (b) policy (ADR 0001, 2026-11-21) was frozen for fold 0 and the injection stars. Fold 1 has 388 other stars, mostly on other CCD-sectors. Proposal: the same rule for fold 1 (a CCD-sector is cotrended if it has a basis or at least 3 fold 1 stars fall on it; the rest uncotrended and flagged), its list frozen with its sha256 before any fold 1 QLP star is searched.
+2. **The search hash.** `configs/validation.toml` is part of the search configuration hash, so the fit budget changes the hash of every search job. The injection process now running uses the frozen copy (old hash) and is not affected, but any later injection step started from the new code would redo the injection searches and recovery. Proposal: run the injection steps to the end on their frozen copy (`8f7493d`), and record in the ADR that injection-recovery ran under the pre-budget hash, which differs only in `[fit]` and `[gate]`, neither read by the injection steps.
+
+Fold 0's gate run took from 2026-11-15 (prepare) to 2026-11-22 (all searched), with the bases and MAST outages included. Fold 1 needs its own prepare, fetch, bases and search.
+
+## Injection-recovery: one star takes about two days (raised 2026-11-23T03:55Z)
+
+Injection-recovery (`8f7493d`, 2 workers) has done 3,696 of 11,704 jobs; every star so far takes seconds per job (median 3 s) except TIC 35911383 (southern CVZ, many sectors). Its observed search took 2.4 h on the current code, and both workers have been on its periodic injections since 03:05Z. With 44 injection jobs at about 2.4 h each, that star alone is about 53 h at 2 workers (26 h at 4); everything else needs a few hours more.
+
+The time goes to duo alias enumeration over a baseline of about 2,900 d: every alias n up to gap / p_min, each tested at every predicted epoch, so the work grows with the square of the baseline. Each alias's counts of constrained and partial epochs are outputs, so pruning cannot stop early without changing them.
+
+Options, for your decision:
+1. **Let it run** (no change). Injection-recovery ends in about two days.
+2. **An output-identical speed-up** of the epoch tests (vectorised over the epochs of one alias), proved identical by test as `5b84e5e`, applied at a clean point from a new frozen copy. The search hash depends on the configs only, so it stays the same. Not written yet; it departs from "injection completes on 8f7493d", hence your decision.
+3. **Leave TIC 35911383 out of injection-recovery**, counted and reported as dropped for run time. It is the one southern-CVZ star of this length among the 266, so the injection set would lose its longest baseline.
+
+Until you decide, option 1 continues.

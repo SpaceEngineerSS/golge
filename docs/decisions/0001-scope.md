@@ -159,3 +159,18 @@ Verification as of 2026-11-02. Each entry names the record that was opened.
 - **Sealing (operator decision).** From `golge.validation.sealed` on, `gate-evaluate` writes the per-object table, the fit jobs and the fits of an attempt only into `<gate>/sealed/fold<F>_attempt<N>`, computes and prints no statistic, and marks the directory complete when every fit job has ended (fitted, not converged or failed). `gate-report` is the only reader of the sealed files and refuses (exit 5) before the mark. Supervision counts fit jobs with `golge gate-progress`, from the job manifest (statuses and job counts), never from a result table. `tests/unit/test_gate_sealed.py` tests both. The sealing does not change any fit or any statistic: the same functions run on the same inputs, only the output paths and the step that computes the statistics move.
 - **Attempt 1 is sealed by procedure.** The change alters the code tree hash, and attempt 1 runs from the frozen copy `5dda91d` with its state computed at start, so the change applies to future attempts only. Until attempt 1's report is written, neither `gate_fold0_objects.parquet` nor `<gate>/fits/` is opened, and its fit jobs are counted from the manifest only (`gate-progress` reads the same manifest).
 - **A residual.** The number of fit jobs equals the number of recovered archive-confirmed objects with limb darkening, so a job count reveals it. The operator accepted job counts as the supervision measure.
+
+## Amendment (2026-11-23): injection on its frozen copy; fold 1 bases if the gate moves to fold 1
+
+- **Injection (operator).** The injection steps (observed search of the injection stars and injection-recovery) run to completion on the frozen copy `8f7493d` and its configuration hash. A later change to `configs/validation.toml` (the fit budget of path B) changes the search hash but not what these steps compute, since they read neither `[fit]` nor `[gate]`; they are not rerun for it, and their outputs keep the `8f7493d` hash.
+- **Fold 1 QLP bases (operator, applies if the gate moves to fold 1).** The same rule as fold 0: a QLP CCD-sector is cotrended when it already has a basis or when at least 3 fold 1 stars fall on it (`[bases] min_stars`); every other QLP star-sector is searched uncotrended and flagged. The fold 1 list is frozen with its sha256 before the first fold 1 QLP star is searched.
+
+## Amendment (2026-11-23): path B, attempt 1 stopped, fold 0 sealed
+
+- **Decision by the operator's rule** (`docs/reports/open-questions.md`, rule e0ca4ff, estimate a6dee77). At 06:46:16Z the copy of the TOI-700 e fit had run 27,293 s without ending (9.50 million likelihood calls, efficiency 0.0007), so the remaining 19 fits at 4 workers would take more than 36.0 h: path B.
+- **Attempt 1 stopped.** At 06:50Z the gate chain (`5dda91d`) and its `gate-evaluate --fold 0` step were stopped with 10 of 20 fit jobs done (manifest count). Had it run on, the old code would have written a fold 0 report, which path B forbids.
+- **Fold 0 is sealed.** Its attempt 1 outputs (`gate_fold0_objects.parquet`, `<gate>/fits/`) are left where they are. They are never opened, listed, moved or reported, and no `gate-report --fold 0` is run. The gate chain of `5dda91d` is not restarted.
+- **Development data (operator).** Fold 0 objects may serve as fitter development data. Their fits are rerun from their inputs only (light curves, search values, priors); the sealed result files stay unopened.
+- **Before fold 1**, one commit is recorded here with:
+  - the budget rule (branch `fit-budget`);
+  - a fitter change diagnosed and validated on development data and on pilot injections.
