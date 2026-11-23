@@ -124,3 +124,39 @@ Options, for your decision:
 3. **Leave TIC 35911383 out of injection-recovery**, counted and reported as dropped for run time. It is the one southern-CVZ star of this length among the 266, so the injection set would lose its longest baseline.
 
 Until you decide, option 1 continues.
+
+## Path B fitter: diagnosis (2026-11-23, development data: fold 0 inputs only, sealed results unopened)
+
+- **Where the stall sits.** The live points of the old fitter (uniform sampling within MultiEllipsoid bounds, nlive 400) at iteration 7,000 show two structures:
+  - **a thin P–T0 ridge.** T0 is sampled at the first epoch while the data span 164 epochs (TOI-700 e) and 53 (TOI-2525 c). The correlation is −0.86 and −0.93, and the smallest covariance direction has a width of about 1e-4 of the unit cube.
+  - **a curved b–k–T14 grazing region.** In TOI-700 e the pairwise correlations are 0.63–0.76 and b piles above 0.9.
+
+  dynesty warned that its bootstrap enlargement factor was very large, and sampling efficiency fell from 0.04 to under 0.001. Limb darkening is not involved: u1 and u2 stay near their Gaussian priors.
+- **Ablation on TOI-700 e**, same data, priors, seed and dlogz:
+
+  | Setting | Result | Run time | Calls |
+  |---|---|---|---|
+  | old | stopped, not converged | 27,293 s | 9.5e6 |
+  | rslice only | converged | 518 s | 5.4e5 |
+  | reference epoch only | converged | 1,346 s | 8.7e5 |
+  | both | converged | 494 s | 5.3e5 |
+
+  TOI-2525 c with both changes: 1,020 s and 1.25e6 calls (794 s in the development run). The sampler is the main cause.
+- **Proposed change** (branch `fit-budget`, `4e4762a`, not merged):
+  - `sample = "rslice"`;
+  - `reference_epoch = true`: the mid-time of a periodic fit is sampled at the epoch nearest the mean epoch of its in-transit points, with the same width (±T14/2). The reported T0 is still at the start's epoch.
+
+  The likelihood is unchanged. The prior moves: ±T14/2 now applies at the reference epoch instead of the first epoch, so at the first epoch T0 is free within that width plus n_ref times the period range. For TOI-2525 c, a known TTV system, the epoch-0 T0 moved about 0.8 d from the start and the fit improved. The gate already skips T0 for objects with a TTV flag.
+- **Validation:** incomplete at the pause; see the resume note.
+
+## Fit priors: T14 at the prior's edge (raised 2026-11-23, development data)
+
+On both stalled development objects the T14 posterior sits against the edge of its prior. That prior is log-uniform within a factor 2 of the search's duration.
+- TOI-700 e: the median is 0.060 d against a start of 0.105 d, at the lower edge (0.053 d).
+- TOI-2525 c: the median is 0.559 d against a start of 0.283 d, at the upper edge (0.566 d), with a linear ephemeris over a TTV system.
+
+A truncated posterior biases the duration and shrinks its error, which bears on the duration z-coverage. Options, for your decision:
+1. Keep factor 2 (no change).
+2. Widen it (for example to a factor 4), pre-registered with fold 1 and validated on the pilot injections.
+
+Nothing is changed until you decide.
