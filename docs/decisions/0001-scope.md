@@ -164,3 +164,13 @@ Verification as of 2026-11-02. Each entry names the record that was opened.
 
 - **Injection (operator).** The injection steps (observed search of the injection stars and injection-recovery) run to completion on the frozen copy `8f7493d` and its configuration hash. A later change to `configs/validation.toml` (the fit budget of path B) changes the search hash but not what these steps compute, since they read neither `[fit]` nor `[gate]`; they are not rerun for it, and their outputs keep the `8f7493d` hash.
 - **Fold 1 QLP bases (operator, applies if the gate moves to fold 1).** The same rule as fold 0: a QLP CCD-sector is cotrended when it already has a basis or when at least 3 fold 1 stars fall on it (`[bases] min_stars`); every other QLP star-sector is searched uncotrended and flagged. The fold 1 list is frozen with its sha256 before the first fold 1 QLP star is searched.
+
+## Amendment (2026-11-23): path B, attempt 1 stopped, fold 0 sealed
+
+- **Decision by the operator's rule** (`docs/reports/open-questions.md`, rule e0ca4ff, estimate a6dee77). At 06:46:16Z the copy of the TOI-700 e fit had run 27,293 s without ending (9.50 million likelihood calls, efficiency 0.0007), so the remaining 19 fits at 4 workers would take more than 36.0 h: path B.
+- **Attempt 1 stopped.** At 06:50Z the gate chain (`5dda91d`) and its `gate-evaluate --fold 0` step were stopped with 10 of 20 fit jobs done (manifest count). Had it run on, the old code would have written a fold 0 report, which path B forbids.
+- **Fold 0 is sealed.** Its attempt 1 outputs (`gate_fold0_objects.parquet`, `<gate>/fits/`) are left where they are. They are never opened, listed, moved or reported, and no `gate-report --fold 0` is run. The gate chain of `5dda91d` is not restarted.
+- **Development data (operator).** Fold 0 objects may serve as fitter development data. Their fits are rerun from their inputs only (light curves, search values, priors); the sealed result files stay unopened.
+- **Before fold 1**, one commit is recorded here with:
+  - the budget rule (branch `fit-budget`);
+  - a fitter change diagnosed and validated on development data and on pilot injections.
