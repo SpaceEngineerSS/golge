@@ -149,3 +149,9 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - the fitter development run: 11 of 20 done, all converged.
 
   Fitter work is committed on `fit-budget` (`1b29944`), unmerged. Fold 1 has not started. The resume steps are in `resume-note.md`. (The 06:55Z entry above was first written as 07:05Z; corrected.)
+- 2026-11-30T23:50Z **Resumed on the operator's decisions of 2026-12-01** (recorded in ADR 0001 and open-questions, `7080c4e`).
+  - Injection relaunched at 23:24Z from `f85dbf2` (2 workers): 265 stars, 11,660 jobs, TIC 35911383 dropped for run time and counted. The stale lock was moved aside. 4,449 jobs done at 23:49Z, 0 failed so far.
+  - Partial completeness map written (`golge injection-interim`, `a4b58e4`; report `p3-injection-interim.md`, `bef73b7`; figure in `<data>/previews/`).
+  - Correction: TIC 35911383 has 7 sectors, not many. Run time is a heavy tail, not a function of sector count.
+  - Duo loss diagnosed on the operator's instruction (`p3-duo-injection-loss.md`, `2495f09`): 91 % of duo injections have no data at either epoch, and none tests cross-season pairing. Nothing changed.
+  - **Fold 1 is held** until the operator has seen the duo report. The fitter work (T14 factor 4, pilot validation, merge of `fit-budget`) has not started.
