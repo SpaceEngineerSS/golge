@@ -160,3 +160,22 @@ A truncated posterior biases the duration and shrinks its error, which bears on 
 2. Widen it (for example to a factor 4), pre-registered with fold 1 and validated on the pilot injections.
 
 Nothing is changed until you decide.
+
+## Operator decisions of 2026-12-01 (answers to the questions above)
+
+1. **Fold 1 by the fast path.** No new bases. A fold 1 QLP star-sector on a CCD-sector that already has a basis is cotrended; every other one is searched uncotrended, flagged, with the uncotrended thresholds (`configs/search.toml [uncotrended]`). This is pre-registered in ADR 0001 before fold 1 starts.
+2. **TIC 35911383 is dropped from injection-recovery** for run time. It is counted and reported.
+3. **The T14 prior is widened to a factor 4.** It is validated in the same pilot run as the fitter change (rslice, reference epoch, the budget rule). `fit-budget` is then merged into main, with the validation results in the ADR.
+4. **A partial completeness map** from the finished injection jobs, labelled "partial, injection not complete", goes to `<data>/previews/`.
+
+Work stops at the fold 1 gate report.
+
+## Open item before any campaign planning: run time of multi-sector CVZ stars (raised 2026-12-01)
+
+TIC 35911383 (southern CVZ, many sectors) took about 2.4 h for one search in the duo/alias step. The work grows with the square of the baseline (section of 2026-11-23T03:55Z above). The first campaign was planned as a CVZ sweep, where every star is like this one.
+
+Before that campaign is planned, one of two things must happen:
+- the alias step is measured and sped up, with output-identical tests (as `5b84e5e`);
+- or the first campaign targets non-CVZ fields.
+
+The measured run time per star against sector count is in `docs/reports/p3-injection-interim.md`.

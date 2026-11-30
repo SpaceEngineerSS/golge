@@ -174,3 +174,19 @@ Verification as of 2026-11-02. Each entry names the record that was opened.
 - **Before fold 1**, one commit is recorded here with:
   - the budget rule (branch `fit-budget`);
   - a fitter change diagnosed and validated on development data and on pilot injections.
+
+## Amendment (2026-12-01): fold 1 by the fast path; one injection star dropped; T14 prior
+
+Operator decisions of 2026-12-01, recorded before fold 1 is prepared, fetched or searched.
+
+- **Fold 1 bases, fast path.** This replaces the fold 1 rule of the 2026-11-23 amendment. No basis is built for fold 1.
+  - A fold 1 QLP star-sector is cotrended when its CCD-sector already has a basis: the adopted pilot bases, or the bases built for fold 0 and the injection stars.
+  - Every other QLP star-sector is searched uncotrended, flagged, with the uncotrended thresholds (`configs/search.toml [uncotrended]`), the pipeline's defined fallback.
+  - The frozen basis policy (`<data>/campaigns/cotrend/gate_bases/policy.json`) is used unchanged, and `gate-bases` is not run.
+  - The fold 1 list of CCD-sector states is frozen with its sha256 before the first fold 1 search.
+  - Consequence: more of fold 1 than of fold 0 is searched uncotrended, and uncotrended QLP singles are not promoted. The detection statistic is split by QLP cotrending category, as before.
+- **Injection: TIC 35911383 dropped for run time.** It needs about 2.4 h per job and has 44 jobs.
+  - It is listed in `configs/runtime.toml [injection] drop_for_run_time`, counted in `injection_dropped.json` and reported.
+  - The injection set loses its longest southern-CVZ baseline.
+  - Injection-recovery therefore finishes on a frozen copy later than `8f7493d`. Its `configs/` apart from the operational `runtime.toml` are identical to `8f7493d`'s, so the search hash and the finished jobs stand.
+- **T14 prior.** Log-uniform within a factor 4 of the search's duration (it was 2), `[fit] t14_prior_factor`. On both development objects the posterior sat against the factor-2 edge. It is validated on pilot injections together with the fitter change, before fold 1.
