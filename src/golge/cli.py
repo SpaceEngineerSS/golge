@@ -2576,12 +2576,18 @@ def injection_run_command() -> None:
     Claret (2017) coefficients. Stars without Teff or log g get no
     coefficients and are skipped and counted; a star drawn into the basis of
     a CCD-sector it is searched in is dropped and counted
-    (configs/validation.toml [injection]). Writes the recovery table and the
+    (configs/validation.toml [injection]), as is a star listed in
+    configs/runtime.toml [injection] drop_for_run_time. Writes the recovery table and the
     completeness maps; resumable.
     """
     from golge.catalog import claret  # noqa: PLC0415
     from golge.search.pipeline import _t14_max, search_star, stellar_parameters  # noqa: PLC0415
-    from golge.validation.injection import Star, build_jobs, min_gap_days  # noqa: PLC0415
+    from golge.validation.injection import (  # noqa: PLC0415
+        Star,
+        build_jobs,
+        min_gap_days,
+        run_time_drops,
+    )
     from golge.validation.limb_darkening import (  # noqa: PLC0415
         ClaretModel,
         GridModel,
@@ -2600,10 +2606,16 @@ def injection_run_command() -> None:
         GridModel(claret.load(ld_cfg)), GridModel(claret.load_phoenix(ld_cfg)), ld_cfg
     )
     own = _own_basis_stars(root)
-    stars, kept_jobs, dropped = {}, [], {"no limb darkening": 0, "in its own basis": 0}
+    # Stars left out for run time (operator decision; operational, counted and reported).
+    slow = run_time_drops(load_config("runtime"))
+    stars, kept_jobs = {}, []
+    dropped = {"no limb darkening": 0, "in its own basis": 0, "dropped for run time": 0}
     t14_max = 0.0
     for job in base_jobs:
         tic = int(job["tic_id"])
+        if tic in slow:
+            dropped["dropped for run time"] += 1
+            continue
         segments = pd.read_parquet(root / "lightcurves" / f"tic{tic}_segments.parquet")
         if any(tic in own.get(k, set()) for k in star_keys(segments, priority)):
             dropped["in its own basis"] += 1

@@ -240,6 +240,15 @@ def apply_job_injections(lc: StarLightCurve, job: Mapping[str, Any]) -> StarLigh
     return inject(lc, [Injection(**{**p, "epochs": tuple(p["epochs"])}) for p in payload])
 
 
+def run_time_drops(runtime_cfg: Mapping[str, Any]) -> set[int]:
+    """Return the TIC IDs left out of injection-recovery for run time.
+
+    ``configs/runtime.toml [injection] drop_for_run_time`` (operational; an
+    operator decision per star). They are counted and reported, never silent.
+    """
+    return {int(t) for t in runtime_cfg.get("injection", {}).get("drop_for_run_time", [])}
+
+
 def min_gap_days(
     cfg: Mapping[str, Any], detrend_cfg: Mapping[str, Any], t14_max_days: float
 ) -> float:
