@@ -179,3 +179,11 @@ Before that campaign is planned, one of two things must happen:
 - or the first campaign targets non-CVZ fields.
 
 The measured run time per star against sector count is in `docs/reports/p3-injection-interim.md`.
+
+## Correction and two findings from the interim injection report (2026-12-01)
+
+Details are in `p3-injection-interim.md`.
+
+- **Correction: TIC 35911383 has 7 sectors.** I called it a many-sector star above (2026-11-23T03:55Z and 2026-12-01). Other 7-sector stars search in about 5 s; this one took 2.4 h.
+- **Run time is a heavy tail, not a function of sector count.** The median search is about 107 s even at 33–43 sectors. What drives the slow stars (events, pairs, aliases) has not been measured. The item above stands, reworded: measure the tail's cause and bound it before the first campaign, whatever fields it targets.
+- **Duo recovery is low in the partial map.** At periods of 500–1000 d, 2–6 % of duo injections are recovered, while the same depths as lone events are recovered at 61–69 %. The loss is in the duo step, and which part of it is unmeasured. Question for you: should this be diagnosed before the fold 1 gate runs, or after its report? Until you decide, fold 1 proceeds as planned, since its duo containment test will show the same effect on real objects.

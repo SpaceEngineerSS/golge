@@ -2749,7 +2749,9 @@ def interim_figure(table: pd.DataFrame, summary: Mapping[str, Any], caption: str
         return float(label.strip("([").split(",")[0])
 
     modes = [m for m in ("periodic", "duo", "single") if m in set(table["mode"])]
-    fig, axes = plt.subplots(1, len(modes), figsize=(5.2 * len(modes), 4.6), squeeze=False)
+    fig, axes = plt.subplots(
+        1, len(modes), figsize=(5.6 * len(modes), 4.8), squeeze=False, layout="constrained"
+    )
     image = None
     for ax, mode in zip(axes[0], modes, strict=True):
         part = table[table["mode"] == mode]
@@ -2765,7 +2767,8 @@ def interim_figure(table: pd.DataFrame, summary: Mapping[str, Any], caption: str
         ax.set_xticks(range(len(periods)), periods, rotation=30, ha="right")
         ax.set_yticks(range(len(ratios)), ratios)
         ax.set_xlabel("period (d)")
-        ax.set_ylabel("radius ratio")
+        if ax is axes[0][0]:
+            ax.set_ylabel("radius ratio")
         ax.set_title(mode)
     if image is not None:
         fig.colorbar(image, ax=list(axes[0]), label="recovered fraction", shrink=0.85)
@@ -2776,7 +2779,7 @@ def interim_figure(table: pd.DataFrame, summary: Mapping[str, Any], caption: str
     previews = data_dir() / "previews"
     previews.mkdir(parents=True, exist_ok=True)
     name = "6_tamlik_kismi.png"
-    fig.savefig(previews / name, dpi=130, bbox_inches="tight")
+    fig.savefig(previews / name, dpi=130)
     plt.close(fig)
     captions_path = previews / "captions.json"
     captions = (
