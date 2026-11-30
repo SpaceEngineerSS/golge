@@ -2536,9 +2536,9 @@ def _own_basis_stars(root: Path) -> dict[tuple[int, int, int], set[int]]:
     return out
 
 
-def _injection_report(root: Path, jobs: list[dict[str, Any]], cfg: dict[str, Any]) -> None:
-    """Write the injection recovery table and completeness maps (all labelled synthetic)."""
-    from golge.validation.injection import completeness, recovery  # noqa: PLC0415
+def _injection_results(root: Path, jobs: list[dict[str, Any]], cfg: dict[str, Any]) -> pd.DataFrame:
+    """Return one row per injection of ``jobs`` with its recovery and reporting bins (synthetic)."""
+    from golge.validation.injection import recovery  # noqa: PLC0415
 
     def read_tces(job: Mapping[str, Any]) -> pd.DataFrame:
         path = Path(str(job["out_dir"])) / f"tic{int(job['tic_id'])}_tces.parquet"
@@ -2558,30 +2558,31 @@ def _injection_report(root: Path, jobs: list[dict[str, Any]], cfg: dict[str, Any
         results["k_bin"] = pd.cut(
             results["radius_ratio"], [0.02, 0.05, 0.1, 0.2], include_lowest=True
         ).astype(str)
+    return results
+
+
+COMPLETENESS_GROUPS = (["mode"], ["mode", "tmag_bin"], ["mode", "period_bin", "k_bin"])
+
+
+def _injection_report(root: Path, jobs: list[dict[str, Any]], cfg: dict[str, Any]) -> None:
+    """Write the injection recovery table and completeness maps (all labelled synthetic)."""
+    from golge.validation.injection import completeness  # noqa: PLC0415
+
+    results = _injection_results(root, jobs, cfg)
     results.to_parquet(root / "injection_recovery.parquet", index=False)
     if len(results):
-        for by in (["mode"], ["mode", "tmag_bin"], ["mode", "period_bin", "k_bin"]):
+        for by in COMPLETENESS_GROUPS:
             table = completeness(results, by)
             table.to_parquet(root / f"completeness_{'_'.join(by)}.parquet", index=False)
             typer.echo(table.to_string())
 
 
-@app.command("injection-run")
-@locked(_injection_root)
-def injection_run_command() -> None:
-    """Run injection-recovery (P3.2) on the ready injection stars; labelled synthetic throughout.
-
-    Per star: the grid of ``golge.validation.injection.build_jobs`` with the
-    star's density (TIC radius and mass, the search's fallback) and its own
-    Claret (2017) coefficients. Stars without Teff or log g get no
-    coefficients and are skipped and counted; a star drawn into the basis of
-    a CCD-sector it is searched in is dropped and counted
-    (configs/validation.toml [injection]), as is a star listed in
-    configs/runtime.toml [injection] drop_for_run_time. Writes the recovery table and the
-    completeness maps; resumable.
-    """
+def _injection_jobs(
+    root: Path,
+) -> tuple[list[dict[str, Any]], dict[str, int], dict[str, Any]]:
+    """Return the injection-recovery jobs, the dropped-star counts and the [injection] config."""
     from golge.catalog import claret  # noqa: PLC0415
-    from golge.search.pipeline import _t14_max, search_star, stellar_parameters  # noqa: PLC0415
+    from golge.search.pipeline import _t14_max, stellar_parameters  # noqa: PLC0415
     from golge.validation.injection import (  # noqa: PLC0415
         Star,
         build_jobs,
@@ -2596,8 +2597,6 @@ def injection_run_command() -> None:
     )
     from golge.validation.run import star_keys  # noqa: PLC0415
 
-    root = _injection_root()
-    record_run(root, "injection-run")
     validation, detrend_cfg = load_config("validation"), load_config("detrend")
     cfg, ld_cfg = validation["injection"], validation["limb_darkening"]
     priority = list(load_config("search")["stitch"]["priority"])
@@ -2636,6 +2635,28 @@ def injection_run_command() -> None:
         kept_jobs.append(job)
     jobs = build_jobs(kept_jobs, stars, cfg, min_gap_days(cfg, detrend_cfg, t14_max))
     typer.echo(f"{len(stars)} stars, {len(jobs)} injection jobs; dropped {dropped}")
+    return jobs, dropped, dict(cfg)
+
+
+@app.command("injection-run")
+@locked(_injection_root)
+def injection_run_command() -> None:
+    """Run injection-recovery (P3.2) on the ready injection stars; labelled synthetic throughout.
+
+    Per star: the grid of ``golge.validation.injection.build_jobs`` with the
+    star's density (TIC radius and mass, the search's fallback) and its own
+    Claret (2017) coefficients. Stars without Teff or log g get no
+    coefficients and are skipped and counted; a star drawn into the basis of
+    a CCD-sector it is searched in is dropped and counted
+    (configs/validation.toml [injection]), as is a star listed in
+    configs/runtime.toml [injection] drop_for_run_time. Writes the recovery table and the
+    completeness maps; resumable.
+    """
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+
+    root = _injection_root()
+    record_run(root, "injection-run")
+    jobs, dropped, cfg = _injection_jobs(root)
     outcomes = run_jobs(
         search_star, jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
     )
@@ -2646,6 +2667,124 @@ def injection_run_command() -> None:
     typer.echo(f"{len(outcomes)} jobs run now, {len(failed)} failed")
     if failed:
         raise typer.Exit(code=1)
+
+
+PARTIAL = "partial, injection not complete"
+
+
+@app.command("injection-interim")
+def injection_interim_command(
+    *,
+    caption: Annotated[
+        str, typer.Option(help="Caption of the preview figure (captions.json).")
+    ] = f"Injection-recovery completeness: {PARTIAL} (synthetic)",
+) -> None:
+    """Write a partial completeness map from the finished injection jobs (labelled, synthetic).
+
+    Reads the job manifest read-only, so it can run beside ``injection-run``.
+    Writes to ``<injection>/interim/<utc>/``: the recovery table and the
+    completeness tables of the jobs done so far, each labelled
+    "partial, injection not complete", and the run time of every done job
+    with its star's number of sectors. The preview figure goes to
+    ``<data>/previews/`` with a Turkish caption in ``captions.json``.
+    """
+    import duckdb  # noqa: PLC0415
+
+    from golge.validation.injection import completeness  # noqa: PLC0415
+
+    root = _injection_root()
+    jobs, dropped, cfg = _injection_jobs(root)
+    with duckdb.connect(str(root / "manifest.duckdb"), read_only=True) as connection:
+        manifest = connection.execute(
+            "SELECT tic_id, step, variant, seconds FROM manifest WHERE status = 'done'"
+        ).df()
+    done = {(int(t), str(v)) for t, v in zip(manifest["tic_id"], manifest["variant"], strict=True)}
+    finished = [j for j in jobs if (int(j["tic_id"]), str(j["variant"])) in done]
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    out = root / "interim" / stamp
+    out.mkdir(parents=True, exist_ok=True)
+    results = _injection_results(root, finished, cfg)
+    results["label"] = PARTIAL
+    results.to_parquet(out / "injection_recovery.parquet", index=False)
+    tables = {}
+    for by in COMPLETENESS_GROUPS:
+        table = completeness(results, by)
+        table["label"] = PARTIAL
+        table.to_parquet(out / f"completeness_{'_'.join(by)}.parquet", index=False)
+        tables["_".join(by)] = table
+    sectors = {}
+    for job in _validation_jobs(root)[0]:
+        tic = int(job["tic_id"])
+        segments = pd.read_parquet(root / "lightcurves" / f"tic{tic}_segments.parquet")
+        sectors[tic] = int(segments["sector"].nunique())
+    manifest["n_sectors"] = manifest["tic_id"].astype(int).map(sectors)
+    manifest.to_parquet(out / "job_seconds.parquet", index=False)
+    summary = {
+        "label": PARTIAL,
+        "synthetic": True,
+        "written_utc": stamp,
+        "jobs_total": len(jobs),
+        "jobs_done": len(finished),
+        "stars_total": len({int(j["tic_id"]) for j in jobs}),
+        "stars_with_done_jobs": len({int(j["tic_id"]) for j in finished}),
+        "injections": len(results),
+        "dropped": dropped,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    name = interim_figure(tables["mode_period_bin_k_bin"], summary, caption)
+    typer.echo(json.dumps({**summary, "out": str(out), "preview": name}, indent=2))
+    typer.echo(tables["mode"].to_string())
+
+
+def interim_figure(table: pd.DataFrame, summary: Mapping[str, Any], caption: str) -> str:
+    """Draw the partial completeness maps (period x radius ratio per mode); return the file name."""
+    import matplotlib as mpl  # noqa: PLC0415
+
+    mpl.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415
+
+    def left(label: str) -> float:
+        return float(label.strip("([").split(",")[0])
+
+    modes = [m for m in ("periodic", "duo", "single") if m in set(table["mode"])]
+    fig, axes = plt.subplots(1, len(modes), figsize=(5.2 * len(modes), 4.6), squeeze=False)
+    image = None
+    for ax, mode in zip(axes[0], modes, strict=True):
+        part = table[table["mode"] == mode]
+        periods = sorted(set(part["period_bin"]), key=left)
+        ratios = sorted(set(part["k_bin"]), key=left)
+        grid = np.full((len(ratios), len(periods)), np.nan)
+        for row in part.to_dict("records"):
+            i, j = ratios.index(row["k_bin"]), periods.index(row["period_bin"])
+            grid[i, j] = row["fraction"]
+            text = f"{row['fraction']:.2f}\nn={row['n']}"
+            ax.text(j, i, text, ha="center", va="center", color="white", fontsize=8)
+        image = ax.imshow(grid, vmin=0, vmax=1, origin="lower", cmap="cividis", aspect="auto")
+        ax.set_xticks(range(len(periods)), periods, rotation=30, ha="right")
+        ax.set_yticks(range(len(ratios)), ratios)
+        ax.set_xlabel("period (d)")
+        ax.set_ylabel("radius ratio")
+        ax.set_title(mode)
+    if image is not None:
+        fig.colorbar(image, ax=list(axes[0]), label="recovered fraction", shrink=0.85)
+    fig.suptitle(
+        f"Injection-recovery completeness: {PARTIAL} (synthetic). "
+        f"{summary['jobs_done']} of {summary['jobs_total']} jobs, {summary['written_utc']}"
+    )
+    previews = data_dir() / "previews"
+    previews.mkdir(parents=True, exist_ok=True)
+    name = "6_tamlik_kismi.png"
+    fig.savefig(previews / name, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+    captions_path = previews / "captions.json"
+    captions = (
+        json.loads(captions_path.read_text(encoding="utf-8")) if captions_path.is_file() else {}
+    )
+    captions[name] = f"{caption} ({summary['jobs_done']} / {summary['jobs_total']})"
+    captions_path.write_text(json.dumps(captions, indent=2, ensure_ascii=False), encoding="utf-8")
+    return name
 
 
 def _gate_attempt(root: Path, fold: int, current: dict[str, str]) -> int:
