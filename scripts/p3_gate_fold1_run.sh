@@ -8,6 +8,11 @@
 # is unset below.
 #
 # usage: scripts/p3_gate_fold1_run.sh   (rerun after any stop: done steps are skipped)
+#        GOLGE_SEARCH_ONLY=1 scripts/p3_gate_fold1_run.sh
+#            stops when every star is searched. The search does not use the
+#            fitter, so it may run while the fitter validation is still
+#            running; the evaluation (which fits) is started afterwards,
+#            without the variable, from the commit holding the validated fitter.
 #
 # Logs (data = GOLGE_DATA_DIR, or %LOCALAPPDATA%\golge\Cache):
 #   <data>/runs/p3_gate_fold1_run.log          one line per step, then "### CHAIN DONE" or "FAILED"
@@ -188,6 +193,9 @@ until complete; do
     note "round $round gate-search: exit $rc, $(( $(date +%s) - start ))s; $(grep -E '^stars:' "$steps/round_${round}_gate.log" | tail -n 1)"
 done
 note "every fold 1 star searched"
+if [ -n "${GOLGE_SEARCH_ONLY:-}" ]; then
+    finish DONE "fold 1 searched; evaluation not started (search only)" 0
+fi
 
 # Sealed: gate-evaluate writes only into the attempt's sealed directory and
 # computes no statistic; gate-report is the only reader.
