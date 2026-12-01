@@ -144,6 +144,32 @@ min_flagged_fraction = 0.5
 # consistency of their depth and duration (z-scores).
 depth_z_max = 3.0
 duration_z_max = 3.0
+# Depth test at a common trial duration (pre-gate design correction, operator
+# instruction 2026-12-01, before any fold 1 search; ADR 0001;
+# docs/reports/open-questions.md "Duo gap"). The test compared each event's
+# own best box. A box's depth depends on its duration (a box wider than the
+# transit is shallower) and the depth error holds noise only, so two transits
+# of one planet measured at different trial durations failed: on the
+# corrected duo injections (synthetic, development) 127 of 212 detected
+# TESS-SPOC pairs, more of them the deeper the transit. Now both depths are
+# re-measured by the masked pass at one common trial duration, the one of
+# those both events were measured at with the largest combined SNR
+# (golge.search.duo.common_duration_depths). The duration test and the
+# reported depths are unchanged.
+depth_at_common_duration = true
+# Same-product depth term: this fraction of the mean depth joins the two
+# depth errors in quadrature when both events have the same depth-scale key.
+# Measured after the correction above, on the same injections: the robust
+# sigma (1.4826 MAD) of ln(depth 1 / depth 2) at the common duration between
+# the two events of one injected planet, for pairs of one key
+# (scripts/p3_duo_common_duration.py report): TESS-SPOC 0.056 (213 pairs),
+# QLP before Sector 94 0.067 (497), TGLC 0.087 (153). At each event's own
+# duration it was 0.146, 0.163 and 0.183. The value holds the noise of the
+# two depths as well (median 0.022, 0.034 and 0.066), so the term is a little
+# generous at low SNR. No injection had both events in QLP from Sector 94;
+# that key takes the QLP value. The duo thresholds below are recalibrated
+# with this pairing.
+same_product_depth_frac = { "TESS-SPOC" = 0.056, QLP = 0.067, "QLP S94+" = 0.067, TGLC = 0.087 }
 # Extra fractional depth uncertainty when the two events come from different
 # products, which deblend and dilute differently. Provisional: no pilot star
 # has a transit seen in two products, so this is not yet measured.
@@ -178,7 +204,17 @@ product_depth_scale_interval = { "TESS-SPOC" = [1.0, 1.0], QLP = [1.0, 1.0], "QL
 # reproduces exactly). scripts/p3_duo_rule_far.py; <pilot>/duo_rule_far.json,
 # sha256 43230a8e46f355ed465db359d651f8c906d4030fdbec6e3e8cde1488cc81582;
 # docs/reports/open-questions.md (2026-11-21).
-snr_threshold = { "TESS-SPOC" = 11.2, QLP = 16.7, TGLC = 11.2 }
+#
+# Recalibrated again with the depth test at a common trial duration and the
+# same-product term above (operator instruction 2026-12-01, before any fold 1
+# search): by the same procedure, from the same pilot null detections with
+# their per-duration boxes measured again (6,593 of 6,593 reproduce the
+# stored measurement), QLP 15.4 (rate 0.0090 per star-equivalent, adopted
+# family inverted; 16.7 with the earlier pairing, which the procedure
+# reproduces exactly; at 16.7 the new pairing gives 0.0065). TESS-SPOC has no
+# null pair and TGLC 0.0019 at the floor, so both stay at the floor 11.2.
+# scripts/p3_duo_common_duration.py report; <pilot>/duo_common_duration.json.
+snr_threshold = { "TESS-SPOC" = 11.2, QLP = 15.4, TGLC = 11.2 }
 
 [uncotrended]
 # Pre-registered before any gate search (operator decision, 2026-11-16).
@@ -221,7 +257,16 @@ snr_threshold = { "TESS-SPOC" = 11.2, QLP = 16.7, TGLC = 11.2 }
 # the earlier pairing, which the procedure reproduces exactly.
 # scripts/p3_duo_rule_far.py; <confirm>/off/duo_rule_far.json, sha256
 # 1a0369bc7fa591bc04037c3559b89e57f12a7aafc182470be060bf5095ad624.
-duo_snr_threshold = { QLP = 50.6 }
+#
+# Recalibrated again with the depth test at a common trial duration and the
+# same-product term (operator instruction 2026-12-01, before any fold 1
+# search): 57.3 by the same procedure on the same off-arm null detections
+# with their per-duration boxes measured again (117,528 of 117,528 reproduce
+# the stored measurement; adopted family shuffle, rate 0.0090). 50.6 with
+# the earlier pairing, which the procedure reproduces exactly; at 50.6 the
+# new pairing gives 0.0142, above the target.
+# scripts/p3_duo_common_duration.py report; <pilot>/duo_common_duration.json.
+duo_snr_threshold = { QLP = 57.3 }
 
 # Off-arm QLP single-event rate per star-equivalent (adopted family, shuffle
 # at every point; star-bootstrap 95 %), at the same SNR points as

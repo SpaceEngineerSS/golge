@@ -1,7 +1,7 @@
 """Pairing of single events across seasons into duo-transit candidates."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -18,6 +18,9 @@ class DuoPair:
     depth_z: float
     duration_z: float
     cross_product: bool
+    # The common trial duration the depths were compared at, or None when
+    # they were compared as measured.
+    depth_duration_days: float | None = None
 
 
 def duration_err(event: SingleEvent, step_factor: float) -> float:
@@ -39,7 +42,10 @@ def depth_z(
 ) -> float:
     """Return the depth z-score of two events (operator decision 2026-11-16).
 
-    Events with the same depth-scale key are compared as measured. Events of
+    Events with the same depth-scale key are compared as measured, with the
+    same-product term (``same_product_depth_frac`` times the mean depth, the
+    measured scatter between two transits of one planet) joining the errors
+    in quadrature. Events of
     different keys are carried to the TESS-SPOC scale, each depth and its
     error divided by an end of its key's measured interval
     (``[duo] product_depth_scale_interval``); of the end pairs, the one with
@@ -50,7 +56,11 @@ def depth_z(
     """
     first, second = pair
     if keys[0] == keys[1]:
-        sigma = np.hypot(first.depth_err, second.depth_err)
+        same = duo_cfg.get("same_product_depth_frac", 0.0)
+        # One value, or one per depth-scale key.
+        frac = float(same[keys[0]]) if isinstance(same, Mapping) else float(same)
+        extra = frac * 0.5 * (first.depth + second.depth)
+        sigma = np.sqrt(first.depth_err**2 + second.depth_err**2 + extra**2)
         return float(abs(first.depth - second.depth) / sigma)
     frac = float(duo_cfg["cross_product_depth_frac"])
     intervals = duo_cfg.get("product_depth_scale_interval")
@@ -68,14 +78,49 @@ def depth_z(
     return best
 
 
-def pair_events(
+Trials = Sequence[tuple[float, float, float, float]]
+
+
+def common_duration_depths(
+    first: Trials, second: Trials
+) -> tuple[float, tuple[float, float], tuple[float, float]] | None:
+    """Return the common trial duration of two events and each one's depth and error there.
+
+    ``first``, ``second``: each event's masked-pass boxes as (duration, depth,
+    depth error, SNR) per trial duration (``golge.search.single.duration_trials``).
+    Of the durations both events were measured at, the one with the largest
+    combined SNR (the two SNRs in quadrature); None when they share none.
+    """
+    b_by = {round(d, 9): (depth, err, snr) for d, depth, err, snr in second}
+    best: tuple[float, float, tuple[float, float], tuple[float, float]] | None = None
+    for d, depth, err, snr in first:
+        other = b_by.get(round(d, 9))
+        if other is None:
+            continue
+        combined = float(np.hypot(snr, other[2]))
+        if best is None or combined > best[0]:
+            best = (combined, float(d), (depth, err), (other[0], other[1]))
+    return None if best is None else (best[1], best[2], best[3])
+
+
+def pair_events(  # noqa: PLR0913 - the events, their seasons, two config tables, two options
     events: Sequence[SingleEvent],
     season_of: Mapping[int, int],
     single_cfg: Mapping[str, Any],
     duo_cfg: Mapping[str, Any],
     from_sector: int | None = None,
+    *,
+    trials: Mapping[SingleEvent, Trials] | None = None,
 ) -> list[DuoPair]:
     """Return every consistent pair of detections in different seasons.
+
+    With ``[duo] depth_at_common_duration`` and both events' ``trials``, the
+    depth test compares the two depths re-measured at one common trial
+    duration (``common_duration_depths``; design correction of 2026-12-01):
+    each event's own best box has its own duration, and the depth of a box
+    depends on its duration. A pair without a common duration, or without
+    trials, is compared as measured. The duration test and the pair's
+    reported values are unchanged.
 
     Parameters
     ----------
@@ -89,8 +134,11 @@ def pair_events(
         The sector from which QLP is TGLC-based (``configs/products.toml``
         [qlp] tglc_photometry_from_sector), with its own depth scale; None
         treats every QLP sector alike.
+    trials
+        Each event's masked-pass boxes per trial duration.
     """
     step = float(single_cfg["step_factor"])
+    common = bool(duo_cfg.get("depth_at_common_duration", False)) and trials is not None
     pairs: list[DuoPair] = []
     ordered = sorted(events, key=lambda e: e.t0_btjd)
     for i, first in enumerate(ordered):
@@ -99,11 +147,23 @@ def pair_events(
                 continue
             keys = (scale_key(first, from_sector), scale_key(second, from_sector))
             cross = keys[0] != keys[1]
-            z_depth = depth_z((first, second), keys, duo_cfg)
+            compared, at = (first, second), None
+            shared = (
+                common_duration_depths(trials[first], trials[second])
+                if common and trials is not None and first in trials and second in trials
+                else None
+            )
+            if shared is not None:
+                at, (d1, e1), (d2, e2) = shared
+                compared = (
+                    replace(first, depth=d1, depth_err=e1),
+                    replace(second, depth=d2, depth_err=e2),
+                )
+            z_depth = depth_z(compared, keys, duo_cfg)
             dur_sigma = np.hypot(duration_err(first, step), duration_err(second, step))
             duration_z = abs(first.duration_days - second.duration_days) / dur_sigma
             if z_depth <= float(duo_cfg["depth_z_max"]) and duration_z <= float(
                 duo_cfg["duration_z_max"]
             ):
-                pairs.append(DuoPair(first, second, z_depth, float(duration_z), cross))
+                pairs.append(DuoPair(first, second, z_depth, float(duration_z), cross, at))
     return pairs

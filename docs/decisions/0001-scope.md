@@ -211,3 +211,127 @@ Operator decisions of 2026-12-01, after `docs/reports/p3-duo-injection-loss.md`.
 
   Their search hash is pinned in `configs/run_overrides.toml` (`[[pin]]`, `ae4639c7…`). The new duo jobs are pinned to the hash of this commit (`a7e4b8b9…`), so the later `[fit]` and `[gate]` changes of path B do not rerun them.
 - **Fold 1 fetch started; nothing searched.** `scripts/p3_gate_fold1_fetch.sh` (`d54b9b4`) prepares fold 1 and fetches its light curves. The fetch does not depend on the basis decision. The fast-path decision of the amendment above is **suspended**: the operator decides between the fast path and new bases after seeing the duo completeness by product and cotrend status, and the number of fold 1 QLP star-sectors the fast path would cotrend.
+
+## Amendment (2026-12-01): the fold 1 basis rule, fixed before the corrected duo results exist
+
+Operator rule of 2026-12-01, recorded at 00:45Z. At that time no corrected duo injection job (`inj-duoc`) had run, and the fold 1 fetch was in progress (80 of 350 stars).
+
+- **Measure:** the fraction of fold 1 QLP star-sectors that would be cotrended under the fast path, that is, whose CCD-sector already has a basis.
+- **50 % or more: fast path.** Fold 1 is searched with the existing bases; every other QLP star-sector is uncotrended, with the uncotrended thresholds.
+- **Below 50 %:** bases are built for every CCD-sector with at least 3 fold 1 stars (the fold 0 rule), the list frozen before the first fold 1 QLP search; then the search.
+- The measured fraction and the chosen path are recorded below, before the first fold 1 search.
+- The corrected duo completeness by product and cotrend status is reported in the journal as information. It does not enter the rule.
+- **Then fold 1 runs to the end:** search, fits with the validated fitter, and the gate report through the sealed procedure, with the statistics overall and split by no QLP, QLP cotrended, QLP uncotrended and mixed.
+- **Gate passes:** the first campaign is planned (plan only, nothing run). **Fails or inconclusive:** stop and report.
+
+## Amendment (2026-12-01): fold 1 measured at 41.1 % cotrended; bases are built
+
+Measured at 08:20Z, after the fold 1 fetch ended (04:00Z, 388 stars) and before any fold 1 search, by `scripts/p3_gate_fold1_bases.py --freeze`.
+
+- **Fraction:** 361 of 879 fold 1 QLP star-sectors lie on a CCD-sector with a basis: **0.411**. 165 of the 388 stars have QLP sectors. The other star-sectors: 141 on CCD-sectors with a recorded decision of no basis, 377 never drawn.
+- **Path, by the rule above:** below 50 %, so bases are built for the CCD-sectors with at least 3 fold 1 stars.
+- **Frozen list:** every star-sector's state, in `<gate>/stages/fold1_bases.json`, sha256 `68f12a87…`.
+- **Build list:** 17 CCD-sectors, frozen as the policy addendum `<cotrend>/gate_bases/policy_fold1.json` before the first fold 1 QLP search. The frozen policy of fold 0 and injection (`policy.json`) is not rewritten; the search reads both (`golge.cotrend.stream_bases.load_policy`).
+  - 61 CCD-sectors have at least 3 fold 1 stars: 34 already have a basis; 10 carry a recorded decision of no basis and are not drawn again (a CCD-sector decided once is never drawn again); 17 were never drawn and are built.
+  - The frozen file's own field `ccd_sectors_min_stars_would_build` says 27: it counted the 10 decided ones as well. The build list is the 17.
+  - The 17 hold 59 star-sectors. If every one gets a basis, 420 of 879 (0.478) are cotrended; the rest are searched uncotrended, with the uncotrended thresholds.
+- **A consequence for earlier searches.** 12 of the 17 CCD-sectors held one or two fold 0 or injection stars, which were searched uncotrended there under the policy of their time. Those searches stand as run: each star's summary records the bases it used (`bases_tag`), and neither fold 0 nor the injection run is searched again.
+- **Chain:** `scripts/p3_gate_fold1_run.sh` runs `golge gate-bases`, then refuses to search unless every CCD-sector of the build list is decided and every other state equals the frozen list.
+
+## Amendment (2026-12-01): final pre-gate decisions and the freeze
+
+Operator decisions of 2026-12-01, recorded before the validation rerun and before any fold 1 search or evaluation. After the three items below the pipeline and the gate are frozen: nothing else is improved before the fold 1 gate, and anything found later is recorded as a known limitation.
+
+### 1. Family-wise tolerance of the coverage and bias tests (pre-registered)
+
+- **The flaw.** The gate, and the pilot fitter validation with it, require every coverage and bias test of every parameter to pass: 12 tests for the four parameters, each run at 0.05 (bias limit 2.0). A perfectly calibrated fitter then fails at least one of them often. This is a multiple-comparison flaw, independent of any data.
+- **The correction.** The 12 tests are one family at `[gate] family_alpha = 0.05`. Each test runs at the Šidák level 1 − (1 − 0.05)^(1/12) = 0.004265; the bias limit is the two-sided normal quantile at that level, 2.858 standard errors (`golge.validation.gate.test_levels`). The targets (0.683 and 0.954) and the tests themselves are unchanged. The pilot fitter validation uses the same function, so the correction applies there as well; its three criteria are otherwise unchanged.
+- **Rationale: simulation** (`scripts/p3_gate_tolerance.py`, 20,000 trials per case, synthetic z-scores through `golge.validation.gate.coverage`; `<pilot>/gate_tolerance.json`). Fraction of trials in which every test passes:
+
+  | Case | Perfect fitter, each test at 0.05 | Perfect fitter, corrected | Errors 30 % too small, corrected |
+  |---|---|---|---|
+  | Pilot validation (87, 87, 87 and 18 values) | 0.614 | 0.959 | 0.001 |
+  | Gate, 20 fitted objects | 0.707 | 0.968 | 0.260 |
+  | Gate, 40 fitted objects | 0.620 | 0.961 | 0.039 |
+  | Gate, 80 fitted objects | 0.629 | 0.958 | 0.000 |
+
+  A perfect fitter passes the family at least 95 % of the time in every case. Against errors underestimated by 30 % the power is 0.999 in the validation, and 0.74, 0.96 and 1.00 at 20, 40 and 80 fitted gate objects. The parameters are drawn independently; dependence between them raises the pass rate of a perfect fitter.
+- **What it does not cover.** The detection and duo containment statistics have their own thresholds and are not part of the family.
+
+### 2. Fitter error model: measured errors with the correlated-noise factor
+
+- **Finding** (pilot validation of `e77a1bb`, 87 synthetic injections; `docs/reports/open-questions.md`): the white likelihood with the reported errors under-covers, |z| < 2 at 0.78–0.89 against 0.954, with the old sampler as well. The reported white errors are right in the median. The cause is correlated noise: fits with β below 1.5 cover at 0.88–0.93, those above 3 at 0.25–0.89.
+- **Change** (`[fit] noise = "measured"`, `golge.validation.fits.measured_error`): each fitted sector's per-point error is σ_w × β, β = √(1 + n σ_r² / σ_w²), n the cadences in one duration, σ_w and σ_r at the duration measured with the search's estimators outside the fit window (Winn et al. 2008 and Pont et al. 2006; both references given from memory, UNVERIFIED). The factor is the standard one and was not tuned on the validation fits.
+- **Validation:** rerun with the new setting only, against the corrected criterion of item 1; the old setting's fits of the same injections are reused.
+  - Passes: the result is recorded here, `fit-budget` is merged into main, and fold 1 runs to the sealed gate report.
+  - Fails: no further iteration. The numbers are recorded and the fold 1 gate runs with the fitter as it is, labelled accordingly.
+- **Budget.** `maxcall` stays 2e6, now justified by the measured calls of the 20 development fits with the final settings (1.9e5 to 1.07e6). This departs from the letter of the rule of 2026-11-23 ("from the copy fit's call count"), because the copy fit ran the old sampler. The wall-time safety limit grows with the number of points above 17,000, from the measured time of the largest development input (39,455 points, 521,605 calls, 3,270 s).
+
+### 3. Duo depth test at a common trial duration
+
+Recorded with its measured term and recalibrated thresholds in the amendment that follows this one, before the fold 1 search hold is released.
+
+### 4. Known limitations, recorded and not fixed
+
+- **Fits contaminated by real dips or bad edge data.** A fit follows what is in its window. In the validation, three of the seven fits with some |z| > 5 had a flux excursion, a deeper real or systematic dip, or a broken partial epoch at a sector edge under the injection (TIC 36226876, 36226729, 31604451). The error model widens such fits where the sector's red noise is high; it does not remove them.
+- **Grazing degeneracy on short TGLC events.** A single event with about 20–30 points in transit does not separate b from k: the fitted radius ratio was 1.7–1.9 times the true one for two such events (TIC 36326012, 36326314), and at b > 0.8 the median fitted ratio is 0.88 of the true one.
+
+### The freeze
+
+Once items 1–3 are committed and the validation is evaluated, `fit-budget` is merged into main and fold 1 runs to the sealed gate report. Whatever the verdict, the report is written and work stops there.
+
+## Amendment (2026-12-01): pre-gate design correction of the duo depth test
+
+Found on synthetic development data (the corrected duo injections; `docs/reports/open-questions.md`, "Duo gap") and corrected on the operator's instruction of 2026-12-01, before the first fold 1 search, while no fold 1 result exists. Item 3 of the amendment above.
+
+- **The flaw.** The duo depth test compared each event's own best masked-pass box. A box's depth depends on its trial duration, and the depth error holds noise only. Two transits of one planet measured at different trial durations therefore failed the test: 127 of 212 detected TESS-SPOC pairs, and more of them the deeper the transit.
+- **Correction 1: a common trial duration.** Both depths are measured again by the masked pass at one trial duration, the one both events were measured at with the largest combined SNR (`[duo] depth_at_common_duration`, `golge.search.duo.pair_events`, `7dea369`). The duration test, the pair's reported values, alias pruning and promotion are unchanged. Every detection now stores its box at each trial duration (`masked_trials`).
+- **Correction 2: a measured same-product depth term.** The robust sigma of ln(depth 1 / depth 2) between the two events of one injected planet, at the common duration: TESS-SPOC 0.056 (213 pairs), QLP 0.067 (497), TGLC 0.087 (153); at each event's own duration it was 0.146, 0.163 and 0.183. These values are `[duo] same_product_depth_frac` per depth-scale key; QLP from Sector 94 takes the QLP value, having no pair of its own. The cross-product term stays as it was.
+- **Correction 3: duo thresholds recalibrated** by the pre-registered procedure (`scripts/p3_thresholds.py`: the per-product target 0.008990, the family with the higher rate at each threshold, the lowest threshold at or below the target), from the stored null detections with their per-duration boxes measured again (`golge.search.remeasure`; nothing searched). Every re-measured detection reproduces its stored masked-pass value: injections 8,154 of 8,154, pilot nulls 6,593 of 6,593, off arm 117,528 of 117,528. The procedure also reproduces the thresholds in force (16.7 and 50.6) and the recorded recovery of every pair under the old rule.
+
+  | Duo threshold | Before | After | Null rate per star-equivalent at the threshold, before → after |
+  |---|---|---|---|
+  | QLP, cotrended (pilot nulls) | 16.7 | **15.4** | 0.0090 → 0.0090 (at 16.7 the new pairing gives 0.0065) |
+  | QLP, uncotrended (off arm) | 50.6 | **57.3** | 0.0090 → 0.0090 (at 50.6 the new pairing gives 0.0142) |
+  | TESS-SPOC | floor 11.2 | floor 11.2 | no null pair → no null pair |
+  | TGLC | floor 11.2 | floor 11.2 | 0.0011 → 0.0019 |
+  | Cross-product | floor | floor | no null pair → no null pair |
+
+  Null pairs of two QLP events: pilot 102 and 167 (shuffle, inverted) before, 113 and 162 after; off arm 4,538 and 3,044 before, 5,375 and 3,370 after.
+- **Duo completeness on the injections, before and after** (synthetic; a pair of the two injected events that passes pairing and the duo thresholds; `<pilot>/duo_common_duration.json`, sha256 `5fa21f5a…`):
+
+  | Pair of events | n | Before | After |
+  |---|---|---|---|
+  | TESS-SPOC + TESS-SPOC | 293 | 87 (0.297) | 191 (0.652) |
+  | QLP + TESS-SPOC | 192 | 90 (0.469) | 95 (0.495) |
+  | QLP + QLP | 944 | 172 (0.182) | 287 (0.304) |
+  | QLP + QLP uncotrended | 581 | 25 (0.043) | 54 (0.093) |
+  | QLP uncotrended + QLP uncotrended | 44 | 1 (0.023) | 0 (0.000) |
+  | QLP uncotrended + TESS-SPOC | 66 | 7 (0.106) | 6 (0.091) |
+  | QLP uncotrended + TGLC | 20 | 1 (0.050) | 0 (0.000) |
+  | TGLC + TGLC | 1,980 | 107 (0.054) | 137 (0.069) |
+
+  The three pairs with an uncotrended QLP event that lose one each do so to the higher uncotrended threshold.
+- **Tests:** true same-planet pairs at different search durations pass at the common duration; depth-mismatched false pairs still fail (`tests/unit/test_duo_common_duration.py`).
+- **Consequences.** The search configuration hash changes. The injection run keeps its pinned hashes and is not rerun; its completeness tables were made under the old rule and say so here. Fold 1 is searched with the corrected rule from its first search. Fold 0 was searched under the old rule and stays sealed.
+
+## Amendment (2026-12-01): validation of the final fitter: not accepted, by one test; the gate runs with the fitter as it is
+
+The rerun of the pilot fitter validation ended 2026-12-01T11:29Z (code `d61b6a4`, new setting only, the old setting's fits of the same 87 synthetic injections reused; `<pilot>/stages/fit_validation_d61b6a4/summary.json`, sha256 `b0c3ab786fe642d5…`). It is evaluated against the corrected criterion pre-registered above (12 tests as one family, each at 0.004265, bias limit 2.858), exactly as committed.
+
+- **Verdict: not accepted.** Criterion 2 fails on one test of twelve: T14, |z| < 1, on all the fits of the new setting.
+- **Criterion 1** (on the 75 injections both settings fitted, the new setting passes every test the old one passes): passed. The new setting passes all 12 there; the old one fails four (T0 and radius ratio: |z| < 2 and bias).
+- **Criterion 2** (the new setting passes every test on all 87 of its fits): 11 of 12 pass.
+
+  | Parameter | n | \|z\| < 1 (target 0.683) | p | \|z\| < 2 (target 0.954) | p | Bias, standard errors |
+  |---|---|---|---|---|---|---|
+  | T0 | 87 | 0.736 | 0.36 | 0.931 | 0.30 | 0.79 |
+  | Radius ratio | 87 | 0.713 | 0.65 | 0.897 | 0.019 | 1.09 |
+  | T14 | 87 | **0.839** | **0.0012** | 0.943 | 0.60 | 1.68 |
+  | Period | 18 | 0.722 | 0.81 | 0.833 | 0.047 | 2.22 |
+
+  The failing test is over-coverage: 73 of 87 T14 values lie within one reported error of the truth, where 59 are expected. The T14 errors are too wide in the core, not too narrow; the test is two-sided and counts that as a failure. The under-coverage found in the first validation (|z| < 2 at 0.78–0.89) is gone: 0.83–0.94 now, no test failing on that side.
+- **Criterion 3** (non-converged fraction at most 0.20): passed, 0 of 87 (the old setting: 12 of 87). Fit time: median 79 s, largest 803 s.
+- **Consequence, by the operator's decision of 2026-12-01.** No further iteration: the fitter, the error model and the tolerance stay as committed. The fold 1 gate runs with the fitter as it is, and its report carries the label **"fitter not accepted by the pilot validation (T14 over-covered at |z| < 1)"**. The gate's own coverage test of T14 can fail for the same reason; that is then the gate's result.
+- **The merge.** The operator's condition for merging `fit-budget` into main was a passing validation. It did not pass, so the branch is **not merged**; this replaces the sentence in "The freeze" above, which said the merge follows the evaluation either way. The gate runs from a frozen copy of `fit-budget`, whose commit and source trees the gate state records. The merge waits for the operator.
+- **Decided 2026-12-01 (operator), after the result: the fitter is merged as it is.** `fit-budget` is merged into main through the commit gate, so that main is the code the gate runs on. The pilot validation stands as not accepted on 1 of 12 tests: T14 at |z| < 1 is over-covered, the errors too wide, which is the conservative side. The fold 1 gate report carries that label. No further fitter change is made: the freeze stands. This replaces "not merged" in the item above.

@@ -70,7 +70,7 @@ def test_object_row_counts_matches_and_containment() -> None:
     assert row["n_covered"] == 2
     assert row["product"] == "QLP"
     assert row["qlp_category"] == "QLP cotrended"
-    assert row["threshold"] == 16.7
+    assert row["threshold"] == 15.4
     assert row["expected_snr"] == pytest.approx(0.004 / 1e-3 * np.sqrt(36), rel=0.15)
     assert row["expected_detectable"]
     assert row["recovered"]
@@ -88,13 +88,13 @@ def test_uncotrended_sectors_raise_the_expected_threshold() -> None:
         (SEARCH, VALIDATION),
     )
     assert row["qlp_category"] == "QLP uncotrended"
-    assert row["threshold"] == 50.6
-    assert not row["expected_detectable"]  # about 24 < 50.6
+    assert row["threshold"] == 57.3
+    assert not row["expected_detectable"]  # about 24 < 57.3
     mixed, _ = gate_run.object_row(
         _obj(), _lc(depth=0.004), _duo_tce(), {"uncotrended_sectors": [60]}, (SEARCH, VALIDATION)
     )
     assert mixed["qlp_category"] == "QLP mixed"
-    assert mixed["threshold"] == 16.7
+    assert mixed["threshold"] == 15.4
     other, _ = gate_run.object_row(
         _obj(), _lc("TESS-SPOC"), pd.DataFrame(), {"uncotrended_sectors": []}, (SEARCH, VALIDATION)
     )
@@ -130,3 +130,26 @@ def test_split_statistics_by_category_is_detection_only() -> None:
     assert split["no QLP"]["detection"]["fraction"] == 0.5
     assert split["QLP cotrended"]["detection"]["n"] == 1
     assert split["QLP uncotrended"]["detection"]["n"] == 0
+
+
+def test_split_gate_gives_every_statistic_per_category() -> None:
+    rows = pd.DataFrame(
+        {
+            "qlp_category": ["no QLP", "no QLP", "QLP cotrended", "QLP mixed"],
+            "expected_detectable": [True, True, True, False],
+            "recovered": [True, False, True, False],
+            "duo_case": [False, True, True, False],
+            "duo_contained": [False, True, False, False],
+        }
+    )
+    cfg = VALIDATION["gate"]
+    parameter = next(iter(cfg["parameters"]))
+    split = gate_run.split_gate(rows, {0: {parameter: 0.5}, 2: {parameter: -3.0}}, cfg)
+    assert set(split) == {"no QLP", "QLP cotrended", "QLP mixed"}
+    assert split["no QLP"]["detection"]["fraction"] == 0.5
+    assert split["no QLP"]["n_fitted"] == 1
+    assert split["no QLP"]["coverage"][parameter]["n"] == 1
+    assert split["no QLP"]["duo_containment"]["fraction"] == 1.0
+    assert split["QLP cotrended"]["coverage"][parameter]["mean_z"] == -3.0
+    assert split["QLP mixed"]["detection"]["n"] == 0
+    assert split["QLP mixed"]["coverage"][parameter]["n"] == 0

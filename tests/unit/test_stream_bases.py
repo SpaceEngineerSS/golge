@@ -171,3 +171,20 @@ def test_option_b_policy_is_frozen_once_and_decides_small_ccd_sectors(tmp_path: 
     bases.mkdir()
     (bases / "s0011_c1_3.npz").write_bytes(b"")
     assert stream_bases.policy_status((11, 1, 3), bases, work, policy) == "basis"
+
+
+def test_addendum_adds_build_keys_without_rewriting_the_policy(tmp_path: Path) -> None:
+    assert stream_bases.load_policy(tmp_path) is None
+    policy = stream_bases.freeze_policy(tmp_path, {(1, 1, 1): [1, 2, 3], (2, 1, 1): [4]}, 3)
+    before = (tmp_path / "policy.json").read_bytes()
+    first = stream_bases.freeze_addendum(tmp_path, "fold1", ["s0002_c1_1"], {"s0002_c1_1": 3}, 3)
+    again = stream_bases.freeze_addendum(tmp_path, "fold1", ["s0009_c1_1"], {}, 3)
+    assert again == first
+    assert (tmp_path / "policy.json").read_bytes() == before
+    merged = stream_bases.load_policy(tmp_path)
+    assert merged is not None
+    assert merged["build"] == sorted([*policy["build"], "s0002_c1_1"])
+    assert merged["addenda"] == ["policy_fold1.json"]
+    bases = tmp_path / "bases"
+    assert stream_bases.policy_status((2, 1, 1), bases, tmp_path, merged) == "pending"
+    assert stream_bases.policy_status((2, 1, 1), bases, tmp_path, policy) == "uncotrended"

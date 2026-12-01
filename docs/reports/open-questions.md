@@ -187,3 +187,105 @@ Details are in `p3-injection-interim.md`.
 - **Correction: TIC 35911383 has 7 sectors.** I called it a many-sector star above (2026-11-23T03:55Z and 2026-12-01). Other 7-sector stars search in about 5 s; this one took 2.4 h.
 - **Run time is a heavy tail, not a function of sector count.** The median search is about 107 s even at 33–43 sectors. What drives the slow stars (events, pairs, aliases) has not been measured. The item above stands, reworded: measure the tail's cause and bound it before the first campaign, whatever fields it targets.
 - **Duo recovery is low in the partial map.** At periods of 500–1000 d, 2–6 % of duo injections are recovered, while the same depths as lone events are recovered at 61–69 %. The loss is in the duo step, and which part of it is unmeasured. Question for you: should this be diagnosed before the fold 1 gate runs, or after its report? Until you decide, fold 1 proceeds as planned, since its duo containment test will show the same effect on real objects.
+
+## One development fit unfinished with the wider window (2026-12-01T02:05Z)
+
+Of the 20 fold 0 fit inputs refitted with the ±4 T14 window, 19 converged (64–1,755 s; 1.9e5–1.07e6 calls). The twentieth (`dev19`, periodic, TIC 230127302) has 39,455 points with this window and had run about 45 min when the session's background shells were stopped for low memory at about 02:00Z. I have not restarted it.
+
+- `maxcall = 2000000` stays: it is about twice the largest measured count (1.07e6). It does not include `dev19`.
+- A fit of that size may end at the wall budget (10,800 s) as "not converged". It would then be left out of the coverage tests and counted towards the inconclusive rule ([gate] max_not_converged_fraction).
+- Question for you: rerun `dev19` alone (one process, up to 3 h) to measure it before the fold 1 evaluation, or let the budget rule handle such fits? Until you decide, the budget rule applies and nothing is rerun.
+
+## Pilot fitter validation: not accepted (2026-12-01T08:45Z)
+
+`scripts/p3_fit_validation.py` from `e77a1bb` ended at about 05:10Z: 87 synthetic injections on 40 pilot stars (35 duo, 18 periodic, 34 single), each fitted with the old and the new setting. `summary.json` says `accepted: false`. The criterion was written before the run and is not changed. **The fold 1 evaluation does not start until you decide**; bases, the duo diagnosis and the fold 1 search go on.
+
+| Criterion | Result |
+|---|---|
+| 1. New passes every test the old passes, on the 75 jobs both fitted | fails on one test: period bias (15 periodic jobs; mean z −0.71, 2.7 σ; old −0.11) |
+| 2. New passes every test on its own 87 fits | fails 9 of 12 tests |
+| 3. New not-converged fraction at most 0.2 | passes: 0 of 87 (old: 12 of 87 at its 900 s limit) |
+
+What the per-job numbers show (all synthetic):
+
+- **The old setting fails the same absolute tests.** Fraction with |z| < 2 (target 0.954), old and new: T0 0.81 and 0.78; radius ratio 0.79 and 0.80; duration 0.88 and 0.89; period 0.80 and 0.78. So the missing coverage is not caused by the change (rslice, reference epoch, T14 factor 4). It was there before, and the gate would meet it on real objects with either setting.
+- **On the jobs both fitted, the two settings give nearly the same values and errors.** The period test of criterion 1 turns on 2 of 15 jobs (TIC 36226619 and 36325482), where the two samplers settle on different modes.
+- **The tail is a few badly wrong fits, not a general bias.** 7 of the 87 new fits have some |z| > 5 (the old setting: 8 of its 75). Without them: |z| < 2 is 0.84 (T0), 0.85 (radius ratio), 0.93 (duration); mean z 0.21, −0.04, 0.01.
+  - The worst: TIC 36226876 duo, fitted duration 0.37 of the true one with a tiny error (z −73), on 6,709 points. A duration that short is inside the prior only since the factor 4.
+  - Singles with few points (111–230) fitted at 1.5–2 times the true radius ratio: the grazing degeneracy of b and k.
+  - Radius ratio by impact parameter: median fitted/true 1.02 at b < 0.3, 0.88 at b > 0.8.
+- **Duration coverage and run time (your check of 2026-12-01):** |z| < 1 for duration 0.68, |z| < 2 0.89. Run time: median 113 s, at most 1,023 s (5,706 points); the largest input had 9,265 points. All inside the budget.
+- Not measured: whether the tail comes from the sampler (400 live points on multimodal posteriors), from the symmetric error taken from a skewed posterior, or from the validation's own synthetic start values.
+
+Question for you. Which of these?
+
+1. **Accept the fitter change on the relative evidence** (same results as the old setting where both fit, and it converges on all 87) and run the fold 1 evaluation and report. The coverage tests of the gate are then likely to fail for the reason above; detection and duo containment do not depend on the fitter. This changes the acceptance criterion you approved, so it is yours to decide.
+2. **Find the cause of the missing coverage first** (more live points, asymmetric errors, the T14 prior's lower edge), validate again (about 5 h per run), then evaluate.
+
+My recommendation is 1 for the report and 2 as the follow-up, since the fold is spent either way only when the evaluation runs, and 2 can still be done before it if you prefer.
+
+## Duo gap: the loss is the depth consistency test, a design choice (2026-12-01)
+
+Your instruction 2 of 2026-12-01. From the 4,120 corrected duo injections (synthetic, development; both epochs covered, different seasons). Tables and scripts: `<data>/campaigns/injection/interim/duo_gap_20261201/`. **Nothing was changed**: the code does what `configs/search.toml [duo]` says, so this is a design and threshold question for you. Fold 1 goes on with the search as it is.
+
+Duos left after each stage (each column also requires the ones before it):
+
+| Pair, radius ratio | n | At least one event | Both detected | Depth z ≤ 3 | Duration z ≤ 3 | Duo threshold | Promoted | True period kept |
+|---|---|---|---|---|---|---|---|---|
+| TESS-SPOC + TESS-SPOC, all | 293 | 224 | 212 | 85 | 85 | 85 | 85 | 85 |
+| 0.02–0.05 | 54 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 0.05–0.1 | 82 | 64 | 58 | 32 | 32 | 32 | 32 | 32 |
+| 0.1–0.2 | 157 | 156 | 154 | 53 | 53 | 53 | 53 | 53 |
+| QLP cotrended pairs, all | 944 | 548 | 454 | 274 | 230 | 165 | 165 | 163 |
+| 0.02–0.05 | 163 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 0.05–0.1 | 261 | 89 | 54 | 38 | 36 | 13 | 13 | 13 |
+| 0.1–0.2 | 520 | 456 | 400 | 236 | 194 | 152 | 152 | 150 |
+| TGLC + TGLC, all | 1,980 | 266 | 163 | 114 | 105 | 105 | 105 | 105 |
+| 0.02–0.05 | 324 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 0.05–0.1 | 560 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 0.1–0.2 | 1,096 | 258 | 163 | 114 | 105 | 105 | 105 | 105 |
+
+"At least one event" here is a detection at an epoch, promoted or not. The recovery rule counts 87, 172 and 107 for the three pairs; my stage matching misses 2, 7 and 2 of them.
+
+- **No loss in pairing, promotion or matching.** Every pair that passes the consistency tests and the threshold becomes a promoted duo TCE and is matched. Every detected event has its masked-pass measurement, and no pair is lost to the season rule.
+- **TESS-SPOC + TESS-SPOC: the whole gap is the depth test.** Both events are detected for 212 of 293 (0.72), close to the 0.76 with one event. Of those 212, 127 fail `depth_z_max = 3`; the median depth z of two transits of the same injected planet is 4.6.
+  - The two box depths differ by a median of 10 % (90th percentile 27 %), while the depth errors, which hold noise only, are about 1 % at these depths.
+  - The difference comes mostly from the trial duration: 75 % pass when both events chose the same trial duration (73 pairs), 22 % when they chose different ones (139 pairs). A box wider than the transit measures a shallower depth, and the error does not include that.
+  - So deeper transits do worse: 55 % of detected pairs pass at radius ratio 0.05–0.1, 34 % at 0.1–0.2.
+- **QLP cotrended pairs: three losses.** Per-event detection (0.32 at 0.05–0.1, 0.82 at 0.1–0.2), then the depth test (454 to 274) and the duration test (to 230), then the QLP duo threshold of 16.7 (to 165).
+- **TGLC + TGLC: detection.** An event is detected for 0.20 at radius ratio 0.1–0.2 and under 0.01 below it; 163 of 1,980 have both. The consistency tests then remove 58.
+- **Detection of the two events is correlated**, as expected for one star: both are detected far more often than the product of the two rates (TGLC 0.1–0.2: 0.149 against 0.037).
+
+What a fractional depth term for same-product pairs would pass (in quadrature with the errors, as the cross-product term is now; counted from the stored measurements, QLP approximate because of the Sector 94 scale):
+
+| Term | TESS-SPOC + TESS-SPOC recovered | QLP + QLP | TGLC + TGLC |
+|---|---|---|---|
+| none (now) | 0.29 | 0.14 | 0.053 |
+| 0.05 | 0.54 | 0.21 | 0.060 |
+| 0.10 | 0.65 | 0.26 | 0.068 |
+| 0.20 | 0.67 | 0.29 | 0.069 |
+
+Options, none applied:
+
+1. Add a depth term for same-product pairs (0.10 matches the cross-product term). It pairs more null events too, so the QLP duo threshold must be recalibrated on the pilot null runs by the same procedure as on 2026-11-21, and the gate fold searched after the change.
+2. Compare the two depths at one common trial duration instead of each event's own. This removes the cause instead of widening the tolerance; it needs new code and the same recalibration.
+3. Leave it. Duo completeness for bright, deep transits then stays near 0.3 and is reported as such.
+
+The fold 1 duo containment test is not affected: it counts whether the true period survives in duos that were found.
+
+**Decided 2026-12-01 (operator):** option 2 plus a measured same-product term, with the duo thresholds recalibrated, before the first fold 1 search. Recorded in ADR 0001, "pre-gate design correction of the duo depth test". TESS-SPOC + TESS-SPOC duo completeness on the injections goes from 0.297 to 0.652.
+
+**Decided 2026-12-01 (operator), on the validation question above:** option 2, then the freeze. The error model and the family-wise tolerance are in ADR 0001, "final pre-gate decisions and the freeze". The question about `dev19` is closed: it was rerun alone and converged (521,605 calls, 3,270 s).
+
+## Validation of the final fitter: not accepted by one test; `fit-budget` not merged (2026-12-01T11:45Z)
+
+The rerun (code `d61b6a4`, 87 synthetic injections) fails the corrected, pre-registered criterion on one test of twelve: T14 at |z| < 1 on all 87 fits, 0.839 against 0.683 (p = 0.0012, per-test level 0.004265). It is over-coverage: the T14 errors are too wide in the core. Everything else passes: all 12 tests on the 75 injections both settings fitted, the other 11 on all 87, and 0 of 87 not converged. The table is in ADR 0001, "validation of the final fitter".
+
+By the decision of 2026-12-01 nothing is iterated: the fold 1 gate runs with the fitter as it is, labelled "fitter not accepted by the pilot validation".
+
+**For the operator:**
+
+1. `fit-budget` is not merged into main, because the merge was conditional on a passing validation. The gate runs from a frozen copy of the branch. Merge it, or not?
+2. A likely cause, not tested and not acted on (freeze): the factor β is applied to every point of a sector, while T14 is set by ingress and egress, over a time shorter than the duration at which β is measured; the error of T14 is then inflated more than its red noise warrants. Recorded as a known limitation.
+
+**Decided 2026-12-01 (operator):** merge `fit-budget` into main as it is; main is the code the gate runs on. The validation stays recorded as not accepted on 1 of 12 tests, and the gate report carries that label. No further fitter change (ADR 0001).

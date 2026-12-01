@@ -43,12 +43,13 @@ from golge.search.pipeline import (
     _duos,
     _periodic,
     _t14_max,
-    masked_pass,
+    masked_detection,
     prepare_light_curve,
     search_pass,
     sector_spans_btjd,
     star_windows,
     stellar_parameters,
+    trials_json,
 )
 from golge.search.stitch import StarLightCurve, load_star
 
@@ -145,6 +146,7 @@ def _detection_rows(detections: list[Detection], realization: int) -> list[dict[
         row.update({f"search_{k}": v for k, v in asdict(d.search).items()})
         if d.masked is not None:
             row.update({f"masked_{k}": v for k, v in asdict(d.masked).items()})
+        row["masked_trials"] = trials_json(d.trials)
         rows.append(row)
     return rows
 
@@ -222,7 +224,7 @@ def far_star(job: Mapping[str, Any]) -> dict[str, Any]:
         for event in (e for e in events if e.snr >= threshold):
             index = durations.index(event.duration_days)
             flats = (raw_by_duration[index], flux_by_duration[index])
-            detections.append(Detection(event, masked_pass(lc, masks.good, flats, event, context)))
+            detections.append(masked_detection(lc, masks.good, flats, event, context))
         if detections:
             detection_frames.append(pd.DataFrame(_detection_rows(detections, r)))
         duo_rows.extend(

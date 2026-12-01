@@ -51,11 +51,19 @@ class Detection:
 
     search: single.SingleEvent
     masked: single.SingleEvent | None
+    # The masked pass's (duration, depth, depth error, SNR) at each trial
+    # duration (golge.search.single.duration_trials), for the duo depth test.
+    trials: tuple[tuple[float, float, float, float], ...] = ()
 
     @property
     def best(self) -> single.SingleEvent:
         """Return the masked-pass event when there is one, else the search-pass event."""
         return self.masked if self.masked is not None else self.search
+
+
+def trials_json(trials: Sequence[Sequence[float]]) -> str:
+    """Return a detection's per-duration boxes as the JSON text stored with it."""
+    return json.dumps([[float(x) for x in trial] for trial in trials])
 
 
 def stellar_parameters(row: Mapping[str, Any], fallback: Mapping[str, float]) -> dict[str, Any]:
@@ -383,15 +391,24 @@ def masked_pass(
 
     The masked flux is ``masked_sector``; the measurement is ``single.refine``.
     """
-    found = single.refine(
-        masked_sector(lc, good, variant_flat, event, context),
-        event,
-        context["durations"],
-        (context["search_cfg"]["single"], context["masked_cfg"]),
-    )
+    return masked_detection(lc, good, variant_flat, event, context).masked
+
+
+def masked_detection(
+    lc: StarLightCurve,
+    good: np.ndarray,
+    variant_flat: tuple[np.ndarray, np.ndarray],
+    event: single.SingleEvent,
+    context: Mapping[str, Any],
+) -> Detection:
+    """Return the event's detection: its masked-pass measurement and per-duration boxes."""
+    sector_data = masked_sector(lc, good, variant_flat, event, context)
+    cfg = (context["search_cfg"]["single"], context["masked_cfg"])
+    found = single.refine(sector_data, event, context["durations"], cfg)
     if found is None:
-        return None
-    return replace(
+        return Detection(event, None)
+    trials = single.duration_trials(sector_data, event, context["durations"], cfg)
+    masked = replace(
         event,
         t0_btjd=found["t0_btjd"],
         duration_days=found["duration_days"],
@@ -404,6 +421,7 @@ def masked_pass(
         sigma_r=found["sigma_r"],
         t0_err_days=found["t0_err_days"],
     )
+    return Detection(event, masked, trials)
 
 
 def masked_sector(
@@ -534,6 +552,7 @@ def _duos(
         search_cfg["single"],
         search_cfg["duo"],
         int(context["qlp_tglc_from_sector"]),
+        trials={masked: d.trials for masked, d in by_masked.items() if d.trials},
     )
     spans = context["spans"]
     lc_sectors = set(lc.sectors())
@@ -704,6 +723,7 @@ def _write_outputs(
                     if d.masked is not None
                     else {}
                 ),
+                "masked_trials": trials_json(d.trials),
             }
             for d in detections
         ]
@@ -888,7 +908,7 @@ def search_star(job: Mapping[str, Any]) -> dict[str, Any]:
     for event in (e for e in events if e.snr >= floor):
         index = durations.index(event.duration_days)
         flats = (raw_by_duration[index], flux_by_duration[index])
-        detections.append(Detection(event, masked_pass(lc, masks.good, flats, event, context)))
+        detections.append(masked_detection(lc, masks.good, flats, event, context))
     t_masked = clock.perf_counter()
 
     rows, duo_candidates, n_single = _tce_rows(lc, (detections, periodic), job, context, thresholds)

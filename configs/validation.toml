@@ -168,6 +168,82 @@ duo_epoch_coverage = 0.7
 nlive = 400
 dlogz = 0.1
 seed = 20261116
+# Fit budget (operator rule of 2026-11-23, path B; set before any fit result
+# or gate statistic was read). A fit stops as "not converged" when it passes maxcall
+# likelihood calls or wall_seconds of wall time; a fit that ends within both
+# follows exactly the sampler path it would follow without them (same seed,
+# same stopping rule dlogz), so its posterior does not change.
+# maxcall: the copy of the TOI-700 e fit (5,370 points, about 1 ms a call)
+# reached 7,000 iterations at 1.6e5 calls in 6 min, then its efficiency fell
+# from 0.09 towards 0.01 and below; a regular fit of this model needs about
+# nlive x (H + 10) / efficiency = 400 x 30 / 0.05 = 2.4e5 calls. 2e6 allows
+# about 8 times that, about 35 min at 1 ms a call.
+# Measured with the final sampler settings and the +-4 T14 window, on the 20
+# fold 0 fit inputs (development data; no result read): every fit converged,
+# at 1.9e5 to 1.07e6 calls. 2e6 is about twice the largest. This replaces
+# the copy fit's count as the basis, a departure from the letter of the rule
+# of 2026-11-23, because the copy fit ran the old sampler (ADR 0001).
+# wall_seconds: a safety limit; maxcall is the primary budget. It holds up to
+# wall_reference_points points and grows in proportion to the points above
+# that (golge.validation.fits.wall_limit; operator instruction 2026-12-01).
+# Measured on the largest development input: 39,455 points, 521,605 calls,
+# 3,270 s on a loaded machine, that is 1.59e-7 s per call and point. maxcall
+# calls then take 0.318 s per point; twice that, for slower conditions, is
+# 0.636 s per point, which equals 10,800 s at 17,000 points. That fit's own
+# limit is 25,065 s, 7.7 times its measured time.
+maxcall = 2000000
+wall_seconds = 10800
+wall_reference_points = 17000
+# Sampler (path B, 2026-11-23; diagnosis in docs/reports/open-questions.md):
+# the uniform sampler within ellipsoids stalled on long multi-sector periodic
+# fits, where the posterior is a thin P-T0 ridge (correlation -0.86 and
+# -0.93, T0 at the first epoch of 165 and 54) joined to a curved b-k-T14
+# grazing region. Two changes, neither touching the likelihood:
+# - reference_epoch: a periodic fit samples its mid-time at the epoch
+#   nearest the mean epoch of its in-transit points (golge.validation.fits
+#   reference_epoch), with the same prior width (+-T14/2 about the start's
+#   ephemeris there); the reported T0 is still at the start's epoch;
+# - sample = "rslice": random-direction slice sampling (dynesty's own advice
+#   for such shapes), 3 + ndim slices per new point, independent of the
+#   ellipsoids' volume.
+sample = "rslice"
+reference_epoch = true
+# T14 prior: log-uniform within this factor of the search's duration, each
+# way (operator decision 2026-12-01; it was 2). On both development objects
+# that stalled, the posterior sat against the factor-2 edge (TOI-700 e at the
+# lower one, TOI-2525 c at the upper one), which truncates the posterior and
+# shrinks its error. Validated on pilot injections with the sampler change
+# (scripts/p3_fit_validation.py).
+t14_prior_factor = 4.0
+# Data window (operator decision 2026-12-01): the points within
+# (0.5 x t14_prior_factor + baseline_durations) x T14_search of each event
+# (golge.validation.fits.window_durations). The window follows the prior: at
+# the longest duration the prior allows (t14_prior_factor x T14_search,
+# half-width 0.5 x t14_prior_factor x T14_search), baseline_durations x
+# T14_search of out-of-transit data remain on each side. With the factor 4
+# and 2 of baseline, the half-width is +-4 T14_search. The first fits used
+# +-2 T14_search with the factor 2, which left 1 T14_search of baseline in
+# the worst case. The half-width is computed, not set, so the two cannot
+# drift apart.
+baseline_durations = 2.0
+# Per-point errors of the fit (operator decision 2026-12-01, after the pilot
+# fitter validation of e77a1bb; docs/reports/open-questions.md). "reported":
+# the light-curve product's own errors, as in the first fits. "measured":
+# each fitted sector's own scatter with the correlated-noise inflation,
+# sigma_w x beta, beta = sqrt(1 + n sigma_r^2 / sigma_w^2), n the cadences in
+# one duration, sigma_w and sigma_r(duration) measured with the search's
+# estimators outside the fit window (golge.validation.fits.measured_error;
+# Winn et al. 2008, ApJ 683, 1076, and Pont et al. 2006, MNRAS 373, 231, both
+# UNVERIFIED references given from memory).
+# Why: the likelihood is white, and on the 87 synthetic pilot injections the
+# fraction with |z| < 2 was 0.78-0.89 (target 0.954) with either sampler.
+# The reported white errors are right in the median (measured over reported
+# 1.00), but the median beta is 1.5 and reaches 11; the fits with beta below
+# 1.5 cover at 0.88-0.93, those above 3 at 0.25-0.89. Dividing each fit's z
+# by its beta afterwards gives 0.93 (T0), 0.97 (radius ratio), 0.93
+# (duration), 0.89 (period): an estimate; the validation rerun measures it.
+# The factor is the standard one, not tuned on these fits.
+noise = "measured"
 
 [gate]
 # Minimum detection fraction of expected-detectable objects (operator,
@@ -176,12 +252,23 @@ seed = 20261116
 # while still failing a pipeline that misses a large share.
 min_detection_fraction = 0.8
 # Coverage: the fractions with |z| < 1 and |z| < 2 must be consistent with
-# 0.683 and 0.954 (normal distribution) in a two-sided binomial test at
-# coverage_alpha.
+# 0.683 and 0.954 (normal distribution) in a two-sided binomial test.
+# Bias: |mean z| / (1 / sqrt(n)) below a limit in standard errors.
 coverage_targets = [0.683, 0.954]
-coverage_alpha = 0.05
-# Bias: |mean z| / (1 / sqrt(n)) below this many standard errors.
-bias_max_sigma = 2.0
+# Family-wise level of the coverage and bias tests (operator decision
+# 2026-12-01, pre-registered before the validation rerun and before any fold 1
+# evaluation). The two coverage tests and the bias test of each of the four
+# parameters are one family of 12 tests. Each was run at 0.05 (bias limit
+# 2.0): a perfectly calibrated fitter, z ~ N(0, 1), then passed all of them
+# only 62 % of the time at the pilot validation's sizes and 63-71 % at 20-40
+# fitted gate objects, a multiple-comparison flaw independent of any data.
+# Now each test runs at the Sidak level 1 - (1 - family_alpha)^(1/12)
+# = 0.004265 and the bias limit is the two-sided normal quantile at that
+# level, 2.858 standard errors (golge.validation.gate.test_levels). The
+# simulated family-wise pass rate of a perfect fitter and the power against
+# errors underestimated by 30 % are in ADR 0001 (scripts/p3_gate_tolerance.py).
+# The pilot fitter validation uses the same tests (scripts/p3_fit_validation.py).
+family_alpha = 0.05
 # Duo containment: the fraction of duo test cases whose literature period is
 # in our surviving alias set, against this minimum (operator, 2026-11-15).
 # Timing-tolerant pruning is built to keep the true alias at 0.997 per epoch
@@ -202,6 +289,11 @@ alias_period_rel_tolerance = 0.01
 # Coverage z-scores need a fit: archive-confirmed objects (component a) that
 # are recovered are fitted (batman with dynesty, [fit]); objects whose star
 # has no Teff or log g for limb darkening are not fitted and are counted.
+# Fits that stop at the [fit] budget are "not converged": left out of the
+# coverage and bias tests, counted and reported by QLP category. When more
+# than this fraction of the fit jobs do not converge, the verdict is
+# "inconclusive" (operator rule of 2026-11-23, set before any result was read).
+max_not_converged_fraction = 0.2
 
 [limb_darkening]
 # Per-star quadratic limb darkening for injections and fits alike (operator,

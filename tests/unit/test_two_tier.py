@@ -34,7 +34,7 @@ def test_duo_events_pass_their_own_products_duo_threshold() -> None:
         }
 
     assert promoted(row(("QLP", 17.0), ("QLP", 17.5)), duo)
-    assert not promoted(row(("QLP", 17.0), ("QLP", 16.0)), duo)
+    assert not promoted(row(("QLP", 17.0), ("QLP", 15.0)), duo)
     assert promoted(row(("QLP", 17.0), ("TGLC", 11.5)), duo)
     assert not promoted(row(("TGLC", 11.0), ("TGLC", 12.0)), duo)
 
@@ -73,9 +73,9 @@ def test_uncotrended_sectors_take_the_uncotrended_thresholds() -> None:
         }
 
     assert promoted(row(("QLP", 30, 17.0), ("QLP", 30, 17.0)), duo, cotrend)
-    # Sector 31 stayed uncotrended: its event needs 50.6.
+    # Sector 31 stayed uncotrended: its event needs 57.3.
     assert not promoted(row(("QLP", 30, 17.0), ("QLP", 31, 40.0)), duo, cotrend)
-    assert promoted(row(("QLP", 30, 17.0), ("QLP", 31, 51.0)), duo, cotrend)
+    assert promoted(row(("QLP", 30, 17.0), ("QLP", 31, 58.0)), duo, cotrend)
     # Products that are not cotrended keep their own thresholds.
     assert promoted(row(("QLP", 30, 17.0), ("TGLC", 31, 11.5)), duo, cotrend)
     # Cotrending off for the whole job: no sector counts as left uncotrended.

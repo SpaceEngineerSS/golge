@@ -21,7 +21,7 @@ import pandas as pd
 
 from golge.config import load_config
 from golge.search.stitch import StarLightCurve
-from golge.validation import evaluate
+from golge.validation import evaluate, gate
 
 HOURS_PER_DAY = 24.0
 
@@ -137,7 +137,9 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
 
     The data are the search's masked-pass flux around each event (the event
     excluded from the detrending and cotrending fits), within two durations
-    of it, with the light curve's per-point errors. ``job`` is the star's
+    of it, with the light curve's per-point errors or, with ``[fit] noise =
+    "measured"``, each sector's measured scatter inflated for red noise
+    (``golge.validation.fits.measured_error``). ``job`` is the star's
     search job plus ``tce`` (the matched row), ``ld_prior``, ``fit_cfg`` and
     ``fit_path``.
     """
@@ -154,13 +156,20 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
         stellar_parameters,
     )
     from golge.search.stitch import load_star  # noqa: PLC0415
-    from golge.validation.fits import Start, fit_transit  # noqa: PLC0415
+    from golge.validation.fits import (  # noqa: PLC0415
+        Start,
+        fit_transit,
+        measured_error,
+        window_durations,
+    )
+    from golge.validation.injection import apply_job_injections  # noqa: PLC0415
 
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
     tce = job["tce"]
     lc = load_star(
         Path(job["lightcurve_dir"]), int(job["tic_id"]), search_cfg["stitch"]["priority"]
     )
+    lc = apply_job_injections(lc, job)  # labelled synthetic; none for a gate object
     stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
     lc, masks, extra = prepare_light_curve(lc, job, detrend_cfg)
     durations = single.duration_grid(search_cfg["single"], _t14_max(stellar, detrend_cfg["window"]))
@@ -170,7 +179,11 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
     flat = search_pass(lc, masks.good, windows)[index]
     context = {"masked_cfg": detrend_cfg["masked"], **extra}
     pieces = []
-    for t0 in fit_events(tce, lc.time):
+    measured = str(job["fit_cfg"].get("noise", "reported")) == "measured"
+    noise_rows = []
+    events = fit_events(tce, lc.time)
+    half = window_durations(job["fit_cfg"]) * duration
+    for t0 in events:
         sector = int(lc.sector[int(np.argmin(np.abs(lc.time - t0)))])
         if sector not in windows:
             continue
@@ -188,9 +201,23 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
             sigma_r=float("nan"),
             window_days=float(windows[sector][index]),
         )
-        time, flux, _ = masked_sector(lc, masks.good, (flat, flat), event, context)
+        time, flux, cadence_days = masked_sector(lc, masks.good, (flat, flat), event, context)
         err = lc.flux_err[lc.sector == sector]
-        keep = (np.abs(time - t0) < 2.0 * duration) & np.isfinite(flux) & np.isfinite(err)
+        if measured:
+            # The sector's own scatter with the red-noise factor, in place of
+            # the reported errors ([fit] noise).
+            noise = measured_error(
+                time,
+                flux,
+                events,
+                duration_days=duration,
+                half_width_days=half,
+                cadence_days=cadence_days,
+            )
+            if noise is not None:
+                err = np.full(time.shape, noise["error"])
+            noise_rows.append({"sector": sector, "t0_btjd": float(t0), **(noise or {})})
+        keep = (np.abs(time - t0) < half) & np.isfinite(flux) & np.isfinite(err)
         pieces.append((time[keep], flux[keep], err[keep]))
     out: dict[str, Any] = {"tic_id": int(job["tic_id"]), "tce_id": str(tce.get("tce_id"))}
     if not pieces or sum(p[0].size for p in pieces) < 10:  # noqa: PLR2004 - too few points to fit
@@ -211,13 +238,15 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
         result = fit_transit(data, start, job["ld_prior"], job["fit_cfg"])  # type: ignore[arg-type]
         out.update(
             {
-                "status": "fitted",
+                "status": "fitted" if result.converged else "not converged",
+                "ncall": result.ncall,
                 "kind": result.kind,
                 "values": dict(result.values),
                 "errors": result.errors,
                 "log_evidence": result.log_evidence,
                 "n_samples": result.n_samples,
                 "n_points": int(data[0].size),
+                "noise": noise_rows,
             }
         )
     Path(job["fit_path"]).parent.mkdir(parents=True, exist_ok=True)
@@ -237,5 +266,36 @@ def split_statistics(
         out[str(category)] = {
             "n_objects": len(group),
             "detection": statistic(list(detectable["recovered"].astype(bool)), cfg),
+        }
+    return out
+
+
+def split_gate(
+    rows: pd.DataFrame, z_by_object: Mapping[int, Mapping[str, float]], cfg: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Return every gate statistic per QLP cotrending category (information only).
+
+    ``rows``: the object table; ``z_by_object``: the z-scores of each fitted
+    object by its row position. Per category: the detection statistic, the
+    coverage and bias of each ``cfg`` parameter, and the duo containment, as
+    ``golge.validation.gate.evaluate`` computes them for the whole fold. The
+    verdict comes from the whole fold only.
+    """
+    rows = rows.reset_index(drop=True)
+    out = {}
+    for category, group in rows.groupby("qlp_category", sort=True):
+        detectable = group[group["expected_detectable"].astype(bool)]
+        fitted = [z_by_object[int(i)] for i in group.index if int(i) in z_by_object]
+        z = {p: pd.Series([f[p] for f in fitted if p in f], dtype=float) for p in cfg["parameters"]}
+        duo = group[group["duo_case"].astype(bool)]
+        out[str(category)] = {
+            "n_objects": len(group),
+            "n_fitted": len(fitted),
+            **gate.evaluate(
+                list(detectable["recovered"].astype(bool)),
+                z,
+                list(duo["duo_contained"].astype(bool)),
+                cfg,
+            ),
         }
     return out

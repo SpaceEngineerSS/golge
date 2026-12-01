@@ -42,6 +42,13 @@ workers = 2
 # Minimum pause between stars when fetching from MAST, to keep the request
 # rate modest. Operational only.
 mast_min_interval_s = 1.0
+# How long the runner waits to open a manifest that another process holds,
+# before it gives up. On Windows a reader (a progress count, a report) blocks
+# the open for as long as it has the file; without the wait one such read
+# ended the injection run (2026-12-01T00:37Z, IO Error on manifest.duckdb).
+# Readers hold the file for seconds, so two minutes is ample.
+# Operational only.
+manifest_open_wait_s = 120.0
 
 [campaign.night_mode]
 # Night mode: four workers when at least 8 GiB is free at a run's start, back

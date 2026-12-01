@@ -155,3 +155,43 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - Correction: TIC 35911383 has 7 sectors, not many. Run time is a heavy tail, not a function of sector count.
   - Duo loss diagnosed on the operator's instruction (`p3-duo-injection-loss.md`, `2495f09`): 91 % of duo injections have no data at either epoch, and none tests cross-season pairing. Nothing changed.
   - **Fold 1 is held** until the operator has seen the duo report. The fitter work (T14 factor 4, pilot validation, merge of `fit-budget`) has not started.
+- 2026-12-01T01:20Z Operator decisions of 2026-12-01 applied; the 50 % rule for fold 1 recorded before any corrected duo result (`b305294`).
+  - **Injection.** Duo injections are now drawn on the data, in different seasons, and recovery counts promoted TCEs only (`85506e4`). The finished periodic and single jobs are kept by pins in `configs/run_overrides.toml`; the 2,460 old duo rows are obsolete. New job set: 265 stars, 10,480 jobs (5,300 periodic, 1,060 single, 4,120 duo on 206 stars; 59 one-season stars get no duo and are counted).
+  - **My error at 00:37Z.** A supervision count of mine opened the injection manifest while the runner was recording a job; on Windows that blocked the runner's open and `injection-run` ended (exit 1, one finished job unrecorded, no lock left). Relaunched at 00:46Z from the same frozen copy; verified at 00:51Z. Counts now come from a copy of the manifest, and the runner waits for a held manifest (`fb30236`, `[campaign] manifest_open_wait_s`); the running injection copy does not have that fix. At 01:14Z: periodic 4,704 of 5,300, single 936 of 1,060, duo not started.
+  - **Fold 1.** Prepared and fetching since 23:58Z (`d54b9b4`): 140 of 350 at 01:14Z. Nothing searched. The fraction script and its freeze (`af11b8b`, `c837d11`) run when the fetch ends; the search chain is committed (`c837d11`) and refuses unless the frozen list names the fast path.
+  - **Fitter.** T14 prior factor 4 with the window following it (±4 T14, `e77a1bb`). Pilot validation running from `e77a1bb` since 00:27Z (2 workers): 14 of 174 jobs. Development fits with the wider window: 16 of 20 done, all converged, 64–1,755 s, at most 1.07e6 calls.
+  - **Report.** `gate-report` now splits every gate statistic by QLP cotrending category, information only (`fbf7ea2`).
+  - 4.7 GB free memory.
+- 2026-12-01T03:05Z **Injection finished** at 02:53Z (`85506e4`, 0 failed). All numbers below are from synthetic injections, promoted TCEs only, against covered epochs; given as information, not used for the fold 1 path (the 50 % rule was fixed before them).
+  - By mode: duo 490 of 4,120 (0.119); periodic 578 of 3,511 (0.165); single 686 of 3,737 (0.184). Periodic by covered epochs: 1 epoch 0.096 (n = 1,480), 2 epochs 0.129 (1,175), 3 or more 0.333 (856). Outside every denominator, with no covered epoch: 1,789 periodic and 1,249 single. Stars dropped: 26 without limb darkening, 1 for run time, 59 one-season stars without a duo.
+  - Corrected duo completeness by product pair and cotrend status (a promoted duo TCE on both epochs; 95 % interval):
+
+    | Pair of events | n | Recovered | Fraction | Interval | Either event found |
+    |---|---|---|---|---|---|
+    | TESS-SPOC + TESS-SPOC | 293 | 87 | 0.297 | 0.245–0.353 | 0.765 |
+    | QLP cotrended + TESS-SPOC | 192 | 90 | 0.469 | 0.397–0.542 | 0.766 |
+    | QLP cotrended + QLP cotrended | 944 | 172 | 0.182 | 0.158–0.208 | 0.191 |
+    | QLP cotrended + QLP uncotrended | 581 | 25 | 0.043 | 0.028–0.063 | 0.043 |
+    | QLP uncotrended + QLP uncotrended | 44 | 1 | 0.023 | 0.001–0.120 | 0.023 |
+    | QLP uncotrended + TESS-SPOC | 66 | 7 | 0.106 | 0.044–0.206 | 0.803 |
+    | QLP uncotrended + TGLC | 20 | 1 | 0.050 | 0.001–0.249 | 0.150 |
+    | TGLC + TGLC | 1,980 | 107 | 0.054 | 0.044–0.065 | 0.070 |
+
+    The true period is among the aliases of every recovered duo except 2 (QLP + QLP: 170 of 172).
+  - Not explained yet: with two TESS-SPOC events, an event is found for 0.765 of the duos but only 0.297 are recovered as a duo. The step between is unmeasured.
+  - **Memory.** At about 02:00Z the session's background shells were stopped for low memory, among them the last development fit (`dev19`, 39,455 points, about 45 min in). It is not restarted; the question is in open-questions (`f0bafea`). The detached chains were not affected.
+  - Fold 1 fetch: 240 of 350 at 02:59Z. Pilot validation: 77 of 174. Nothing searched. 5.2 GB free memory.
+- 2026-12-01T09:40Z Resumed at 08:18Z after the usage limit of about 03:30Z; no supervision or journal ran in between. The detached runs had continued: fold 1 fetch ended 04:00Z (388 stars), the pilot validation of `e77a1bb` ended about 05:10Z. Nothing was searched.
+  - **Fold 1 path.** 361 of 879 QLP star-sectors cotrended (0.411), below 50 %: bases are built for 17 CCD-sectors (ADR, `f8bf40e`). The chain started 08:26Z from `f8bf40e` and is in `gate-bases`: 2 of 17 decided at 09:17Z (one basis, one without). **Its search is held** (`HOLD_SEARCH`) for the duo correction below. The chain's code predates that correction, so it is stopped and relaunched from the new commit before any search.
+  - **Pilot validation of `e77a1bb`: not accepted** (open-questions, `dca0b99`). Operator decisions of 2026-12-01 followed: diagnose, then the three final items and the freeze (ADR, `d61b6a4`).
+  - **Under-coverage diagnosed** as correlated noise; the seven fits with |z| > 5 all follow their data (lower chi2 than the truth). The error model σ_w × β and the family-wise tolerance are committed (`d61b6a4`). Simulation: a perfect fitter passes all 12 tests in 0.96 of trials (0.61–0.71 before).
+  - **Validation rerun** started 09:40Z from `d61b6a4`, new setting only, the old fits copied; output `fit_validation_d61b6a4`.
+  - **Development fit `dev19`** rerun alone: converged, 521,605 calls, 3,270 s at 39,455 points. All 20 development fits converged. The wall limit now scales with the points (`d61b6a4`).
+  - **Duo gap** (open-questions, `0b3c1d6`): the same-product depth test removed 127 of 212 detected TESS-SPOC pairs. By the operator's instruction it is corrected before the first fold 1 search: depths compared at a common trial duration (`7dea369`, off until configured). Stored detections measured again: injections 8,154 of 8,154 and pilot nulls 6,593 of 6,593 reproduce their stored values; the off arm is running (detached, `7dea369`). Measured scatter of ln(depth ratio) at the common duration: TESS-SPOC 0.056, QLP 0.067, TGLC 0.087 (0.146, 0.163, 0.183 at each event's own). The config change and the recalibrated thresholds are not committed yet.
+  - 3–4 GB free memory through the period.
+- 2026-12-01T11:45Z Period 09:40Z–11:45Z; readings at 10:39Z, 11:08Z and 11:37Z.
+  - **Duo correction committed** (`d68ef31`): depths compared at a common trial duration, same-product term from the measured scatter, thresholds recalibrated (QLP duo 15.4, uncotrended QLP 57.3, floor 11.2 elsewhere). The search hold is released.
+  - **Fold 1 chain** stopped during `gate-bases` and relaunched 10:10Z from `d68ef31` (search only). 3 of 17 CCD-sectors were decided before; of the 14 left, 2 are decided at 11:37Z (one without a basis, one with), about half an hour to an hour each. No fold 1 star searched.
+  - **Validation rerun ended 11:29Z: not accepted**, by one test of twelve (T14 over-covered at |z| < 1: 0.839, p = 0.0012). All 87 converged. Recorded in ADR 0001 and open-questions. By the freeze nothing is iterated; the gate runs with the fitter as it is. `fit-budget` is not merged (the merge was conditional on a pass).
+  - **Next:** when the chain logs "CHAIN DONE fold 1 searched", launch `scripts/p3_gate_fold1_run.sh` detached without `GOLGE_SEARCH_ONLY` from the then-current commit of `fit-budget`; it runs the sealed evaluation and the report. Then write the gate report, labelled "fitter not accepted by the pilot validation", and stop.
+  - 4.1–5 GB free memory.

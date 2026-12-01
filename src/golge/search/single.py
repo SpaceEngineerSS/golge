@@ -252,6 +252,40 @@ def refine(
         box has enough coverage. Noise is measured outside the masked span, and
         every box stays inside it.
     """
+    time, flux, _ = sector_data
+    single_cfg, _ = cfg
+    finite = np.isfinite(flux)
+    t, residual = time[finite], flux[finite] - 1.0
+    best: dict[str, float] | None = None
+    for trial in _masked_boxes(sector_data, event, durations, cfg):
+        if best is None or trial["snr"] > best["snr"]:
+            best = trial
+    if best is not None:
+        # Mid-time uncertainty: trapezoid fit, floored at half the box step.
+        _, err = fit_t0(
+            t,
+            residual,
+            (best["t0_btjd"], best["duration_days"], best["depth"]),
+            (best["sigma_w"], best["sigma_r"]),
+        )
+        floor = 0.5 * float(single_cfg["step_fraction"]) * best["duration_days"]
+        best["t0_err_days"] = max(err, floor) if np.isfinite(err) else floor
+    return best
+
+
+def _masked_boxes(
+    sector_data: tuple[np.ndarray, np.ndarray, float],
+    event: SingleEvent,
+    durations: Sequence[float],
+    cfg: tuple[Mapping[str, Any], Mapping[str, Any]],
+) -> list[dict[str, float]]:
+    """Return the masked pass's best box at each trial duration near the event's.
+
+    One box per duration of the grid within ``[masked] duration_steps`` of the
+    event's: the highest-SNR one with enough coverage whose centre is within
+    reach of the event and which stays inside the masked span. Noise is
+    measured outside that span.
+    """
     time, flux, cadence_days = sector_data
     single_cfg, masked_cfg = cfg
     finite = np.isfinite(flux)
@@ -259,11 +293,11 @@ def refine(
     half_width = 0.5 * float(masked_cfg["width_factor"]) * event.duration_days
     outside = np.abs(t - event.t0_btjd) >= half_width
     if outside.sum() < MIN_POINTS:
-        return None
+        return []
     sigma_w = robust_sigma(residual[outside])
     index = int(np.argmin(np.abs(np.asarray(durations) - event.duration_days)))
     steps = int(masked_cfg["duration_steps"])
-    best: dict[str, float] | None = None
+    out = []
     for d in durations[max(0, index - steps) : index + steps + 1]:
         reach = min(float(masked_cfg["t0_half_width"]) * d, half_width - d / 2)
         if reach < 0:
@@ -276,19 +310,32 @@ def refine(
         if not ok.any():
             continue
         pick = int(np.flatnonzero(ok)[np.argmax(box["snr"][ok])])
-        if best is None or box["snr"][pick] > best["snr"]:
-            best = _trial(box, pick, centres, d, noise)
-    if best is not None:
-        # Mid-time uncertainty: trapezoid fit, floored at half the box step.
-        _, err = fit_t0(
-            t,
-            residual,
-            (best["t0_btjd"], best["duration_days"], best["depth"]),
-            (best["sigma_w"], best["sigma_r"]),
+        out.append(_trial(box, pick, centres, d, noise))
+    return out
+
+
+def duration_trials(
+    sector_data: tuple[np.ndarray, np.ndarray, float],
+    event: SingleEvent,
+    durations: Sequence[float],
+    cfg: tuple[Mapping[str, Any], Mapping[str, Any]],
+) -> tuple[tuple[float, float, float, float], ...]:
+    """Return (duration, depth, depth error, SNR) of the masked pass at each trial duration.
+
+    The same boxes ``refine`` chooses its best from. The duo depth test
+    compares two events at one common duration from these
+    (``golge.search.duo.common_duration_depths``): a box wider than the
+    transit measures a shallower depth, and the depth error holds noise only.
+    """
+    return tuple(
+        (
+            float(trial["duration_days"]),
+            float(trial["depth"]),
+            float(trial["depth_err"]),
+            float(trial["snr"]),
         )
-        floor = 0.5 * float(single_cfg["step_fraction"]) * best["duration_days"]
-        best["t0_err_days"] = max(err, floor) if np.isfinite(err) else floor
-    return best
+        for trial in _masked_boxes(sector_data, event, durations, cfg)
+    )
 
 
 def merge(trials: list[dict[str, float]], merge_durations: float) -> list[dict[str, float]]:

@@ -2093,13 +2093,23 @@ def _bases_build(
     stars get a basis. The policy is frozen once both star lists exist;
     until then the CCD-sectors over the limit are built (counts only grow).
     """
-    from golge.cotrend.stream_bases import build_set, freeze_policy, key_name  # noqa: PLC0415
+    from golge.cotrend.stream_bases import (  # noqa: PLC0415
+        build_set,
+        freeze_policy,
+        key_name,
+        load_policy,
+    )
 
     min_stars = int(load_config("validation")["bases"]["min_stars"])
     if (campaign_dir("injection") / "selection.parquet").is_file():
         policy = freeze_policy(work, needs, min_stars)
-        build = {k for k in needs if key_name(k) in set(policy["build"])}
-        typer.echo(f"basis policy frozen: {len(build)} to build, sha256 {policy['sha256']}")
+        # With the addenda frozen for later star lists (policy_<name>.json).
+        merged = load_policy(work) or policy
+        build = {k for k in needs if key_name(k) in set(merged["build"])}
+        typer.echo(
+            f"basis policy frozen: {len(build)} to build, sha256 {policy['sha256']}, "
+            f"addenda {merged.get('addenda', [])}"
+        )
         return build, min_stars
     return build_set(needs, min_stars), min_stars
 
@@ -2432,6 +2442,7 @@ def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
     job reads the campaign's own copy of the bases, and its hash covers the
     search configuration, the veto intervals and its own bases.
     """
+    from golge.cotrend.stream_bases import load_policy  # noqa: PLC0415
     from golge.validation.run import bases_tag, readiness, stage_bases, star_keys  # noqa: PLC0415
 
     priority = list(load_config("search")["stitch"]["priority"])
@@ -2439,8 +2450,7 @@ def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
     source = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
     decided = [_gate_bases_root(), _adopt_root()]
     # The frozen option (b) basis policy; QLP stars wait for it.
-    policy_path = _gate_bases_root() / "policy.json"
-    policy = json.loads(policy_path.read_text(encoding="utf-8")) if policy_path.is_file() else None
+    policy = load_policy(_gate_bases_root())
     pilot_veto = campaign_dir(load_config("selection")["sample"]["name"]) / "veto_intervals.parquet"
     veto = root / "veto_intervals.parquet"
     if pilot_veto.is_file() and not veto.is_file():
@@ -3011,22 +3021,22 @@ def _gate_fit_jobs(
 
 def _gate_z(
     rows: pd.DataFrame, fit_jobs: list[dict[str, Any]], parameters: list[str]
-) -> tuple[dict[str, list[float]], int]:
-    """Return the z-scores per parameter of the fitted objects, and how many were fitted."""
+) -> tuple[dict[str, list[float]], dict[int, dict[str, float]]]:
+    """Return the z-scores of the fitted objects: per parameter, and per object row."""
     from golge.validation.evaluate import z_rows  # noqa: PLC0415
 
     z_by: dict[str, list[float]] = {p: [] for p in parameters}
-    n_fitted = 0
+    by_object: dict[int, dict[str, float]] = {}
     for job in fit_jobs:
         fit = json.loads(Path(job["fit_path"]).read_text(encoding="utf-8"))
         if fit["status"] != "fitted":
             continue
-        n_fitted += 1
         index = int(str(job["variant"]).split("-")[1])
         literature = {str(k): v for k, v in rows.iloc[index].to_dict().items()}
-        for name, value in z_rows(literature, fit).items():
+        by_object[index] = dict(z_rows(literature, fit))
+        for name, value in by_object[index].items():
             z_by.setdefault(name, []).append(value)
-    return z_by, n_fitted
+    return z_by, by_object
 
 
 @app.command("gate-evaluate")
@@ -3112,11 +3122,12 @@ def gate_report_command(
     """Write the gate report of a complete attempt; the only reader of its sealed outputs.
 
     Refuses (exit 5) until ``gate-evaluate`` has marked the attempt complete.
-    Writes ``gate_record.json`` and ``gate_fold<F>_report.json``, with the
-    detection statistic split by QLP cotrending category (information only).
+    Writes ``gate_record.json`` and ``gate_fold<F>_report.json``, with every
+    gate statistic also split by QLP cotrending category (no QLP, QLP
+    cotrended, QLP uncotrended, QLP mixed; information only).
     """
     from golge.validation import gate, sealed  # noqa: PLC0415
-    from golge.validation.gate_run import split_statistics  # noqa: PLC0415
+    from golge.validation.gate_run import split_gate  # noqa: PLC0415
 
     root = _gate_root()
     rows = _frozen_fold(fold)
@@ -3129,7 +3140,8 @@ def gate_report_command(
         typer.echo(str(error))
         raise typer.Exit(code=5) from error
     cfg = load_config("validation")
-    z_by, n_fitted = _gate_z(rows, fit_jobs, list(cfg["gate"]["parameters"]))
+    z_by, z_by_object = _gate_z(rows, fit_jobs, list(cfg["gate"]["parameters"]))
+    n_fitted = len(z_by_object)
     detectable = table[table["expected_detectable"].astype(bool)]
     result = gate.evaluate(
         list(detectable["recovered"].astype(bool)),
@@ -3137,9 +3149,20 @@ def gate_report_command(
         list(table[table["duo_case"].astype(bool)]["duo_contained"].astype(bool)),
         cfg["gate"],
     )
-    result["split_by_qlp_cotrending_information_only"] = split_statistics(
-        table, gate.detection, cfg["gate"]
+    result["split_by_qlp_cotrending_information_only"] = split_gate(table, z_by_object, cfg["gate"])
+    result["convergence"] = gate.convergence(
+        [
+            (
+                str(table.iloc[int(str(j["variant"]).split("-")[1])]["qlp_category"]),
+                str(json.loads(Path(j["fit_path"]).read_text(encoding="utf-8"))["status"]),
+            )
+            for j in fit_jobs
+        ],
+        cfg["gate"],
     )
+    result["verdict"] = gate.verdict(result)
+    if result["verdict"] == "inconclusive":
+        result["passed"] = False
     complete = json.loads(
         (sealed.sealed_dir(root, fold, attempt) / sealed.COMPLETE).read_text(encoding="utf-8")
     )
@@ -3156,7 +3179,12 @@ def gate_report_command(
     (root / f"gate_fold{fold}_report.json").write_text(
         json.dumps(result, indent=2, default=float), encoding="utf-8"
     )
-    typer.echo(json.dumps({"passed": result["passed"], **result["counts"]}, indent=2))
+    typer.echo(
+        json.dumps(
+            {"verdict": result["verdict"], "passed": result["passed"], **result["counts"]},
+            indent=2,
+        )
+    )
 
 
 @app.command("gate-progress")

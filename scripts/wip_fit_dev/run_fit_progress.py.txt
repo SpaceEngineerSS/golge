@@ -1,0 +1,18 @@
+import ctypes, os, sys, pickle, time
+os.environ.update({k: "1" for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")})
+ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+import numpy as np, dynesty
+from golge.validation import fits
+cap = pickle.load(open(sys.argv[1], "rb")); limit = float(sys.argv[2])
+tm, fl, er = cap["data"]; st = cap["start"]; names = fits._names(st.kind); model = fits._model(tm, st.kind)
+def loglike(x):
+    if not (0.0 <= x[4] <= 1.0 and 0.0 <= x[4] + x[5] <= 1.0): return -1e300
+    r = (fl - model(x)) / er; return float(-0.5 * np.sum(r**2))
+s = dynesty.NestedSampler(loglike, fits.prior_transform(st, cap["ld"]), len(names), nlive=400, rstate=np.random.default_rng(20261116))
+t = time.time(); last = 0
+for it, res in enumerate(s.sample(dlogz=0.1)):
+    if time.time() - last > 300:
+        last = time.time(); print(f"{time.time()-t:6.0f}s it {it} ncall {s.ncall} eff {it/max(s.ncall,1):.4f} logl {res[3]:.1f} logz {res[8]:.1f} dlogz~ bound {type(s.bound).__name__} nell {getattr(s.bound,"nells","-")}", flush=True)
+    if time.time() - t > limit: break
+print("median err", np.median(er), "points", tm.size, "sample", s.method if hasattr(s,'method') else type(s).__name__)
+print("total_s", round(time.time() - t), "iterations", it, "ncall", s.ncall, flush=True)
