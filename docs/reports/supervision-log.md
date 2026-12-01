@@ -162,3 +162,22 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - **Fitter.** T14 prior factor 4 with the window following it (±4 T14, `e77a1bb`). Pilot validation running from `e77a1bb` since 00:27Z (2 workers): 14 of 174 jobs. Development fits with the wider window: 16 of 20 done, all converged, 64–1,755 s, at most 1.07e6 calls.
   - **Report.** `gate-report` now splits every gate statistic by QLP cotrending category, information only (`fbf7ea2`).
   - 4.7 GB free memory.
+- 2026-12-01T03:05Z **Injection finished** at 02:53Z (`85506e4`, 0 failed). All numbers below are from synthetic injections, promoted TCEs only, against covered epochs; given as information, not used for the fold 1 path (the 50 % rule was fixed before them).
+  - By mode: duo 490 of 4,120 (0.119); periodic 578 of 3,511 (0.165); single 686 of 3,737 (0.184). Periodic by covered epochs: 1 epoch 0.096 (n = 1,480), 2 epochs 0.129 (1,175), 3 or more 0.333 (856). Outside every denominator, with no covered epoch: 1,789 periodic and 1,249 single. Stars dropped: 26 without limb darkening, 1 for run time, 59 one-season stars without a duo.
+  - Corrected duo completeness by product pair and cotrend status (a promoted duo TCE on both epochs; 95 % interval):
+
+    | Pair of events | n | Recovered | Fraction | Interval | Either event found |
+    |---|---|---|---|---|---|
+    | TESS-SPOC + TESS-SPOC | 293 | 87 | 0.297 | 0.245–0.353 | 0.765 |
+    | QLP cotrended + TESS-SPOC | 192 | 90 | 0.469 | 0.397–0.542 | 0.766 |
+    | QLP cotrended + QLP cotrended | 944 | 172 | 0.182 | 0.158–0.208 | 0.191 |
+    | QLP cotrended + QLP uncotrended | 581 | 25 | 0.043 | 0.028–0.063 | 0.043 |
+    | QLP uncotrended + QLP uncotrended | 44 | 1 | 0.023 | 0.001–0.120 | 0.023 |
+    | QLP uncotrended + TESS-SPOC | 66 | 7 | 0.106 | 0.044–0.206 | 0.803 |
+    | QLP uncotrended + TGLC | 20 | 1 | 0.050 | 0.001–0.249 | 0.150 |
+    | TGLC + TGLC | 1,980 | 107 | 0.054 | 0.044–0.065 | 0.070 |
+
+    The true period is among the aliases of every recovered duo except 2 (QLP + QLP: 170 of 172).
+  - Not explained yet: with two TESS-SPOC events, an event is found for 0.765 of the duos but only 0.297 are recovered as a duo. The step between is unmeasured.
+  - **Memory.** At about 02:00Z the session's background shells were stopped for low memory, among them the last development fit (`dev19`, 39,455 points, about 45 min in). It is not restarted; the question is in open-questions (`f0bafea`). The detached chains were not affected.
+  - Fold 1 fetch: 240 of 350 at 02:59Z. Pilot validation: 77 of 174. Nothing searched. 5.2 GB free memory.
