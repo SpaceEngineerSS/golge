@@ -21,7 +21,7 @@ import pandas as pd
 
 from golge.config import load_config
 from golge.search.stitch import StarLightCurve
-from golge.validation import evaluate
+from golge.validation import evaluate, gate
 
 HOURS_PER_DAY = 24.0
 
@@ -241,5 +241,36 @@ def split_statistics(
         out[str(category)] = {
             "n_objects": len(group),
             "detection": statistic(list(detectable["recovered"].astype(bool)), cfg),
+        }
+    return out
+
+
+def split_gate(
+    rows: pd.DataFrame, z_by_object: Mapping[int, Mapping[str, float]], cfg: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Return every gate statistic per QLP cotrending category (information only).
+
+    ``rows``: the object table; ``z_by_object``: the z-scores of each fitted
+    object by its row position. Per category: the detection statistic, the
+    coverage and bias of each ``cfg`` parameter, and the duo containment, as
+    ``golge.validation.gate.evaluate`` computes them for the whole fold. The
+    verdict comes from the whole fold only.
+    """
+    rows = rows.reset_index(drop=True)
+    out = {}
+    for category, group in rows.groupby("qlp_category", sort=True):
+        detectable = group[group["expected_detectable"].astype(bool)]
+        fitted = [z_by_object[int(i)] for i in group.index if int(i) in z_by_object]
+        z = {p: pd.Series([f[p] for f in fitted if p in f], dtype=float) for p in cfg["parameters"]}
+        duo = group[group["duo_case"].astype(bool)]
+        out[str(category)] = {
+            "n_objects": len(group),
+            "n_fitted": len(fitted),
+            **gate.evaluate(
+                list(detectable["recovered"].astype(bool)),
+                z,
+                list(duo["duo_contained"].astype(bool)),
+                cfg,
+            ),
         }
     return out

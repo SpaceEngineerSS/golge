@@ -130,3 +130,26 @@ def test_split_statistics_by_category_is_detection_only() -> None:
     assert split["no QLP"]["detection"]["fraction"] == 0.5
     assert split["QLP cotrended"]["detection"]["n"] == 1
     assert split["QLP uncotrended"]["detection"]["n"] == 0
+
+
+def test_split_gate_gives_every_statistic_per_category() -> None:
+    rows = pd.DataFrame(
+        {
+            "qlp_category": ["no QLP", "no QLP", "QLP cotrended", "QLP mixed"],
+            "expected_detectable": [True, True, True, False],
+            "recovered": [True, False, True, False],
+            "duo_case": [False, True, True, False],
+            "duo_contained": [False, True, False, False],
+        }
+    )
+    cfg = VALIDATION["gate"]
+    parameter = next(iter(cfg["parameters"]))
+    split = gate_run.split_gate(rows, {0: {parameter: 0.5}, 2: {parameter: -3.0}}, cfg)
+    assert set(split) == {"no QLP", "QLP cotrended", "QLP mixed"}
+    assert split["no QLP"]["detection"]["fraction"] == 0.5
+    assert split["no QLP"]["n_fitted"] == 1
+    assert split["no QLP"]["coverage"][parameter]["n"] == 1
+    assert split["no QLP"]["duo_containment"]["fraction"] == 1.0
+    assert split["QLP cotrended"]["coverage"][parameter]["mean_z"] == -3.0
+    assert split["QLP mixed"]["detection"]["n"] == 0
+    assert split["QLP mixed"]["coverage"][parameter]["n"] == 0

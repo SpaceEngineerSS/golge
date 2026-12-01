@@ -3011,22 +3011,22 @@ def _gate_fit_jobs(
 
 def _gate_z(
     rows: pd.DataFrame, fit_jobs: list[dict[str, Any]], parameters: list[str]
-) -> tuple[dict[str, list[float]], int]:
-    """Return the z-scores per parameter of the fitted objects, and how many were fitted."""
+) -> tuple[dict[str, list[float]], dict[int, dict[str, float]]]:
+    """Return the z-scores of the fitted objects: per parameter, and per object row."""
     from golge.validation.evaluate import z_rows  # noqa: PLC0415
 
     z_by: dict[str, list[float]] = {p: [] for p in parameters}
-    n_fitted = 0
+    by_object: dict[int, dict[str, float]] = {}
     for job in fit_jobs:
         fit = json.loads(Path(job["fit_path"]).read_text(encoding="utf-8"))
         if fit["status"] != "fitted":
             continue
-        n_fitted += 1
         index = int(str(job["variant"]).split("-")[1])
         literature = {str(k): v for k, v in rows.iloc[index].to_dict().items()}
-        for name, value in z_rows(literature, fit).items():
+        by_object[index] = dict(z_rows(literature, fit))
+        for name, value in by_object[index].items():
             z_by.setdefault(name, []).append(value)
-    return z_by, n_fitted
+    return z_by, by_object
 
 
 @app.command("gate-evaluate")
@@ -3112,11 +3112,12 @@ def gate_report_command(
     """Write the gate report of a complete attempt; the only reader of its sealed outputs.
 
     Refuses (exit 5) until ``gate-evaluate`` has marked the attempt complete.
-    Writes ``gate_record.json`` and ``gate_fold<F>_report.json``, with the
-    detection statistic split by QLP cotrending category (information only).
+    Writes ``gate_record.json`` and ``gate_fold<F>_report.json``, with every
+    gate statistic also split by QLP cotrending category (no QLP, QLP
+    cotrended, QLP uncotrended, QLP mixed; information only).
     """
     from golge.validation import gate, sealed  # noqa: PLC0415
-    from golge.validation.gate_run import split_statistics  # noqa: PLC0415
+    from golge.validation.gate_run import split_gate  # noqa: PLC0415
 
     root = _gate_root()
     rows = _frozen_fold(fold)
@@ -3129,7 +3130,8 @@ def gate_report_command(
         typer.echo(str(error))
         raise typer.Exit(code=5) from error
     cfg = load_config("validation")
-    z_by, n_fitted = _gate_z(rows, fit_jobs, list(cfg["gate"]["parameters"]))
+    z_by, z_by_object = _gate_z(rows, fit_jobs, list(cfg["gate"]["parameters"]))
+    n_fitted = len(z_by_object)
     detectable = table[table["expected_detectable"].astype(bool)]
     result = gate.evaluate(
         list(detectable["recovered"].astype(bool)),
@@ -3137,9 +3139,7 @@ def gate_report_command(
         list(table[table["duo_case"].astype(bool)]["duo_contained"].astype(bool)),
         cfg["gate"],
     )
-    result["split_by_qlp_cotrending_information_only"] = split_statistics(
-        table, gate.detection, cfg["gate"]
-    )
+    result["split_by_qlp_cotrending_information_only"] = split_gate(table, z_by_object, cfg["gate"])
     result["convergence"] = gate.convergence(
         [
             (
