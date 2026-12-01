@@ -1,6 +1,7 @@
 """Command-line interface."""
 
 import contextlib
+import dataclasses
 import functools
 import hashlib
 import importlib
@@ -2431,7 +2432,6 @@ def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
     job reads the campaign's own copy of the bases, and its hash covers the
     search configuration, the veto intervals and its own bases.
     """
-    from golge.config import search_config_hash  # noqa: PLC0415
     from golge.validation.run import bases_tag, readiness, stage_bases, star_keys  # noqa: PLC0415
 
     priority = list(load_config("search")["stitch"]["priority"])
@@ -2461,25 +2461,38 @@ def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
             keys_of[tic] = keys
     stage_bases([k for keys in keys_of.values() for k in keys], source, root / "bases")
     jobs = search_jobs(root, selected[selected["tic_id"].astype(int).isin(keys_of)], ["observed"])
-    base = search_config_hash()
-    if veto.is_file():
-        veto_sha = hashlib.sha256(veto.read_bytes()).hexdigest()
-        base = hashlib.sha256(f"{base}|veto:{veto_sha}".encode()).hexdigest()
+    digest = _validation_digest(root, "observed")
     switch = {
         "enabled": bool(apply_cfg["enabled"]),
         "products": list(apply_cfg["products"]),
         "bases_path": str(root / "bases"),
     }
-    # One hash per run (golge.campaign.runner): configuration, veto and the
-    # per-star bases rule; each star's own bases are fixed once it is ready
-    # (a basis is never rewritten) and travel as its bases_tag, which the
-    # search writes into the star's summary.
-    digest = hashlib.sha256(f"{base}|bases:per-star (golge.validation.run)".encode()).hexdigest()
     for job in jobs:
         job["config_hash"] = digest
         job["bases_tag"] = bases_tag(keys_of[int(job["tic_id"])], root / "bases")
         job["cotrend_apply"] = switch
     return jobs, pd.DataFrame(rows)
+
+
+def _validation_digest(root: Path, variant: str) -> str:
+    """Return the run hash of a validation campaign's jobs of one variant.
+
+    One hash per run (golge.campaign.runner): configuration, veto and the
+    per-star bases rule; each star's own bases are fixed once it is ready (a
+    basis is never rewritten) and travel as its bases_tag, which the search
+    writes into the star's summary. The configuration part is the current
+    search hash, or the one pinned for this campaign and variant in
+    configs/run_overrides.toml ([[pin]], each with its reason).
+    """
+    from golge.campaign.consistency import pinned_search_hash  # noqa: PLC0415
+    from golge.config import search_config_hash  # noqa: PLC0415
+
+    base = pinned_search_hash(root.name, variant) or search_config_hash()
+    veto = root / "veto_intervals.parquet"
+    if veto.is_file():
+        veto_sha = hashlib.sha256(veto.read_bytes()).hexdigest()
+        base = hashlib.sha256(f"{base}|veto:{veto_sha}".encode()).hexdigest()
+    return hashlib.sha256(f"{base}|bases:per-star (golge.validation.run)".encode()).hexdigest()
 
 
 def _validation_search(root: Path) -> None:
@@ -2536,52 +2549,181 @@ def _own_basis_stars(root: Path) -> dict[tuple[int, int, int], set[int]]:
     return out
 
 
-def _injection_report(root: Path, jobs: list[dict[str, Any]], cfg: dict[str, Any]) -> None:
-    """Write the injection recovery table and completeness maps (all labelled synthetic)."""
-    from golge.validation.injection import completeness, recovery  # noqa: PLC0415
+def _injection_results(
+    root: Path, jobs: list[dict[str, Any]], cfg: dict[str, Any], stars: Mapping[int, Any]
+) -> pd.DataFrame:
+    """Return one row per injection of ``jobs`` with its recovery and reporting bins (synthetic).
+
+    Recovery by promoted TCEs only (``golge.validation.injection.recovery_detail``).
+    ``n_covered`` counts the injected epochs covered by good cadences
+    (``[injection] duo_epoch_coverage``) and ``covered_class`` bins it. A duo
+    drawn on the data carries ``pair``: the threshold keys of its two events
+    (product, and "uncotrended" where its sector was not cotrended).
+    """
+    from golge.search.pipeline import threshold_key  # noqa: PLC0415
+    from golge.validation.injection import recovery  # noqa: PLC0415
 
     def read_tces(job: Mapping[str, Any]) -> pd.DataFrame:
         path = Path(str(job["out_dir"])) / f"tic{int(job['tic_id'])}_tces.parquet"
         return pd.read_parquet(path) if path.is_file() else pd.DataFrame()
 
-    results = recovery(jobs, read_tces, float(cfg["match_duration_fraction"]))
-    if len(results):
-        # Reporting bins only (no threshold): Tmag bin of the selection,
-        # log period and radius-ratio bins over the injected ranges.
-        tmag_bin = dict(
-            zip(_selected(root)["tic_id"].astype(int), _selected(root)["tmag_bin"], strict=True)
+    rules = {
+        "fraction": float(cfg["match_duration_fraction"]),
+        "alias_rel_tolerance": float(
+            load_config("validation")["gate"]["alias_period_rel_tolerance"]
+        ),
+        "min_coverage": float(cfg["duo_epoch_coverage"]),
+    }
+    results = recovery(jobs, read_tces, rules, lambda tic: stars[tic].coverage)
+    if not len(results):
+        return results
+    # Reporting bins only (no threshold): Tmag bin of the selection,
+    # log period and radius-ratio bins over the injected ranges.
+    tmag_bin = dict(
+        zip(_selected(root)["tic_id"].astype(int), _selected(root)["tmag_bin"], strict=True)
+    )
+    results["tmag_bin"] = results["tic_id"].astype(int).map(tmag_bin)
+    results["period_bin"] = pd.cut(
+        results["period_days"], [20, 50, 100, 200, 500, 1000], include_lowest=True
+    ).astype(str)
+    results["k_bin"] = pd.cut(
+        results["radius_ratio"], [0.02, 0.05, 0.1, 0.2], include_lowest=True
+    ).astype(str)
+    # Classes of covered epochs: 0, 1, 2 and "3+" (three is what a periodic search needs).
+    results["covered_class"] = [
+        "3+" if n >= PERIODIC_MIN_EPOCHS else str(int(n)) for n in results["n_covered"]
+    ]
+    products = [str(q) for q in load_config("cotrend")["apply"]["products"]]
+    by_key = {(int(j["tic_id"]), str(j["variant"])): j for j in jobs}
+    pairs = []
+    for row in results.to_dict("records"):
+        if "sector_1" not in row or not np.isfinite(row["sector_1"]):
+            pairs.append("")
+            continue
+        job = by_key[int(row["tic_id"]), str(row["variant"])]
+        summary = json.loads(
+            (Path(str(job["out_dir"])) / f"tic{int(row['tic_id'])}_summary.json").read_text(
+                encoding="utf-8"
+            )
         )
-        results["tmag_bin"] = results["tic_id"].astype(int).map(tmag_bin)
-        results["period_bin"] = pd.cut(
-            results["period_days"], [20, 50, 100, 200, 500, 1000], include_lowest=True
-        ).astype(str)
-        results["k_bin"] = pd.cut(
-            results["radius_ratio"], [0.02, 0.05, 0.1, 0.2], include_lowest=True
-        ).astype(str)
+        cotrend = {"products": products, "sectors": set(summary.get("cotrended_sectors", []))}
+        product_of = stars[int(row["tic_id"])].product_by_sector
+        keys = sorted(
+            threshold_key(product_of[int(row[c])], int(row[c]), cotrend)
+            for c in ("sector_1", "sector_2")
+        )
+        pairs.append(" + ".join(keys))
+    results["pair"] = pairs
+    return results
+
+
+PERIODIC_MIN_EPOCHS = 3
+COMPLETENESS_GROUPS = (
+    ["mode"],
+    ["mode", "tmag_bin"],
+    ["mode", "period_bin", "k_bin"],
+    ["mode", "covered_class"],
+)
+DUO_GROUPS = (["pair"], ["pair", "k_bin"])
+DUO_OUTCOMES = ("recovered", "alias_contained", "any_event_found")
+
+
+def _completeness_tables(results: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """Return the completeness tables, against covered epochs (operator decision 2026-12-01).
+
+    An injection with no covered epoch cannot be found and leaves every
+    denominator (counted by the caller); a duo needs both its epochs covered.
+    Duos drawn on the data are also tabulated by product pair, for each of
+    "recovered" (a promoted duo TCE on both epochs), "alias_contained" and
+    "any_event_found".
+    """
+    from golge.validation.injection import completeness  # noqa: PLC0415
+
+    need = np.where(results["mode"] == "duo", 2, 1)
+    testable = results[results["n_covered"] >= need]
+    tables = {"_".join(by): completeness(testable, by) for by in COMPLETENESS_GROUPS}
+    duos = testable[(testable["mode"] == "duo") & (testable["pair"] != "")]
+    if len(duos):
+        for by in DUO_GROUPS:
+            parts = []
+            for outcome in DUO_OUTCOMES:
+                part = completeness(duos.assign(recovered=duos[outcome]), by)
+                part.insert(len(by), "outcome", outcome)
+                parts.append(part)
+            tables["duo_" + "_".join(by)] = pd.concat(parts, ignore_index=True)
+    return tables
+
+
+def _injection_report(
+    root: Path, jobs: list[dict[str, Any]], cfg: dict[str, Any], stars: Mapping[int, Any]
+) -> None:
+    """Write the injection recovery table and completeness maps (all labelled synthetic)."""
+    results = _injection_results(root, jobs, cfg, stars)
     results.to_parquet(root / "injection_recovery.parquet", index=False)
     if len(results):
-        for by in (["mode"], ["mode", "tmag_bin"], ["mode", "period_bin", "k_bin"]):
-            table = completeness(results, by)
-            table.to_parquet(root / f"completeness_{'_'.join(by)}.parquet", index=False)
+        for name, table in _completeness_tables(results).items():
+            table.to_parquet(root / f"completeness_{name}.parquet", index=False)
             typer.echo(table.to_string())
+        uncovered = results[results["n_covered"] == 0].groupby("mode").size().to_dict()
+        typer.echo(f"injections with no covered epoch (outside every denominator): {uncovered}")
 
 
-@app.command("injection-run")
-@locked(_injection_root)
-def injection_run_command() -> None:
-    """Run injection-recovery (P3.2) on the ready injection stars; labelled synthetic throughout.
+@dataclasses.dataclass(frozen=True, slots=True)
+class InjectionStar:
+    """What the injection report needs of a star: its good cadences and products."""
 
-    Per star: the grid of ``golge.validation.injection.build_jobs`` with the
-    star's density (TIC radius and mass, the search's fallback) and its own
-    Claret (2017) coefficients. Stars without Teff or log g get no
-    coefficients and are skipped and counted; a star drawn into the basis of
-    a CCD-sector it is searched in is dropped and counted
-    (configs/validation.toml [injection]). Writes the recovery table and the
-    completeness maps; resumable.
+    coverage: Any
+    product_by_sector: dict[int, str]
+
+
+def _star_coverage(job: Mapping[str, Any], cfgs: tuple[Any, Any]) -> InjectionStar:
+    """Return a star's good cadences (first-pass masks of the observed curve) with their seasons."""
+    from golge.detrend.masks import build_masks  # noqa: PLC0415
+    from golge.search.periodic import seasons  # noqa: PLC0415
+    from golge.search.pipeline import sector_spans_btjd  # noqa: PLC0415
+    from golge.search.stitch import load_star  # noqa: PLC0415
+    from golge.validation.injection import Coverage  # noqa: PLC0415
+
+    search_cfg, detrend_cfg = cfgs
+    lc = load_star(
+        Path(job["lightcurve_dir"]), int(job["tic_id"]), search_cfg["stitch"]["priority"]
+    )
+    veto = {int(k): [tuple(v) for v in values] for k, values in job.get("veto", {}).items()}
+    good = build_masks(lc, detrend_cfg["masks"], detrend_cfg["outliers"], veto).good
+    spans = sector_spans_btjd(load_config("tess_sectors"))
+    groups = seasons(
+        {s: spans[s][0] for s in lc.sectors() if s in spans},
+        float(search_cfg["stitch"]["season_gap_days"]),
+    )
+    season_of = {s: i for i, group in enumerate(groups) for s in group}
+    keep = good & np.isin(lc.sector, list(season_of))
+    order = np.argsort(lc.time[keep])
+    coverage = Coverage(
+        time=lc.time[keep][order],
+        cadence_days=lc.cadence_s[keep][order] / 86400.0,
+        sector=lc.sector[keep][order],
+        season=np.array([season_of[int(s)] for s in lc.sector[keep][order]]),
+    )
+    return InjectionStar(coverage, {int(k): str(v) for k, v in lc.product_by_sector().items()})
+
+
+def _injection_jobs(
+    root: Path,
+) -> tuple[list[dict[str, Any]], dict[str, int], dict[str, Any], dict[int, InjectionStar]]:
+    """Return the injection-recovery jobs, the dropped counts, the config and the stars' coverage.
+
+    Each job carries the run hash of its variant (``_validation_digest``):
+    the periodic and single jobs keep the hash they ran under, pinned in
+    configs/run_overrides.toml, and the duos drawn on the data their own.
     """
     from golge.catalog import claret  # noqa: PLC0415
-    from golge.search.pipeline import _t14_max, search_star, stellar_parameters  # noqa: PLC0415
-    from golge.validation.injection import Star, build_jobs, min_gap_days  # noqa: PLC0415
+    from golge.search.pipeline import _t14_max, stellar_parameters  # noqa: PLC0415
+    from golge.validation.injection import (  # noqa: PLC0415
+        Star,
+        build_jobs,
+        min_gap_days,
+        run_time_drops,
+    )
     from golge.validation.limb_darkening import (  # noqa: PLC0415
         ClaretModel,
         GridModel,
@@ -2590,8 +2732,6 @@ def injection_run_command() -> None:
     )
     from golge.validation.run import star_keys  # noqa: PLC0415
 
-    root = _injection_root()
-    record_run(root, "injection-run")
     validation, detrend_cfg = load_config("validation"), load_config("detrend")
     cfg, ld_cfg = validation["injection"], validation["limb_darkening"]
     priority = list(load_config("search")["stitch"]["priority"])
@@ -2600,10 +2740,23 @@ def injection_run_command() -> None:
         GridModel(claret.load(ld_cfg)), GridModel(claret.load_phoenix(ld_cfg)), ld_cfg
     )
     own = _own_basis_stars(root)
-    stars, kept_jobs, dropped = {}, [], {"no limb darkening": 0, "in its own basis": 0}
+    # Stars left out for run time (operator decision; operational, counted and reported).
+    slow = run_time_drops(load_config("runtime"))
+    stars, kept_jobs = {}, []
+    covered: dict[int, InjectionStar] = {}
+    dropped = {
+        "no limb darkening": 0,
+        "in its own basis": 0,
+        "dropped for run time": 0,
+        "no duo injection: one season": 0,
+    }
+    cfgs = (load_config("search"), detrend_cfg)
     t14_max = 0.0
     for job in base_jobs:
         tic = int(job["tic_id"])
+        if tic in slow:
+            dropped["dropped for run time"] += 1
+            continue
         segments = pd.read_parquet(root / "lightcurves" / f"tic{tic}_segments.parquet")
         if any(tic in own.get(k, set()) for k in star_keys(segments, priority)):
             dropped["in its own basis"] += 1
@@ -2620,20 +2773,182 @@ def injection_run_command() -> None:
         time_btjd = pd.read_parquet(
             root / "lightcurves" / f"tic{tic}_points.parquet", columns=["time_btjd"]
         )["time_btjd"].to_numpy(dtype=float)
-        stars[tic] = Star(tic, time_btjd, density, (coefficients.u1, coefficients.u2))
+        covered[tic] = _star_coverage(job, cfgs)
+        stars[tic] = Star(
+            tic, time_btjd, density, (coefficients.u1, coefficients.u2), covered[tic].coverage
+        )
+        if np.unique(covered[tic].coverage.season).size < 2:  # noqa: PLR2004 - two seasons
+            dropped["no duo injection: one season"] += 1
         kept_jobs.append(job)
     jobs = build_jobs(kept_jobs, stars, cfg, min_gap_days(cfg, detrend_cfg, t14_max))
+    digests: dict[str, str] = {}
+    for job in jobs:
+        kind = str(job["variant"]).rsplit("-", 1)[0]
+        if kind not in digests:
+            digests[kind] = _validation_digest(root, str(job["variant"]))
+        job["config_hash"] = digests[kind]
     typer.echo(f"{len(stars)} stars, {len(jobs)} injection jobs; dropped {dropped}")
-    outcomes = run_jobs(
-        search_star, jobs, root / "manifest.duckdb", _workers(), attempt_id=CURRENT_RUN_ID.get()
-    )
+    return jobs, dropped, dict(cfg), covered
+
+
+@app.command("injection-run")
+@locked(_injection_root)
+def injection_run_command() -> None:
+    """Run injection-recovery (P3.2) on the ready injection stars; labelled synthetic throughout.
+
+    Per star: the grid of ``golge.validation.injection.build_jobs`` with the
+    star's density (TIC radius and mass, the search's fallback) and its own
+    Claret (2017) coefficients. Stars without Teff or log g get no
+    coefficients and are skipped and counted; a star drawn into the basis of
+    a CCD-sector it is searched in is dropped and counted
+    (configs/validation.toml [injection]), as is a star listed in
+    configs/runtime.toml [injection] drop_for_run_time. Writes the recovery table and the
+    completeness maps; resumable.
+    """
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+
+    root = _injection_root()
+    record_run(root, "injection-run")
+    jobs, dropped, cfg, stars = _injection_jobs(root)
+    plan = _workers()
+    outcomes = []
+    # One run per hash (golge.campaign.runner): the pinned periodic and
+    # single jobs, then the duos drawn on the data.
+    for digest in dict.fromkeys(str(j["config_hash"]) for j in jobs):
+        group = [j for j in jobs if str(j["config_hash"]) == digest]
+        outcomes += run_jobs(
+            search_star, group, root / "manifest.duckdb", plan, attempt_id=CURRENT_RUN_ID.get()
+        )
     failed = [o for o in outcomes if o["status"] != "done"]
 
     (root / "injection_dropped.json").write_text(json.dumps(dropped, indent=2), encoding="utf-8")
-    _injection_report(root, jobs, cfg)
+    _injection_report(root, jobs, cfg, stars)
     typer.echo(f"{len(outcomes)} jobs run now, {len(failed)} failed")
     if failed:
         raise typer.Exit(code=1)
+
+
+PARTIAL = "partial, injection not complete"
+
+
+@app.command("injection-interim")
+def injection_interim_command(
+    *,
+    caption: Annotated[
+        str, typer.Option(help="Caption of the preview figure (captions.json).")
+    ] = f"Injection-recovery completeness: {PARTIAL} (synthetic)",
+) -> None:
+    """Write a partial completeness map from the finished injection jobs (labelled, synthetic).
+
+    Reads the job manifest read-only, so it can run beside ``injection-run``.
+    Writes to ``<injection>/interim/<utc>/``: the recovery table and the
+    completeness tables of the jobs done so far, each labelled
+    "partial, injection not complete", and the run time of every done job
+    with its star's number of sectors. The preview figure goes to
+    ``<data>/previews/`` with a Turkish caption in ``captions.json``.
+    """
+    import duckdb  # noqa: PLC0415
+
+    root = _injection_root()
+    jobs, dropped, cfg, stars = _injection_jobs(root)
+    with duckdb.connect(str(root / "manifest.duckdb"), read_only=True) as connection:
+        manifest = connection.execute(
+            "SELECT tic_id, step, variant, seconds FROM manifest WHERE status = 'done'"
+        ).df()
+    done = {(int(t), str(v)) for t, v in zip(manifest["tic_id"], manifest["variant"], strict=True)}
+    finished = [j for j in jobs if (int(j["tic_id"]), str(j["variant"])) in done]
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    out = root / "interim" / stamp
+    out.mkdir(parents=True, exist_ok=True)
+    results = _injection_results(root, finished, cfg, stars)
+    results["label"] = PARTIAL
+    results.to_parquet(out / "injection_recovery.parquet", index=False)
+    tables = _completeness_tables(results)
+    for name, table in tables.items():
+        table["label"] = PARTIAL
+        table.to_parquet(out / f"completeness_{name}.parquet", index=False)
+    sectors = {}
+    for job in _validation_jobs(root)[0]:
+        tic = int(job["tic_id"])
+        segments = pd.read_parquet(root / "lightcurves" / f"tic{tic}_segments.parquet")
+        sectors[tic] = int(segments["sector"].nunique())
+    manifest["n_sectors"] = manifest["tic_id"].astype(int).map(sectors)
+    manifest.to_parquet(out / "job_seconds.parquet", index=False)
+    summary = {
+        "label": PARTIAL,
+        "synthetic": True,
+        "written_utc": stamp,
+        "jobs_total": len(jobs),
+        "jobs_done": len(finished),
+        "stars_total": len({int(j["tic_id"]) for j in jobs}),
+        "stars_with_done_jobs": len({int(j["tic_id"]) for j in finished}),
+        "injections": len(results),
+        "injections_with_no_covered_epoch": {
+            str(k): int(v)
+            for k, v in results[results["n_covered"] == 0].groupby("mode").size().items()
+        },
+        "dropped": dropped,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    name = interim_figure(tables["mode_period_bin_k_bin"], summary, caption)
+    typer.echo(json.dumps({**summary, "out": str(out), "preview": name}, indent=2))
+    for name in ("mode", "mode_covered_class", "duo_pair"):
+        if name in tables:
+            typer.echo(tables[name].to_string())
+
+
+def interim_figure(table: pd.DataFrame, summary: Mapping[str, Any], caption: str) -> str:
+    """Draw the partial completeness maps (period x radius ratio per mode); return the file name."""
+    import matplotlib as mpl  # noqa: PLC0415
+
+    mpl.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: PLC0415
+
+    def left(label: str) -> float:
+        return float(label.strip("([").split(",")[0])
+
+    modes = [m for m in ("periodic", "duo", "single") if m in set(table["mode"])]
+    fig, axes = plt.subplots(
+        1, len(modes), figsize=(5.6 * len(modes), 4.8), squeeze=False, layout="constrained"
+    )
+    image = None
+    for ax, mode in zip(axes[0], modes, strict=True):
+        part = table[table["mode"] == mode]
+        periods = sorted(set(part["period_bin"]), key=left)
+        ratios = sorted(set(part["k_bin"]), key=left)
+        grid = np.full((len(ratios), len(periods)), np.nan)
+        for row in part.to_dict("records"):
+            i, j = ratios.index(row["k_bin"]), periods.index(row["period_bin"])
+            grid[i, j] = row["fraction"]
+            text = f"{row['fraction']:.2f}\nn={row['n']}"
+            ax.text(j, i, text, ha="center", va="center", color="white", fontsize=8)
+        image = ax.imshow(grid, vmin=0, vmax=1, origin="lower", cmap="cividis", aspect="auto")
+        ax.set_xticks(range(len(periods)), periods, rotation=30, ha="right")
+        ax.set_yticks(range(len(ratios)), ratios)
+        ax.set_xlabel("period (d)")
+        if ax is axes[0][0]:
+            ax.set_ylabel("radius ratio")
+        ax.set_title(mode)
+    if image is not None:
+        fig.colorbar(image, ax=list(axes[0]), label="recovered fraction", shrink=0.85)
+    fig.suptitle(
+        f"Injection-recovery completeness: {PARTIAL} (synthetic). "
+        f"{summary['jobs_done']} of {summary['jobs_total']} jobs, {summary['written_utc']}"
+    )
+    previews = data_dir() / "previews"
+    previews.mkdir(parents=True, exist_ok=True)
+    name = "6_tamlik_kismi.png"
+    fig.savefig(previews / name, dpi=130)
+    plt.close(fig)
+    captions_path = previews / "captions.json"
+    captions = (
+        json.loads(captions_path.read_text(encoding="utf-8")) if captions_path.is_file() else {}
+    )
+    captions[name] = f"{caption} ({summary['jobs_done']} / {summary['jobs_total']})"
+    captions_path.write_text(json.dumps(captions, indent=2, ensure_ascii=False), encoding="utf-8")
+    return name
 
 
 def _gate_attempt(root: Path, fold: int, current: dict[str, str]) -> int:

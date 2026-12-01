@@ -138,8 +138,20 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - 5.0 GB free memory.
 - 2026-11-23T03:16Z Injection-search ended 01:24Z (300 of 300, 0 failed); injection-recovery running on `8f7493d` (2 workers): 3,696 of 11,704 jobs done (266 stars; 26 dropped for no limb darkening). Gate fits from the manifest: 10 of 20 done. Copy fit of TOI-700 e: iteration 7,021 at 3.2 h, 3.3e6 calls, efficiency 0.002. 8.1 GB free memory.
 - 2026-11-23T05:24Z Copy fit of TOI-700 e: iteration 7,023 at 5.7 h, 6.9e6 calls, efficiency 0.001. Gate fits from the manifest: 10 of 20 done since 02:45Z. Injection-recovery 3,698 of 11,704: both workers on TIC 35911383 since 03:05Z (open question of 03:55Z). 5.4 GB free memory. The A/B rule is applied at 06:43Z.
-- 2026-11-23T07:05Z **Path B** (estimate in open-questions, a6dee77). At 06:46:16Z the copy fit of TOI-700 e had run 27,293 s without ending: iteration 7,084, 9.5e6 calls, efficiency 0.0007. That gives 19 x 27,293 s / 4 = 36.01 h, a lower bound, so more than 36 h.
+- 2026-11-23T06:55Z **Path B** (estimate in open-questions, a6dee77). At 06:46:16Z the copy fit of TOI-700 e had run 27,293 s without ending: iteration 7,084, 9.5e6 calls, efficiency 0.0007. That gives 19 x 27,293 s / 4 = 36.01 h, a lower bound, so more than 36 h.
   - Attempt 1 stopped at 06:50Z (the gate chain of `5dda91d`, its gate-evaluate, 10 of 20 fit jobs done by the manifest) before its old code could write a fold 0 report. The copy fit was stopped too.
   - Fold 0 is sealed by procedure: its outputs are left unopened in place (ADR 0001, 07ff7f9).
   - Stall diagnosis started on development data: reruns of the TOI-700 e and TOI-2525 c fits from their inputs.
   - Injection-recovery 3,699 of 11,704 (still TIC 35911383). 5.5 GB free memory.
+- 2026-11-23T07:53Z **Paused on the operator's instruction.** Every process was stopped:
+  - injection (`8f7493d`): 3,700 of 11,704 jobs done, 2 jobs of TIC 35911383 unfinished;
+  - pilot fitter validation (`4e4762a`): 108 of 210 jobs;
+  - the fitter development run: 11 of 20 done, all converged.
+
+  Fitter work is committed on `fit-budget` (`1b29944`), unmerged. Fold 1 has not started. The resume steps are in `resume-note.md`. (The 06:55Z entry above was first written as 07:05Z; corrected.)
+- 2026-11-30T23:50Z **Resumed on the operator's decisions of 2026-12-01** (recorded in ADR 0001 and open-questions, `7080c4e`).
+  - Injection relaunched at 23:24Z from `f85dbf2` (2 workers): 265 stars, 11,660 jobs, TIC 35911383 dropped for run time and counted. The stale lock was moved aside. 4,449 jobs done at 23:49Z, 0 failed so far.
+  - Partial completeness map written (`golge injection-interim`, `a4b58e4`; report `p3-injection-interim.md`, `bef73b7`; figure in `<data>/previews/`).
+  - Correction: TIC 35911383 has 7 sectors, not many. Run time is a heavy tail, not a function of sector count.
+  - Duo loss diagnosed on the operator's instruction (`p3-duo-injection-loss.md`, `2495f09`): 91 % of duo injections have no data at either epoch, and none tests cross-season pairing. Nothing changed.
+  - **Fold 1 is held** until the operator has seen the duo report. The fitter work (T14 factor 4, pilot validation, merge of `fit-budget`) has not started.

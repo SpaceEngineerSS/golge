@@ -20,6 +20,10 @@ from golge.search.stitch import StarLightCurve
 from golge.validation.fits import SINGLE_PERIOD_DAYS, light_curve
 
 MODES = ("periodic", "duo", "single")
+# Variant label of duos drawn on the data (``draw_duos``), and their own
+# random stream (a definitional tag, not a tunable).
+DUO_ON_DATA = "inj-duoc"
+DUO_STREAM = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +41,28 @@ class Injection:
     u1: float
     u2: float
     synthetic: bool = True
+    # The two covered epochs a duo was drawn on (``draw_duos``); empty otherwise.
+    data_epochs: tuple[float, ...] = ()
+
+
+def from_payload(payload: Mapping[str, Any]) -> Injection:
+    """Return the injection of a job payload (lists back to tuples)."""
+    return Injection(
+        **{
+            **payload,
+            "epochs": tuple(payload["epochs"]),
+            "data_epochs": tuple(payload.get("data_epochs") or ()),
+        }
+    )
+
+
+def to_payload(injection: Injection) -> dict[str, Any]:
+    """Return an injection as a job payload (tuples as lists)."""
+    return {
+        **asdict(injection),
+        "epochs": list(injection.epochs),
+        "data_epochs": list(injection.data_epochs),
+    }
 
 
 def duration_days(
@@ -60,18 +86,56 @@ def duration_days(
 
 
 @dataclass(frozen=True, slots=True)
+class Coverage:
+    """A star's good cadences, in time order: what an epoch must fall on to be testable.
+
+    ``time`` (BTJD), ``cadence_days``, ``sector`` and ``season`` (index of the
+    sector's season, as the duo search groups them) of every cadence that
+    passes the masks of the observed light curve.
+    """
+
+    time: np.ndarray
+    cadence_days: np.ndarray
+    sector: np.ndarray
+    season: np.ndarray
+
+    def fraction(self, epoch: float, duration_days: float) -> float:
+        """Return the share of ``duration_days`` around ``epoch`` filled by good cadences."""
+        lo = int(np.searchsorted(self.time, epoch - duration_days / 2, side="left"))
+        hi = int(np.searchsorted(self.time, epoch + duration_days / 2, side="right"))
+        if hi <= lo:
+            return 0.0
+        return float((hi - lo) * np.median(self.cadence_days[lo:hi]) / duration_days)
+
+    def sector_at(self, epoch: float) -> int:
+        """Return the sector of the good cadence nearest ``epoch``."""
+        return int(self.sector[int(np.argmin(np.abs(self.time - epoch)))])
+
+
+def covered_epochs(injection: Injection, coverage: Coverage, min_coverage: float) -> list[float]:
+    """Return the injected epochs whose transit is covered by good cadences."""
+    return [
+        float(e)
+        for e in injection.epochs
+        if coverage.fraction(float(e), injection.duration_days) >= min_coverage
+    ]
+
+
+@dataclass(frozen=True, slots=True)
 class Star:
     """An injection star: its TIC, cadence times, stellar density (g/cm^3) and (u1, u2).
 
     The quadratic limb-darkening coefficients are the star's own
     (``golge.validation.limb_darkening``), the same ones that centre the fits'
-    priors.
+    priors. ``coverage`` (the good cadences) is needed to draw duos on the
+    data (``draw_duos``).
     """
 
     tic_id: int
     time: np.ndarray
     density_g_cm3: float
     limb_darkening: tuple[float, float]
+    coverage: Coverage | None = None
 
 
 def draw_grid(star: Star, cfg: Mapping[str, Any], rng: np.random.Generator) -> list[Injection]:
@@ -104,6 +168,70 @@ def draw_grid(star: Star, cfg: Mapping[str, Any], rng: np.random.Generator) -> l
                 continue
             out.append(Injection(tic_id, mode, period, t0, k, b, d, epochs, *star.limb_darkening))
             made += 1
+    return out
+
+
+def draw_duos(star: Star, cfg: Mapping[str, Any], rng: np.random.Generator) -> list[Injection]:
+    """Return up to ``duo_per_star`` duos drawn on the star's data (operator decision 2026-12-01).
+
+    ``draw_grid`` places a duo's two epochs in the star's time span, where
+    they seldom fall on data. Here the two epochs are two good cadences in
+    different seasons, drawn uniformly; the period is their separation
+    divided by an integer: the one that brings it nearest a log-uniform draw
+    over the configured range (as ``draw_grid`` draws periods), within that
+    range. A draw is kept when both transits are covered
+    (``duo_epoch_coverage``) and no other epoch of that period touches a good
+    cadence, so the data hold exactly two events, in different seasons: what
+    the duo search pairs. A star whose good cadences lie in one season gets
+    none. Radius ratio and impact parameter as in ``draw_grid``.
+    """
+    coverage = star.coverage
+    if coverage is None or np.unique(coverage.season).size < 2:  # noqa: PLR2004 - two seasons
+        return []
+    p_min, p_max = float(cfg["period_min_days"]), float(cfg["period_max_days"])
+    need, wanted = float(cfg["duo_epoch_coverage"]), int(cfg["duo_per_star"])
+    span = (float(np.min(star.time)), float(np.max(star.time)))
+    out: list[Injection] = []
+    tries = 0
+    while len(out) < wanted and tries < 1000 * wanted:
+        tries += 1
+        i = int(rng.integers(coverage.time.size))
+        others = np.flatnonzero(coverage.season != coverage.season[i])
+        j = int(others[int(rng.integers(others.size))])
+        first, second = sorted((float(coverage.time[i]), float(coverage.time[j])))
+        gap = second - first
+        n_lo, n_hi = max(int(np.ceil(gap / p_max)), 1), int(np.floor(gap / p_min))
+        if n_hi < n_lo:
+            continue
+        target = float(np.exp(rng.uniform(np.log(p_min), np.log(p_max))))
+        period = gap / int(np.clip(round(gap / target), n_lo, n_hi))
+        k = float(rng.uniform(float(cfg["radius_ratio_min"]), float(cfg["radius_ratio_max"])))
+        b = float(rng.uniform(0.0, 1.0))
+        d = duration_days(period, k, b, star.density_g_cm3)
+        if not np.isfinite(d):
+            continue
+        m = np.arange(np.ceil((span[0] - first) / period), np.floor((span[1] - first) / period) + 1)
+        epochs = tuple(float(first + n * period) for n in m)
+        drawn = [e for e in epochs if min(abs(e - first), abs(e - second)) < d / 2]
+        rest = [e for e in epochs if e not in drawn]
+        if len(drawn) != 2 or any(coverage.fraction(e, d) < need for e in drawn):  # noqa: PLR2004
+            continue
+        if any(coverage.fraction(e, d) > 0 for e in rest):
+            continue
+        out.append(
+            Injection(
+                star.tic_id,
+                "duo",
+                period,
+                epochs[0],
+                k,
+                b,
+                d,
+                epochs,
+                *star.limb_darkening,
+                data_epochs=(drawn[0], drawn[1]),
+            )
+        )
     return out
 
 
@@ -172,30 +300,90 @@ def inject(lc: StarLightCurve, injections: Sequence[Injection]) -> StarLightCurv
     return replace(lc, flux=lc.flux * model, synthetic=True)
 
 
-def recovered(injection: Injection, tces: pd.DataFrame, fraction: float) -> bool:
-    """Return whether any TCE matches the injection.
+def _promoted(tces: pd.DataFrame) -> list[dict[str, Any]]:
+    """Return the promoted TCE rows (a table without ``promotion`` has none)."""
+    if tces.empty or "promotion" not in tces.columns:
+        return []
+    keep = tces["promotion"].astype(str).str.contains("promoted")
+    return [{str(k): v for k, v in row.items()} for row in tces[keep].to_dict("records")]
 
-    A TCE matches when one of its events lies within ``fraction`` of the
-    injected duration of an injected epoch: single and duo TCEs by their
-    mid-times, periodic TCEs by their period and epoch.
+
+def _event_times(row: Mapping[str, Any]) -> list[float]:
+    times = [float(row["t0_btjd"])]
+    second = row.get("t0_2_btjd")
+    if second is not None and np.isfinite(float(second)):
+        times.append(float(second))
+    return times
+
+
+def recovery_detail(
+    injection: Injection, tces: pd.DataFrame, fraction: float, alias_rel_tolerance: float
+) -> dict[str, Any]:
+    """Return how the promoted TCEs recover one injection (operator decision 2026-12-01).
+
+    Only promoted TCEs count, in every mode. Events match within ``fraction``
+    of the injected duration.
+
+    - ``any_event_found``: a promoted single or duo TCE has an event at an
+      injected epoch, or a promoted periodic TCE has every injected epoch on
+      its ephemeris.
+    - ``recovered``: for a single or periodic injection, the same. For a duo,
+      a promoted duo TCE whose two events are the injection's two epochs
+      (``data_epochs``, or its epochs when it has exactly two).
+    - ``alias_contained`` (duos): that duo TCE keeps an alias within
+      ``alias_rel_tolerance`` of the injected period among its surviving ones.
+    - ``recovered_as``: the kinds of the matching TCEs.
     """
     tol = fraction * injection.duration_days
-    for row in tces.to_dict("records"):
-        times = [float(row["t0_btjd"])]
-        if row.get("t0_2_btjd") is not None and np.isfinite(float(row["t0_2_btjd"])):
-            times.append(float(row["t0_2_btjd"]))
-        if str(row["kind"]) == "periodic":
+    epochs = list(injection.data_epochs or injection.epochs)
+    kinds: set[str] = set()
+    pair_rows: list[dict[str, Any]] = []
+    for row in _promoted(tces):
+        kind = str(row["kind"])
+        if kind == "periodic":
             period = float(row["period_days"])
-            hits = [
-                abs(((e - float(row["t0_btjd"]) + period / 2) % period) - period / 2) < tol
+            offsets = [
+                abs(((e - float(row["t0_btjd"]) + period / 2) % period) - period / 2)
                 for e in injection.epochs
             ]
-            if all(hits):
-                return True
+            if all(o < tol for o in offsets):
+                kinds.add(kind)
             continue
-        if any(abs(t - e) < tol for t in times for e in injection.epochs):
-            return True
-    return False
+        times = _event_times(row)
+        if any(abs(t - e) < tol for t in times for e in epochs):
+            kinds.add(kind)
+        if (
+            kind == "duo"
+            and len(epochs) == 2  # noqa: PLR2004 - a pair
+            and len(times) == 2  # noqa: PLR2004
+            and abs(times[0] - epochs[0]) < tol
+            and abs(times[1] - epochs[1]) < tol
+        ):
+            pair_rows.append(row)
+    found = bool(kinds)
+    contained = False
+    for row in pair_rows:
+        aliases = row.get("aliases")
+        surviving = (
+            [float(a["period_days"]) for a in aliases if not bool(a["pruned"])]
+            if aliases is not None
+            else []
+        )
+        period = injection.period_days
+        contained = contained or any(
+            abs(p - period) <= alias_rel_tolerance * period for p in surviving
+        )
+    return {
+        "recovered": bool(pair_rows) if injection.mode == "duo" else found,
+        "any_event_found": found,
+        "alias_contained": contained,
+        "recovered_as": "+".join(sorted(kinds)),
+    }
+
+
+def recovered(injection: Injection, tces: pd.DataFrame, fraction: float) -> bool:
+    """Return whether the promoted TCEs recover the injection (``recovery_detail``)."""
+    return bool(recovery_detail(injection, tces, fraction, 0.0)["recovered"])
 
 
 def clopper_pearson(k: int, n: int, alpha: float = 0.05) -> tuple[float, float]:
@@ -237,7 +425,16 @@ def apply_job_injections(lc: StarLightCurve, job: Mapping[str, Any]) -> StarLigh
     payload = job.get("injections") or []
     if not payload:
         return lc
-    return inject(lc, [Injection(**{**p, "epochs": tuple(p["epochs"])}) for p in payload])
+    return inject(lc, [from_payload(p) for p in payload])
+
+
+def run_time_drops(runtime_cfg: Mapping[str, Any]) -> set[int]:
+    """Return the TIC IDs left out of injection-recovery for run time.
+
+    ``configs/runtime.toml [injection] drop_for_run_time`` (operational; an
+    operator decision per star). They are counted and reported, never silent.
+    """
+    return {int(t) for t in runtime_cfg.get("injection", {}).get("drop_for_run_time", [])}
 
 
 def min_gap_days(
@@ -274,11 +471,21 @@ def build_jobs(
         tic = int(base["tic_id"])
         star = stars[tic]
         rng = np.random.default_rng(int(cfg["seed"]) + tic)
+        # The periodic and single draws are unchanged by the duo rule: the
+        # same generator is consumed in the same order (span-drawn duos
+        # included), so their finished jobs stand.
         grid = draw_grid(star, cfg, rng)
         runs = single_runs(star, cfg, gap_days, rng)
+        on_data = str(cfg.get("duo_draw", "span")) == "data"
+        if on_data:
+            duo_rng = np.random.default_rng([int(cfg["seed"]), tic, DUO_STREAM])
+            duos = draw_duos(star, cfg, duo_rng)
+            grid = [inj for inj in grid if inj.mode != "duo"]
         labelled: list[tuple[str, list[Injection]]] = [
             (f"inj-{inj.mode}-{i:02d}", [inj]) for i, inj in enumerate(grid)
         ]
+        if on_data:
+            labelled += [(f"{DUO_ON_DATA}-{i:02d}", [inj]) for i, inj in enumerate(duos)]
         labelled += [(f"inj-single-{r:02d}", run) for r, run in enumerate(runs) if run]
         for label, injections in labelled:
             jobs.append(
@@ -287,7 +494,7 @@ def build_jobs(
                     "variant": label,
                     "search_variant": "observed",
                     "step": "injection",
-                    "injections": [{**asdict(i), "epochs": list(i.epochs)} for i in injections],
+                    "injections": [to_payload(i) for i in injections],
                     "out_dir": str(Path(str(base["out_dir"])).parent / "injection" / label),
                     "synthetic": True,
                 }
@@ -298,28 +505,44 @@ def build_jobs(
 def recovery(
     jobs: Sequence[Mapping[str, Any]],
     read_tces: Callable[[Mapping[str, Any]], pd.DataFrame],
-    fraction: float,
+    rules: float | Mapping[str, float],
+    coverage_of: Callable[[int], Coverage | None] | None = None,
 ) -> pd.DataFrame:
-    """Return one row per injection with whether the job's TCEs recovered it (synthetic).
+    """Return one row per injection with how the job's promoted TCEs recovered it (synthetic).
 
     ``read_tces(job)`` returns the TCE table the job's search wrote.
+    ``rules``: the matching fraction of the duration, or a mapping with
+    ``fraction``, ``alias_rel_tolerance`` and ``min_coverage``. With
+    ``coverage_of(tic_id)``, each row also carries ``n_covered``, the number
+    of injected epochs covered by good cadences (``min_coverage``), and a
+    duo's two sectors.
     """
+    given = rules if isinstance(rules, Mapping) else {"fraction": float(rules)}
+    fraction = float(given["fraction"])
+    alias_rel_tolerance = float(given.get("alias_rel_tolerance", 0.0))
+    min_coverage = float(given.get("min_coverage", 0.0))
     rows = []
     for job in jobs:
         tces = read_tces(job)
         for payload in job.get("injections") or []:
-            injection = Injection(**{**payload, "epochs": tuple(payload["epochs"])})
-            rows.append(
-                {
-                    "tic_id": injection.tic_id,
-                    "mode": injection.mode,
-                    "period_days": injection.period_days,
-                    "radius_ratio": injection.radius_ratio,
-                    "impact": injection.impact,
-                    "duration_days": injection.duration_days,
-                    "n_epochs": len(injection.epochs),
-                    "recovered": recovered(injection, tces, fraction),
-                    "synthetic": True,
-                }
-            )
+            injection = from_payload(payload)
+            row = {
+                "tic_id": injection.tic_id,
+                "variant": str(job.get("variant", "")),
+                "mode": injection.mode,
+                "period_days": injection.period_days,
+                "radius_ratio": injection.radius_ratio,
+                "impact": injection.impact,
+                "duration_days": injection.duration_days,
+                "n_epochs": len(injection.epochs),
+                **recovery_detail(injection, tces, fraction, alias_rel_tolerance),
+                "synthetic": True,
+            }
+            coverage = coverage_of(injection.tic_id) if coverage_of is not None else None
+            if coverage is not None:
+                row["n_covered"] = len(covered_epochs(injection, coverage, min_coverage))
+                if len(injection.data_epochs) == 2:  # noqa: PLR2004 - a duo drawn on the data
+                    row["sector_1"] = coverage.sector_at(injection.data_epochs[0])
+                    row["sector_2"] = coverage.sector_at(injection.data_epochs[1])
+            rows.append(row)
     return pd.DataFrame(rows)

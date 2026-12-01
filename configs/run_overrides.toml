@@ -30,3 +30,41 @@ thresholds and sde_threshold set afterwards (commit 06b4eae), which the
 null-realization worker does not use except for the floor it overrides. Run
 IDs were not yet recorded at the time.
 """
+
+# Pinned search hashes (golge.campaign.consistency.pinned_search_hash): jobs
+# of the listed campaign whose variant starts with a listed prefix keep the
+# configuration hash named here, so a later configuration change that cannot
+# affect them does not rerun them. Each entry says why that holds.
+
+[[pin]]
+campaign = "injection"
+variant_prefixes = ["observed", "inj-periodic-", "inj-single-"]
+search_config_hash = "ae4639c75f757098aff25e26a498c8301a7e1f6985f0a823759b15b8dbbe0f76"
+commit = "f85dbf2"
+date = "2026-12-01"
+reason = """
+Operator decision 2026-12-01 (ADR 0001 amendment): the finished observed,
+periodic and single jobs of the injection campaign are kept. The
+configuration changed after them only in configs/validation.toml [injection]
+duo_draw and duo_epoch_coverage (how duos are drawn, and the coverage used
+to report completeness) and in the comment of match_duration_fraction. None
+is read by the search these jobs ran, and their injections are the same:
+build_jobs consumes the same random generator in the same order for the
+periodic and single draws (tests/unit/test_validation.py). The recovery rule
+is applied to their stored TCE tables when the report is written, not when
+they are searched.
+"""
+
+[[pin]]
+campaign = "injection"
+variant_prefixes = ["inj-duoc-"]
+search_config_hash = "a7e4b8b967dd21eb869831f5dc5cdf73b2cdee2a4fe6ecc46a211834d474fe82"
+commit = "see git log: the commit that adds this entry"
+date = "2026-12-01"
+reason = """
+The duos drawn on the data run under the configuration of the commit that
+introduced them. Later changes planned to configs/validation.toml are in
+[fit] and [gate] (the fit budget and sampler, path B), which the injection
+search does not read (ADR 0001, amendment of 2026-11-23: injection keeps its
+hash), so these jobs are not rerun for them.
+"""

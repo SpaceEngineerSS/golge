@@ -174,3 +174,40 @@ Verification as of 2026-11-02. Each entry names the record that was opened.
 - **Before fold 1**, one commit is recorded here with:
   - the budget rule (branch `fit-budget`);
   - a fitter change diagnosed and validated on development data and on pilot injections.
+
+## Amendment (2026-12-01): fold 1 by the fast path; one injection star dropped; T14 prior
+
+Operator decisions of 2026-12-01, recorded before fold 1 is prepared, fetched or searched.
+
+- **Fold 1 bases, fast path.** This replaces the fold 1 rule of the 2026-11-23 amendment. No basis is built for fold 1.
+  - A fold 1 QLP star-sector is cotrended when its CCD-sector already has a basis: the adopted pilot bases, or the bases built for fold 0 and the injection stars.
+  - Every other QLP star-sector is searched uncotrended, flagged, with the uncotrended thresholds (`configs/search.toml [uncotrended]`), the pipeline's defined fallback.
+  - The frozen basis policy (`<data>/campaigns/cotrend/gate_bases/policy.json`) is used unchanged, and `gate-bases` is not run.
+  - The fold 1 list of CCD-sector states is frozen with its sha256 before the first fold 1 search.
+  - Consequence: more of fold 1 than of fold 0 is searched uncotrended, and uncotrended QLP singles are not promoted. The detection statistic is split by QLP cotrending category, as before.
+- **Injection: TIC 35911383 dropped for run time.** It needs about 2.4 h per job and has 44 jobs.
+  - It is listed in `configs/runtime.toml [injection] drop_for_run_time`, counted in `injection_dropped.json` and reported.
+  - The injection set loses its longest southern-CVZ baseline.
+  - Injection-recovery therefore finishes on a frozen copy later than `8f7493d`. Its `configs/` apart from the operational `runtime.toml` are identical to `8f7493d`'s, so the search hash and the finished jobs stand.
+- **T14 prior.** Log-uniform within a factor 4 of the search's duration (it was 2), `[fit] t14_prior_factor`. On both development objects the posterior sat against the factor-2 edge. It is validated on pilot injections together with the fitter change, before fold 1.
+
+## Amendment (2026-12-01): duo injections drawn on the data; recovery by promoted TCEs; fold 1 fetch
+
+Operator decisions of 2026-12-01, after `docs/reports/p3-duo-injection-loss.md`.
+
+- **Duo draw.** A duo injection's two epochs are good cadences of different seasons, and its period is their separation over an integer (`golge.validation.injection.draw_duos`, `[injection] duo_draw = "data"`).
+  - The integer is the one that brings the period nearest a log-uniform draw over the injected range.
+  - Both transits are covered (`duo_epoch_coverage = 0.7`) and no other epoch touches the data.
+  - A star with one season gets no duo injection and is counted (59 of 265).
+  - Their jobs are labelled `inj-duoc-NN`. The span-drawn duo jobs (`inj-duo-NN`) are no longer built; their outputs are left in place and are not reported.
+- **Recovery rule.** Only promoted TCEs count, in every mode.
+  - A duo is recovered only by a promoted duo TCE on both its epochs.
+  - Reported apart: "true period in the surviving alias set" (the gate's alias tolerance) and "at least one event found".
+- **Completeness against covered epochs**, for periodic injections as well. An injection with no covered epoch leaves every denominator and is counted.
+- **The finished periodic and single jobs are kept, and only the duo jobs run.** This is valid because only the duo draw changed:
+  - the configuration differs from the one they ran under only in `[injection] duo_draw` and `duo_epoch_coverage`, which the search does not read;
+  - their injections are identical: `build_jobs` consumes the same random generator in the same order for the periodic and single draws, and the duos on the data use a separate stream. A unit test compares the payloads under both rules;
+  - the recovery rule is applied to their stored TCE tables when the report is written.
+
+  Their search hash is pinned in `configs/run_overrides.toml` (`[[pin]]`, `ae4639c7…`). The new duo jobs are pinned to the hash of this commit (`a7e4b8b9…`), so the later `[fit]` and `[gate]` changes of path B do not rerun them.
+- **Fold 1 fetch started; nothing searched.** `scripts/p3_gate_fold1_fetch.sh` (`d54b9b4`) prepares fold 1 and fetches its light curves. The fetch does not depend on the basis decision. The fast-path decision of the amendment above is **suspended**: the operator decides between the fast path and new bases after seeing the duo completeness by product and cotrend status, and the number of fold 1 QLP star-sectors the fast path would cotrend.

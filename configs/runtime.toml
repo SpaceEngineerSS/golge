@@ -128,3 +128,13 @@ raw_budget_gb = 20.0
 # unchanged. Operational only; not part of the search config hash.
 max_concurrent = 3
 slot_poll_s = 0.2
+
+[injection]
+# Injection stars left out of injection-recovery for run time (operator
+# decision 2026-12-01, ADR 0001 amendment). TIC 35911383 (7 sectors over a
+# long baseline): one search takes about 2.4 h in duo alias enumeration, and its 44
+# injection jobs about 53 h at 2 workers, against seconds per job for every
+# other star. Dropped stars are counted in injection_dropped.json ("dropped
+# for run time") and reported. Operational: outside the search hash, so the
+# finished jobs of the other stars stand.
+drop_for_run_time = [35911383]

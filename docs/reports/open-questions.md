@@ -124,3 +124,66 @@ Options, for your decision:
 3. **Leave TIC 35911383 out of injection-recovery**, counted and reported as dropped for run time. It is the one southern-CVZ star of this length among the 266, so the injection set would lose its longest baseline.
 
 Until you decide, option 1 continues.
+
+## Path B fitter: diagnosis (2026-11-23, development data: fold 0 inputs only, sealed results unopened)
+
+- **Where the stall sits.** The live points of the old fitter (uniform sampling within MultiEllipsoid bounds, nlive 400) at iteration 7,000 show two structures:
+  - **a thin P–T0 ridge.** T0 is sampled at the first epoch while the data span 164 epochs (TOI-700 e) and 53 (TOI-2525 c). The correlation is −0.86 and −0.93, and the smallest covariance direction has a width of about 1e-4 of the unit cube.
+  - **a curved b–k–T14 grazing region.** In TOI-700 e the pairwise correlations are 0.63–0.76 and b piles above 0.9.
+
+  dynesty warned that its bootstrap enlargement factor was very large, and sampling efficiency fell from 0.04 to under 0.001. Limb darkening is not involved: u1 and u2 stay near their Gaussian priors.
+- **Ablation on TOI-700 e**, same data, priors, seed and dlogz:
+
+  | Setting | Result | Run time | Calls |
+  |---|---|---|---|
+  | old | stopped, not converged | 27,293 s | 9.5e6 |
+  | rslice only | converged | 518 s | 5.4e5 |
+  | reference epoch only | converged | 1,346 s | 8.7e5 |
+  | both | converged | 494 s | 5.3e5 |
+
+  TOI-2525 c with both changes: 1,020 s and 1.25e6 calls (794 s in the development run). The sampler is the main cause.
+- **Proposed change** (branch `fit-budget`, `4e4762a`, not merged):
+  - `sample = "rslice"`;
+  - `reference_epoch = true`: the mid-time of a periodic fit is sampled at the epoch nearest the mean epoch of its in-transit points, with the same width (±T14/2). The reported T0 is still at the start's epoch.
+
+  The likelihood is unchanged. The prior moves: ±T14/2 now applies at the reference epoch instead of the first epoch, so at the first epoch T0 is free within that width plus n_ref times the period range. For TOI-2525 c, a known TTV system, the epoch-0 T0 moved about 0.8 d from the start and the fit improved. The gate already skips T0 for objects with a TTV flag.
+- **Validation:** incomplete at the pause; see the resume note.
+
+## Fit priors: T14 at the prior's edge (raised 2026-11-23, development data)
+
+On both stalled development objects the T14 posterior sits against the edge of its prior. That prior is log-uniform within a factor 2 of the search's duration.
+- TOI-700 e: the median is 0.060 d against a start of 0.105 d, at the lower edge (0.053 d).
+- TOI-2525 c: the median is 0.559 d against a start of 0.283 d, at the upper edge (0.566 d), with a linear ephemeris over a TTV system.
+
+A truncated posterior biases the duration and shrinks its error, which bears on the duration z-coverage. Options, for your decision:
+1. Keep factor 2 (no change).
+2. Widen it (for example to a factor 4), pre-registered with fold 1 and validated on the pilot injections.
+
+Nothing is changed until you decide.
+
+## Operator decisions of 2026-12-01 (answers to the questions above)
+
+1. **Fold 1 by the fast path.** No new bases. A fold 1 QLP star-sector on a CCD-sector that already has a basis is cotrended; every other one is searched uncotrended, flagged, with the uncotrended thresholds (`configs/search.toml [uncotrended]`). This is pre-registered in ADR 0001 before fold 1 starts.
+2. **TIC 35911383 is dropped from injection-recovery** for run time. It is counted and reported.
+3. **The T14 prior is widened to a factor 4.** It is validated in the same pilot run as the fitter change (rslice, reference epoch, the budget rule). `fit-budget` is then merged into main, with the validation results in the ADR.
+4. **A partial completeness map** from the finished injection jobs, labelled "partial, injection not complete", goes to `<data>/previews/`.
+
+Work stops at the fold 1 gate report.
+
+## Open item before any campaign planning: run time of multi-sector CVZ stars (raised 2026-12-01)
+
+TIC 35911383 (southern CVZ, many sectors) took about 2.4 h for one search in the duo/alias step. The work grows with the square of the baseline (section of 2026-11-23T03:55Z above). The first campaign was planned as a CVZ sweep, where every star is like this one.
+
+Before that campaign is planned, one of two things must happen:
+- the alias step is measured and sped up, with output-identical tests (as `5b84e5e`);
+- or the first campaign targets non-CVZ fields.
+
+The measured run time per star against sector count is in `docs/reports/p3-injection-interim.md`.
+
+## Correction and two findings from the interim injection report (2026-12-01)
+
+Details are in `p3-injection-interim.md`.
+
+- **Correction: TIC 35911383 has 7 sectors.** I called it a many-sector star above (2026-11-23T03:55Z and 2026-12-01). Other 7-sector stars search in about 5 s; this one took 2.4 h.
+- **Run time is a heavy tail, not a function of sector count.** The median search is about 107 s even at 33–43 sectors. What drives the slow stars (events, pairs, aliases) has not been measured. The item above stands, reworded: measure the tail's cause and bound it before the first campaign, whatever fields it targets.
+- **Duo recovery is low in the partial map.** At periods of 500–1000 d, 2–6 % of duo injections are recovered, while the same depths as lone events are recovered at 61–69 %. The loss is in the duo step, and which part of it is unmeasured. Question for you: should this be diagnosed before the fold 1 gate runs, or after its report? Until you decide, fold 1 proceeds as planned, since its duo containment test will show the same effect on real objects.

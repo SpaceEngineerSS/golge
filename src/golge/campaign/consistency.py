@@ -71,6 +71,26 @@ def load_overrides(path: Path | None = None) -> list[dict[str, Any]]:
     return [dict(entry) for entry in load_toml(source).get("override", [])]
 
 
+def pinned_search_hash(campaign: str, variant: str, path: Path | None = None) -> str | None:
+    """Return the search hash pinned for a campaign's variant, or None.
+
+    ``configs/run_overrides.toml`` ``[[pin]]`` entries: ``campaign``,
+    ``variant_prefixes`` and ``search_config_hash``, with the reason and
+    commit. Jobs of a pinned variant keep the configuration hash they ran
+    under when a later configuration change cannot affect them, so they are
+    not rerun; the entry says why that holds. A retired entry pins nothing.
+    """
+    source = path or configs_dir() / "run_overrides.toml"
+    if not source.is_file():
+        return None
+    for entry in load_toml(source).get("pin", []):
+        if entry.get("retired") or entry["campaign"] != campaign:
+            continue
+        if any(variant.startswith(str(prefix)) for prefix in entry["variant_prefixes"]):
+            return str(entry["search_config_hash"])
+    return None
+
+
 def _override_for(
     record: OutputRecord, overrides: Sequence[Mapping[str, Any]], scope: tuple[str, str]
 ) -> Mapping[str, Any] | None:
