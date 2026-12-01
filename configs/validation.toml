@@ -142,9 +142,25 @@ single_events_per_run = 10
 # (window + mask width), so they cannot interact.
 single_separation_factor = 2.0
 seed = 20261115
-# Recovery: an injected event is recovered when a TCE's mid-time is within
-# this many injected durations of it.
+# Recovery: an injected event is recovered when a promoted TCE's mid-time is
+# within this many injected durations of it. Only promoted TCEs count; a duo
+# is recovered only by a promoted duo TCE on both its epochs (operator
+# decision 2026-12-01; golge.validation.injection.recovery_detail).
 match_duration_fraction = 0.5
+# Duo draw (operator decision 2026-12-01, docs/reports/p3-duo-injection-loss.md).
+# "span" (the first rule) put a duo's two epochs anywhere in the star's time
+# span: 91 % of 1,917 such duos had no data at either epoch and one had both
+# epochs covered in different seasons, so the duo search was not tested.
+# "data": the two epochs are good cadences of different seasons, the period
+# their separation over an integer, and no other epoch touches the data
+# (golge.validation.injection.draw_duos); a star with one season gets no duo
+# and is counted. Periodic and single draws are unchanged.
+duo_draw = "data"
+# An epoch is covered when good cadences fill at least this share of its
+# T14: the gate's epoch_min_coverage, itself the search's minimum coverage
+# of a trial. Used to draw duos and to report completeness against covered
+# epochs (an injection with no covered epoch leaves the denominator, counted).
+duo_epoch_coverage = 0.7
 
 [fit]
 # Minimal fits of recovered gate objects and a sample of injections

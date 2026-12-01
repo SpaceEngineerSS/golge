@@ -190,3 +190,24 @@ Operator decisions of 2026-12-01, recorded before fold 1 is prepared, fetched or
   - The injection set loses its longest southern-CVZ baseline.
   - Injection-recovery therefore finishes on a frozen copy later than `8f7493d`. Its `configs/` apart from the operational `runtime.toml` are identical to `8f7493d`'s, so the search hash and the finished jobs stand.
 - **T14 prior.** Log-uniform within a factor 4 of the search's duration (it was 2), `[fit] t14_prior_factor`. On both development objects the posterior sat against the factor-2 edge. It is validated on pilot injections together with the fitter change, before fold 1.
+
+## Amendment (2026-12-01): duo injections drawn on the data; recovery by promoted TCEs; fold 1 fetch
+
+Operator decisions of 2026-12-01, after `docs/reports/p3-duo-injection-loss.md`.
+
+- **Duo draw.** A duo injection's two epochs are good cadences of different seasons, and its period is their separation over an integer (`golge.validation.injection.draw_duos`, `[injection] duo_draw = "data"`).
+  - The integer is the one that brings the period nearest a log-uniform draw over the injected range.
+  - Both transits are covered (`duo_epoch_coverage = 0.7`) and no other epoch touches the data.
+  - A star with one season gets no duo injection and is counted (59 of 265).
+  - Their jobs are labelled `inj-duoc-NN`. The span-drawn duo jobs (`inj-duo-NN`) are no longer built; their outputs are left in place and are not reported.
+- **Recovery rule.** Only promoted TCEs count, in every mode.
+  - A duo is recovered only by a promoted duo TCE on both its epochs.
+  - Reported apart: "true period in the surviving alias set" (the gate's alias tolerance) and "at least one event found".
+- **Completeness against covered epochs**, for periodic injections as well. An injection with no covered epoch leaves every denominator and is counted.
+- **The finished periodic and single jobs are kept, and only the duo jobs run.** This is valid because only the duo draw changed:
+  - the configuration differs from the one they ran under only in `[injection] duo_draw` and `duo_epoch_coverage`, which the search does not read;
+  - their injections are identical: `build_jobs` consumes the same random generator in the same order for the periodic and single draws, and the duos on the data use a separate stream. A unit test compares the payloads under both rules;
+  - the recovery rule is applied to their stored TCE tables when the report is written.
+
+  Their search hash is pinned in `configs/run_overrides.toml` (`[[pin]]`, `ae4639c7…`). The new duo jobs are pinned to the hash of this commit (`a7e4b8b9…`), so the later `[fit]` and `[gate]` changes of path B do not rerun them.
+- **Fold 1 fetch started; nothing searched.** `scripts/p3_gate_fold1_fetch.sh` (`d54b9b4`) prepares fold 1 and fetches its light curves. The fetch does not depend on the basis decision. The fast-path decision of the amendment above is **suspended**: the operator decides between the fast path and new bases after seeing the duo completeness by product and cotrend status, and the number of fold 1 QLP star-sectors the fast path would cotrend.

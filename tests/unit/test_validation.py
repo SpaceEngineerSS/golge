@@ -174,17 +174,142 @@ def test_duration_follows_density_and_impact() -> None:
     assert np.isnan(injection.duration_days(365.25, 0.01, 1.2, 1.41))
 
 
+def _duo_injection() -> injection.Injection:
+    return injection.Injection(7, "duo", 730.0, 2010.0, 0.05, 0.2, 0.3, (2010.0, 2740.0), *LD)
+
+
 def test_recovery_matches_events_and_periods_within_tolerance() -> None:
-    inj = injection.Injection(7, "duo", 730.0, 2010.0, 0.05, 0.2, 0.3, (2010.0, 2740.0), *LD)
-    hit = pd.DataFrame([{"kind": "single", "t0_btjd": 2010.1, "t0_2_btjd": None}])
-    miss = pd.DataFrame([{"kind": "single", "t0_btjd": 2011.0, "t0_2_btjd": None}])
-    assert injection.recovered(inj, hit, 0.5)
-    assert not injection.recovered(inj, miss, 0.5)
+    single = injection.Injection(7, "single", 300.0, 2010.0, 0.05, 0.2, 0.3, (2010.0,), *LD)
+    row = {"kind": "single", "t0_2_btjd": None, "promotion": "single, promoted"}
+    hit = pd.DataFrame([{**row, "t0_btjd": 2010.1}])
+    miss = pd.DataFrame([{**row, "t0_btjd": 2011.0}])
+    assert injection.recovered(single, hit, 0.5)
+    assert not injection.recovered(single, miss, 0.5)
     periodic = injection.Injection(
         7, "periodic", 25.0, 2005.0, 0.05, 0.2, 0.2, (2005.0, 2730.0), *LD
     )
-    found = pd.DataFrame([{"kind": "periodic", "t0_btjd": 2030.0, "period_days": 25.0}])
+    found = pd.DataFrame(
+        [
+            {
+                "kind": "periodic",
+                "t0_btjd": 2030.0,
+                "period_days": 25.0,
+                "promotion": "periodic, promoted",
+            }
+        ]
+    )
     assert injection.recovered(periodic, found, 0.5)
+
+
+def test_only_promoted_tces_recover_an_injection() -> None:
+    single = injection.Injection(7, "single", 300.0, 2010.0, 0.05, 0.2, 0.3, (2010.0,), *LD)
+    row = {"kind": "single", "t0_btjd": 2010.0, "t0_2_btjd": None}
+    unpromoted = pd.DataFrame([{**row, "promotion": "single, QLP, FAR target not met"}])
+    assert not injection.recovered(single, unpromoted, 0.5)
+    assert not injection.recovered(single, pd.DataFrame([row]), 0.5)  # no promotion recorded
+    assert injection.recovered(
+        single, pd.DataFrame([{**row, "promotion": "single, promoted"}]), 0.5
+    )
+
+
+def test_a_duo_is_recovered_only_by_a_promoted_duo_tce_on_both_epochs() -> None:
+    inj = _duo_injection()
+    one = pd.DataFrame(
+        [{"kind": "single", "t0_btjd": 2010.1, "t0_2_btjd": None, "promotion": "single, promoted"}]
+    )
+    detail = injection.recovery_detail(inj, one, 0.5, 0.01)
+    assert detail["any_event_found"]
+    assert not detail["recovered"]
+    assert detail["recovered_as"] == "single"
+    aliases = [
+        {"period_days": 365.0, "pruned": False},
+        {"period_days": 730.0, "pruned": True},
+    ]
+    pair = {"kind": "duo", "t0_btjd": 2010.05, "t0_2_btjd": 2740.0, "promotion": "duo, promoted"}
+    pruned = injection.recovery_detail(inj, pd.DataFrame([{**pair, "aliases": aliases}]), 0.5, 0.01)
+    assert pruned["recovered"]
+    assert not pruned["alias_contained"]  # the true period was pruned
+    aliases[1]["pruned"] = False
+    kept = injection.recovery_detail(inj, pd.DataFrame([{**pair, "aliases": aliases}]), 0.5, 0.01)
+    assert kept["recovered"]
+    assert kept["alias_contained"]
+    other = {**pair, "t0_2_btjd": 2800.0, "aliases": aliases}
+    assert not injection.recovery_detail(inj, pd.DataFrame([other]), 0.5, 0.01)["recovered"]
+
+
+def _coverage(lc: StarLightCurve) -> injection.Coverage:
+    return injection.Coverage(
+        time=lc.time,
+        cadence_days=lc.cadence_s / 86400.0,
+        sector=lc.sector,
+        season=np.where(lc.sector == 10, 0, 1),
+    )
+
+
+def test_duos_are_drawn_on_covered_cadences_of_different_seasons() -> None:
+    lc = _lc()
+    cover = _coverage(lc)
+    cfg = {**CFG["injection"], "duo_per_star": 6}
+    star = injection.Star(7, lc.time, 1.4, LD, cover)
+    duos = injection.draw_duos(star, cfg, np.random.default_rng(5))
+    assert len(duos) == 6
+    for duo in duos:
+        first, second = duo.data_epochs
+        assert cover.sector_at(first) != cover.sector_at(second)
+        gap = second - first
+        assert gap / duo.period_days == pytest.approx(round(gap / duo.period_days))
+        assert 20.0 <= duo.period_days <= 1000.0
+        need = CFG["injection"]["duo_epoch_coverage"]
+        assert injection.covered_epochs(duo, cover, need) == [first, second]
+        assert duo.synthetic
+    assert duos == injection.draw_duos(star, cfg, np.random.default_rng(5))
+    one_season = injection.Coverage(cover.time, cover.cadence_days, cover.sector, 0 * cover.season)
+    alone = injection.Star(7, lc.time, 1.4, LD, one_season)
+    assert injection.draw_duos(alone, cfg, np.random.default_rng(5)) == []
+
+
+def test_the_duo_rule_leaves_the_periodic_and_single_injections_unchanged(tmp_path: Path) -> None:
+    lc = _lc()
+    base = {"tic_id": 7, "variant": "observed", "seed": 1, "out_dir": str(tmp_path / "o")}
+    stars = {7: injection.Star(7, lc.time, 1.4, LD, _coverage(lc))}
+    small = {"periodic_per_star": 3, "duo_per_star": 2, "single_runs_per_star": 2}
+    span = injection.build_jobs(
+        [base], stars, {**CFG["injection"], **small, "duo_draw": "span"}, 3.0
+    )
+    data = injection.build_jobs(
+        [base], stars, {**CFG["injection"], **small, "duo_draw": "data"}, 3.0
+    )
+
+    def kept(jobs: list[dict[str, object]]) -> dict[str, object]:
+        return {
+            str(j["variant"]): j["injections"]
+            for j in jobs
+            if str(j["variant"]).startswith(("inj-periodic-", "inj-single-"))
+        }
+
+    assert kept(span) == kept(data)
+    assert len(kept(data)) == 3 + 2
+    labels = [str(j["variant"]) for j in data]
+    assert sum(v.startswith("inj-duoc-") for v in labels) == 2
+    assert not any(v.startswith("inj-duo-") for v in labels)
+    assert all(len(j["injections"][0]["data_epochs"]) == 2 for j in data if "duoc" in j["variant"])
+
+
+def test_a_pinned_variant_keeps_its_search_hash(tmp_path: Path) -> None:
+    from golge.campaign.consistency import pinned_search_hash  # noqa: PLC0415
+
+    path = tmp_path / "run_overrides.toml"
+    path.write_text(
+        '[[pin]]\ncampaign = "injection"\nvariant_prefixes = ["observed", "inj-single-"]\n'
+        'search_config_hash = "abc"\nreason = "test"\n'
+        '[[pin]]\ncampaign = "injection"\nvariant_prefixes = ["inj-duoc-"]\n'
+        'search_config_hash = "old"\nretired = "test"\nreason = "test"\n',
+        encoding="utf-8",
+    )
+    assert pinned_search_hash("injection", "inj-single-02", path) == "abc"
+    assert pinned_search_hash("injection", "inj-periodic-02", path) is None
+    assert pinned_search_hash("injection", "inj-duoc-02", path) is None  # retired
+    assert pinned_search_hash("gate", "observed", path) is None
 
 
 def test_completeness_reports_clopper_pearson_intervals() -> None:
@@ -296,7 +421,13 @@ def test_a_changed_state_cannot_reuse_a_fold(tmp_path: Path) -> None:
 
 def test_injection_jobs_search_as_observed_with_labelled_synthetic_signals(tmp_path: Path) -> None:
     lc = _lc()
-    cfg = {**CFG["injection"], "periodic_per_star": 3, "duo_per_star": 2, "single_runs_per_star": 2}
+    cfg = {
+        **CFG["injection"],
+        "periodic_per_star": 3,
+        "duo_per_star": 2,
+        "single_runs_per_star": 2,
+        "duo_draw": "span",
+    }
     base = {
         "tic_id": 7,
         "variant": "observed",
@@ -320,7 +451,9 @@ def test_injection_jobs_search_as_observed_with_labelled_synthetic_signals(tmp_p
 def test_recovery_table_marks_each_injection() -> None:
     inj = injection.Injection(7, "duo", 730.0, 2010.0, 0.05, 0.2, 0.3, (2010.0, 2740.0), *LD)
     job = {"injections": [{**asdict(inj), "epochs": list(inj.epochs)}]}
-    hit = pd.DataFrame([{"kind": "duo", "t0_btjd": 2010.05, "t0_2_btjd": 2740.0}])
+    hit = pd.DataFrame(
+        [{"kind": "duo", "t0_btjd": 2010.05, "t0_2_btjd": 2740.0, "promotion": "duo, promoted"}]
+    )
     table = injection.recovery([job], lambda _job: hit, 0.5)
     assert table["recovered"].tolist() == [True]
     assert table["synthetic"].all()
