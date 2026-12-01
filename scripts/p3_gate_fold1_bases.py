@@ -17,10 +17,19 @@ policy and the bases on disk (``golge.cotrend.stream_bases.policy_status``):
 Prints the counts, the fraction and the path. With ``--freeze`` it also
 writes ``<gate>/stages/fold1_bases.json`` (the list of every star-sector's
 state, with its sha256) once; an existing file is left unchanged. It refuses
-before every fold 1 star is fetched. With ``--check`` (run by
-``scripts/p3_gate_fold1_run.sh`` before every search round) it exits 1 unless
-the frozen file exists, names the fast path, and every star-sector's state
-today equals the frozen one. Nothing is searched.
+before every fold 1 star is fetched. Nothing is searched.
+
+Below the threshold, ``--freeze`` also writes the build list once, as the
+policy addendum ``<cotrend>/gate_bases/policy_fold1.json``
+(``golge.cotrend.stream_bases.freeze_addendum``): the CCD-sectors with at
+least ``min_stars`` fold 1 stars whose frozen state is "uncotrended", that
+is, never drawn. A CCD-sector with a recorded decision ("none") is not drawn
+again. ``golge gate-bases`` then builds them.
+
+With ``--check`` (run by ``scripts/p3_gate_fold1_run.sh`` before every search
+round) it exits 1 unless the frozen file exists, every CCD-sector of the
+build list is decided (a basis, or "none"), and every other star-sector's
+state equals the frozen one.
 """
 
 import argparse
@@ -35,7 +44,7 @@ import pandas as pd
 
 from golge.campaign.store import campaign_dir
 from golge.config import load_config
-from golge.cotrend.stream_bases import key_name, policy_status
+from golge.cotrend.stream_bases import freeze_addendum, key_name, load_policy, policy_status
 from golge.validation.run import star_keys
 
 # The operator's threshold between the fast path and new bases (a decision
@@ -52,7 +61,7 @@ def star_sector_states(gate: Path) -> dict[str, dict[str, str]]:
     work = campaign_dir("cotrend") / "gate_bases"
     source = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
     decided = [work, campaign_dir("cotrend") / "adopt"]
-    policy = json.loads((work / "policy.json").read_text(encoding="utf-8"))
+    policy = load_policy(work)
     selection = pd.read_parquet(gate / "selection.parquet")
     selection = selection[selection["selected"]]
     if set(selection["fold"]) != {1}:
@@ -95,19 +104,50 @@ def measure(states: dict[str, dict[str, str]]) -> dict[str, Any]:
     }
 
 
+def build_list(frozen: dict[str, Any]) -> tuple[list[str], dict[str, int]]:
+    """Return the CCD-sectors to build under the frozen list, and fold 1's stars per CCD-sector."""
+    if frozen["path"] == FAST_PATH:
+        return [], {}
+    min_stars = int(load_config("validation")["bases"]["min_stars"])
+    state_of = {k: s for per_star in frozen["states"].values() for k, s in per_star.items()}
+    counts = Counter(k for per_star in frozen["states"].values() for k in per_star)
+    build = sorted(k for k, n in counts.items() if n >= min_stars and state_of[k] == "uncotrended")
+    return build, dict(counts)
+
+
 def check(out: Path, states: dict[str, dict[str, str]]) -> None:
-    """Exit 1 unless the frozen list exists, names the fast path and equals ``states``."""
+    """Exit 1 unless the frozen list exists, its build list is decided and the rest is unchanged."""
     if not out.is_file():
         msg = f"not frozen yet: {out}"
         raise SystemExit(msg)
     frozen = json.loads(out.read_text(encoding="utf-8"))
-    if frozen["path"] != FAST_PATH:
-        msg = f"the frozen path is not the fast path: {frozen['path']}"
+    build = set(build_list(frozen)[0])
+    now = {k: s for per_star in states.values() for k, s in per_star.items()}
+    pending = sorted(k for k in build if now.get(k) not in ("basis", "none"))
+    if pending:
+        msg = f"{len(pending)} of {len(build)} CCD-sectors of the build list are not decided yet"
         raise SystemExit(msg)
-    if frozen["states"] != states:
+    kept = {t: {k: s for k, s in per.items() if k not in build} for t, per in states.items()}
+    was = {
+        t: {k: s for k, s in per.items() if k not in build} for t, per in frozen["states"].items()
+    }
+    if kept != was or set(states) != set(frozen["states"]):
         msg = "the star-sector states differ from the frozen list"
         raise SystemExit(msg)
-    print(f"matches the frozen list (sha256 {frozen['sha256']})")
+    built = Counter(now[k] for k in build)
+    print(f"matches the frozen list (sha256 {frozen['sha256']}); build list: {dict(built)}")
+
+
+def freeze_build(out: Path) -> None:
+    """Write the policy addendum of the frozen list's build path once."""
+    frozen = json.loads(out.read_text(encoding="utf-8"))
+    build, counts = build_list(frozen)
+    if not build:
+        return
+    min_stars = int(load_config("validation")["bases"]["min_stars"])
+    work = campaign_dir("cotrend") / "gate_bases"
+    addendum = freeze_addendum(work, "fold1", build, counts, min_stars)
+    print(f"build list: {len(addendum['build'])} CCD-sectors, sha256 {addendum['sha256']}")
 
 
 def main() -> None:
@@ -118,6 +158,10 @@ def main() -> None:
     args = parser.parse_args()
     gate = campaign_dir("gate")
     out = gate / "stages" / "fold1_bases.json"
+    if args.freeze and out.is_file():
+        print(f"already frozen: {out}")
+        freeze_build(out)
+        return
     states = star_sector_states(gate)
     if args.check:
         check(out, states)
@@ -128,9 +172,6 @@ def main() -> None:
     print(f"sha256 {digest}")
     if not args.freeze:
         return
-    if out.is_file():
-        print(f"already frozen: {out}")
-        return
     out.parent.mkdir(parents=True, exist_ok=True)
     frozen = {
         **body,
@@ -139,6 +180,7 @@ def main() -> None:
     }
     out.write_text(json.dumps(frozen, indent=2), encoding="utf-8")
     print(f"frozen: {out}")
+    freeze_build(out)
 
 
 if __name__ == "__main__":

@@ -220,6 +220,53 @@ def freeze_policy(work: Path, needs: Mapping[Key, Iterable[int]], min_stars: int
     return policy
 
 
+def freeze_addendum(
+    work: Path, name: str, build: Iterable[str], counts: Mapping[str, int], min_stars: int
+) -> dict[str, Any]:
+    """Write ``policy_<name>.json`` once and return it; an existing one is returned unchanged.
+
+    An addendum adds CCD-sectors to build for a later star list (gate fold 1,
+    operator rule of 2026-12-01) without rewriting the frozen policy.
+    ``build``: CCD-sector names; ``counts``: that list's stars per CCD-sector.
+    """
+    import hashlib  # noqa: PLC0415
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    path = work / f"policy_{name}.json"
+    if path.is_file():
+        frozen: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return frozen
+    body = {
+        "name": name,
+        "min_stars": min_stars,
+        "build": sorted(build),
+        "counts": dict(sorted(counts.items())),
+    }
+    digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    addendum = {
+        **body,
+        "sha256": digest,
+        "frozen_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(json.dumps(addendum, indent=2), encoding="utf-8")
+    partial.replace(path)
+    return addendum
+
+
+def load_policy(work: Path) -> dict[str, Any] | None:
+    """Return the frozen policy with every addendum's CCD-sectors added to ``build``, or None."""
+    path = work / POLICY
+    if not path.is_file():
+        return None
+    policy: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    build = set(policy["build"])
+    addenda = sorted(work.glob("policy_*.json"))
+    for extra in addenda:
+        build |= set(json.loads(extra.read_text(encoding="utf-8"))["build"])
+    return {**policy, "build": sorted(build), "addenda": [a.name for a in addenda]}
+
+
 def policy_status(
     key: Key, bases_dir: Path, decided: Path | Sequence[Path], policy: Mapping[str, Any] | None
 ) -> str:

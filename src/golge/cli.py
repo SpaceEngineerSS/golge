@@ -2093,13 +2093,23 @@ def _bases_build(
     stars get a basis. The policy is frozen once both star lists exist;
     until then the CCD-sectors over the limit are built (counts only grow).
     """
-    from golge.cotrend.stream_bases import build_set, freeze_policy, key_name  # noqa: PLC0415
+    from golge.cotrend.stream_bases import (  # noqa: PLC0415
+        build_set,
+        freeze_policy,
+        key_name,
+        load_policy,
+    )
 
     min_stars = int(load_config("validation")["bases"]["min_stars"])
     if (campaign_dir("injection") / "selection.parquet").is_file():
         policy = freeze_policy(work, needs, min_stars)
-        build = {k for k in needs if key_name(k) in set(policy["build"])}
-        typer.echo(f"basis policy frozen: {len(build)} to build, sha256 {policy['sha256']}")
+        # With the addenda frozen for later star lists (policy_<name>.json).
+        merged = load_policy(work) or policy
+        build = {k for k in needs if key_name(k) in set(merged["build"])}
+        typer.echo(
+            f"basis policy frozen: {len(build)} to build, sha256 {policy['sha256']}, "
+            f"addenda {merged.get('addenda', [])}"
+        )
         return build, min_stars
     return build_set(needs, min_stars), min_stars
 
@@ -2432,6 +2442,7 @@ def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
     job reads the campaign's own copy of the bases, and its hash covers the
     search configuration, the veto intervals and its own bases.
     """
+    from golge.cotrend.stream_bases import load_policy  # noqa: PLC0415
     from golge.validation.run import bases_tag, readiness, stage_bases, star_keys  # noqa: PLC0415
 
     priority = list(load_config("search")["stitch"]["priority"])
@@ -2439,8 +2450,7 @@ def _validation_jobs(root: Path) -> tuple[list[dict[str, Any]], pd.DataFrame]:
     source = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
     decided = [_gate_bases_root(), _adopt_root()]
     # The frozen option (b) basis policy; QLP stars wait for it.
-    policy_path = _gate_bases_root() / "policy.json"
-    policy = json.loads(policy_path.read_text(encoding="utf-8")) if policy_path.is_file() else None
+    policy = load_policy(_gate_bases_root())
     pilot_veto = campaign_dir(load_config("selection")["sample"]["name"]) / "veto_intervals.parquet"
     veto = root / "veto_intervals.parquet"
     if pilot_veto.is_file() and not veto.is_file():

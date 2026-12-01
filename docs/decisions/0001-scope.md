@@ -223,3 +223,17 @@ Operator rule of 2026-12-01, recorded at 00:45Z. At that time no corrected duo i
 - The corrected duo completeness by product and cotrend status is reported in the journal as information. It does not enter the rule.
 - **Then fold 1 runs to the end:** search, fits with the validated fitter, and the gate report through the sealed procedure, with the statistics overall and split by no QLP, QLP cotrended, QLP uncotrended and mixed.
 - **Gate passes:** the first campaign is planned (plan only, nothing run). **Fails or inconclusive:** stop and report.
+
+## Amendment (2026-12-01): fold 1 measured at 41.1 % cotrended; bases are built
+
+Measured at 08:20Z, after the fold 1 fetch ended (04:00Z, 388 stars) and before any fold 1 search, by `scripts/p3_gate_fold1_bases.py --freeze`.
+
+- **Fraction:** 361 of 879 fold 1 QLP star-sectors lie on a CCD-sector with a basis: **0.411**. 165 of the 388 stars have QLP sectors. The other star-sectors: 141 on CCD-sectors with a recorded decision of no basis, 377 never drawn.
+- **Path, by the rule above:** below 50 %, so bases are built for the CCD-sectors with at least 3 fold 1 stars.
+- **Frozen list:** every star-sector's state, in `<gate>/stages/fold1_bases.json`, sha256 `68f12a87…`.
+- **Build list:** 17 CCD-sectors, frozen as the policy addendum `<cotrend>/gate_bases/policy_fold1.json` before the first fold 1 QLP search. The frozen policy of fold 0 and injection (`policy.json`) is not rewritten; the search reads both (`golge.cotrend.stream_bases.load_policy`).
+  - 61 CCD-sectors have at least 3 fold 1 stars: 34 already have a basis; 10 carry a recorded decision of no basis and are not drawn again (a CCD-sector decided once is never drawn again); 17 were never drawn and are built.
+  - The frozen file's own field `ccd_sectors_min_stars_would_build` says 27: it counted the 10 decided ones as well. The build list is the 17.
+  - The 17 hold 59 star-sectors. If every one gets a basis, 420 of 879 (0.478) are cotrended; the rest are searched uncotrended, with the uncotrended thresholds.
+- **A consequence for earlier searches.** 12 of the 17 CCD-sectors held one or two fold 0 or injection stars, which were searched uncotrended there under the policy of their time. Those searches stand as run: each star's summary records the bases it used (`bases_tag`), and neither fold 0 nor the injection run is searched again.
+- **Chain:** `scripts/p3_gate_fold1_run.sh` runs `golge gate-bases`, then refuses to search unless every CCD-sector of the build list is decided and every other state equals the frozen list.

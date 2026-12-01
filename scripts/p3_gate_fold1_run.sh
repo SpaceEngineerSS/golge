@@ -3,8 +3,10 @@
 # 2026-12-01). Runs after scripts/p3_gate_fold1_fetch.sh and after the list
 # of fold 1's QLP star-sector states is frozen
 # (scripts/p3_gate_fold1_bases.py --freeze) with the chosen path in ADR 0001.
-# Fast path only: existing bases, the rest uncotrended with the uncotrended
-# thresholds; no basis is built here. Day mode (2 workers): GOLGE_NIGHT_MODE
+# Fast path: existing bases, the rest uncotrended with the uncotrended
+# thresholds. Below the 50 % threshold: golge gate-bases first builds the
+# frozen build list (policy_fold1.json); nothing is searched until every
+# CCD-sector of that list is decided. Day mode (2 workers): GOLGE_NIGHT_MODE
 # is unset below.
 #
 # usage: scripts/p3_gate_fold1_run.sh   (rerun after any stop: done steps are skipped)
@@ -173,9 +175,19 @@ if ! py scripts/p3_confirm_preflight.py > "$steps/preflight.log" 2>&1; then
 fi
 note "$(tail -n 1 "$steps/preflight.log")"
 
-# The frozen list of fold 1's QLP star-sector states must exist, name the
-# fast path, and still describe the bases on disk; otherwise nothing is searched.
+# The frozen build list, if any (resumable; nothing to do under the fast path).
+run b01_gate_bases 0 golge gate-bases
+# The frozen list of fold 1's QLP star-sector states must exist, its build
+# list must be decided, and the rest must still describe the bases on disk;
+# otherwise nothing is searched.
 run s00_bases_check 0 py scripts/p3_gate_fold1_bases.py --check
+
+# Held while <steps>/HOLD_SEARCH exists (its first line says why). The bases
+# above are not held.
+while [ -f "$steps/HOLD_SEARCH" ]; do
+    note "search held: $(head -n 1 "$steps/HOLD_SEARCH")"
+    sleep 1800
+done
 
 round=$(find "$steps" -name "round_*_gate.log" | wc -l)
 until complete; do
@@ -186,7 +198,7 @@ until complete; do
     round=$((round + 1))
     clear_stale
     py scripts/p3_gate_fold1_bases.py --check > "$steps/round_${round}_check.log" 2>&1 \
-        || finish FAILED "the bases on disk no longer match the frozen fold 1 list" 1
+        || finish FAILED "the bases on disk do not match the frozen fold 1 list" 1
     start=$(date +%s)
     golge gate-search > "$steps/round_${round}_gate.log" 2>&1
     rc=$?
