@@ -204,3 +204,4 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - **Fold 1 chain** (`d68ef31`, search only) in `gate-bases`: 7 of the 14 CCD-sectors left are decided, 4 with a basis and 3 without (with the 3 decided before the relaunch: 10 of 17). About 30–55 min each; the rest should end about 19:00Z. No fold 1 star searched.
   - **Watcher** alive and waiting (hourly line at 13:53Z); nothing claimed.
   - No failure, no restart. 3–4.3 GB free memory.
+- 2026-12-01T14:58Z **Paused on the operator's instruction (machine shut down).** The watcher and then the fold 1 chain were stopped at 14:56Z. Bases: 10 of 17 CCD-sectors decided; the one in progress starts again. No fold 1 star searched; the watcher had started nothing. The stale `gate_bases/run.lock` is left for the chain to move aside. The supervision timer had been stopped by the system for low memory at about 14:54Z. Commands to resume: `docs/reports/resume-note.md`.
