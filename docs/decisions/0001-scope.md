@@ -314,3 +314,23 @@ Found on synthetic development data (the corrected duo injections; `docs/reports
   The three pairs with an uncotrended QLP event that lose one each do so to the higher uncotrended threshold.
 - **Tests:** true same-planet pairs at different search durations pass at the common duration; depth-mismatched false pairs still fail (`tests/unit/test_duo_common_duration.py`).
 - **Consequences.** The search configuration hash changes. The injection run keeps its pinned hashes and is not rerun; its completeness tables were made under the old rule and say so here. Fold 1 is searched with the corrected rule from its first search. Fold 0 was searched under the old rule and stays sealed.
+
+## Amendment (2026-12-01): validation of the final fitter: not accepted, by one test; the gate runs with the fitter as it is
+
+The rerun of the pilot fitter validation ended 2026-12-01T11:29Z (code `d61b6a4`, new setting only, the old setting's fits of the same 87 synthetic injections reused; `<pilot>/stages/fit_validation_d61b6a4/summary.json`, sha256 `b0c3ab786fe642d5…`). It is evaluated against the corrected criterion pre-registered above (12 tests as one family, each at 0.004265, bias limit 2.858), exactly as committed.
+
+- **Verdict: not accepted.** Criterion 2 fails on one test of twelve: T14, |z| < 1, on all the fits of the new setting.
+- **Criterion 1** (on the 75 injections both settings fitted, the new setting passes every test the old one passes): passed. The new setting passes all 12 there; the old one fails four (T0 and radius ratio: |z| < 2 and bias).
+- **Criterion 2** (the new setting passes every test on all 87 of its fits): 11 of 12 pass.
+
+  | Parameter | n | \|z\| < 1 (target 0.683) | p | \|z\| < 2 (target 0.954) | p | Bias, standard errors |
+  |---|---|---|---|---|---|---|
+  | T0 | 87 | 0.736 | 0.36 | 0.931 | 0.30 | 0.79 |
+  | Radius ratio | 87 | 0.713 | 0.65 | 0.897 | 0.019 | 1.09 |
+  | T14 | 87 | **0.839** | **0.0012** | 0.943 | 0.60 | 1.68 |
+  | Period | 18 | 0.722 | 0.81 | 0.833 | 0.047 | 2.22 |
+
+  The failing test is over-coverage: 73 of 87 T14 values lie within one reported error of the truth, where 59 are expected. The T14 errors are too wide in the core, not too narrow; the test is two-sided and counts that as a failure. The under-coverage found in the first validation (|z| < 2 at 0.78–0.89) is gone: 0.83–0.94 now, no test failing on that side.
+- **Criterion 3** (non-converged fraction at most 0.20): passed, 0 of 87 (the old setting: 12 of 87). Fit time: median 79 s, largest 803 s.
+- **Consequence, by the operator's decision of 2026-12-01.** No further iteration: the fitter, the error model and the tolerance stay as committed. The fold 1 gate runs with the fitter as it is, and its report carries the label **"fitter not accepted by the pilot validation (T14 over-covered at |z| < 1)"**. The gate's own coverage test of T14 can fail for the same reason; that is then the gate's result.
+- **The merge.** The operator's condition for merging `fit-budget` into main was a passing validation. It did not pass, so the branch is **not merged**; this replaces the sentence in "The freeze" above, which said the merge follows the evaluation either way. The gate runs from a frozen copy of `fit-budget`, whose commit and source trees the gate state records. The merge waits for the operator.

@@ -276,3 +276,14 @@ The fold 1 duo containment test is not affected: it counts whether the true peri
 **Decided 2026-12-01 (operator):** option 2 plus a measured same-product term, with the duo thresholds recalibrated, before the first fold 1 search. Recorded in ADR 0001, "pre-gate design correction of the duo depth test". TESS-SPOC + TESS-SPOC duo completeness on the injections goes from 0.297 to 0.652.
 
 **Decided 2026-12-01 (operator), on the validation question above:** option 2, then the freeze. The error model and the family-wise tolerance are in ADR 0001, "final pre-gate decisions and the freeze". The question about `dev19` is closed: it was rerun alone and converged (521,605 calls, 3,270 s).
+
+## Validation of the final fitter: not accepted by one test; `fit-budget` not merged (2026-12-01T11:45Z)
+
+The rerun (code `d61b6a4`, 87 synthetic injections) fails the corrected, pre-registered criterion on one test of twelve: T14 at |z| < 1 on all 87 fits, 0.839 against 0.683 (p = 0.0012, per-test level 0.004265). It is over-coverage: the T14 errors are too wide in the core. Everything else passes: all 12 tests on the 75 injections both settings fitted, the other 11 on all 87, and 0 of 87 not converged. The table is in ADR 0001, "validation of the final fitter".
+
+By the decision of 2026-12-01 nothing is iterated: the fold 1 gate runs with the fitter as it is, labelled "fitter not accepted by the pilot validation".
+
+**For the operator:**
+
+1. `fit-budget` is not merged into main, because the merge was conditional on a passing validation. The gate runs from a frozen copy of the branch. Merge it, or not?
+2. A likely cause, not tested and not acted on (freeze): the factor β is applied to every point of a sector, while T14 is set by ingress and egress, over a time shorter than the duration at which β is measured; the error of T14 is then inflated more than its red noise warrants. Recorded as a known limitation.
