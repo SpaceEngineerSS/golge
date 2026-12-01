@@ -1,33 +1,46 @@
-"""Gate fitter validation on pilot injections (path B, 2026-11-23); every signal labelled synthetic.
+"""Gate fitter validation on pilot injections (path B, 2026-12-01); every signal labelled synthetic.
 
 Usage: python scripts/p3_fit_validation.py <out_dir> [--workers N] [--settings old,new]
 
-The question it answers: does the fitter change (reference epoch and slice
-sampling, ``configs/validation.toml [fit]``) keep the z-coverage of the
-fitted parameters, against the fitter as it was (uniform sampling, mid-time
-at the start's epoch)? No gate object enters: the signals are injected into
-the pilot stars' light curves, with known truth.
+The question it answers: does the fitter change keep the z-coverage of the
+fitted parameters, against the fitter as it was? No gate object enters: the
+signals are injected into the pilot stars' light curves, with known truth.
 
-Per pilot star (the first --stars by TIC ID, default 40) with
-limb-darkening coefficients: one periodic, one duo and one single
-injection, drawn by ``golge.validation.injection`` (draw_grid and
-single_runs with the [injection] ranges, seed [injection] seed + TIC). Each
-is fitted by ``golge.validation.gate_run.fit_job`` (same data window, priors
-and likelihood as the gate) once per setting.
+- old: uniform sampling, mid-time at the start's epoch, T14 prior factor 2,
+  data within +-2 T14 of each event;
+- new: ``configs/validation.toml [fit]`` as committed (slice sampling,
+  reference epoch, T14 prior factor 4, data within +-4 T14, the budget).
+
+Per pilot star (the first --stars by TIC ID, default 40) with limb-darkening
+coefficients: one periodic, one duo and one single injection, each on the
+data. Of the star's ``golge.validation.injection`` draws ([injection]
+ranges, seed [injection] seed + TIC), the first periodic one with at least
+three covered epochs, the first duo of ``draw_duos`` (two covered epochs in
+different seasons) and the first covered single event are taken; a star
+without one gets none of that mode. Each is fitted by
+``golge.validation.gate_run.fit_job`` (the gate's data window, priors and
+likelihood) once per setting.
 
 The start values stand in for a search's (synthetic, seeded per job):
 - mid-times: truth + U(-0.25, 0.25) x T14 (the prior is +-0.5 T14);
-- T14: truth x exp(U(-0.3, 0.3)) (the prior spans a factor 2 each way);
+- T14: truth x exp(U(-0.3, 0.3));
 - depth: k^2 x (1 + N(0, 0.2)), at least 0.1 k^2;
 - period: truth + N(0, s), with the start's period_err 3 s and
   s = 0.25 T14 / (number of epochs in the data), so the 5-sigma prior holds
   the truth.
 
+Acceptance criterion (written before the run):
+1. per parameter, on the jobs both settings fitted, the new setting passes
+   every coverage test the old one passes (|z| < 1 and |z| < 2 binomial
+   tests and the bias, ``golge.validation.gate.coverage`` with [gate]);
+2. per parameter, the new setting passes them on all the jobs it fitted;
+3. at most [gate] max_not_converged_fraction of the new setting's jobs with
+   data do not converge (so its run times stay inside the budget).
+``summary.json`` holds ``accepted`` and each part.
+
 Outputs in <out_dir>: one JSON per job and setting (fit_job's, with run
-time), and ``summary.json``: per setting, the number converged and run times;
-per parameter, ``golge.validation.gate.coverage`` of z = (median - truth) /
-sd over the jobs both settings fitted, and over each setting's own fitted
-jobs. The mid-time is compared at the injected epoch nearest the fitted one.
+time), and ``summary.json``. The mid-time is compared at the injected epoch
+nearest the fitted one.
 """
 
 import argparse
@@ -37,7 +50,6 @@ import os
 import sys
 import time
 import zlib
-from dataclasses import asdict
 from multiprocessing import Pool
 from pathlib import Path
 from typing import Any
@@ -45,12 +57,23 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+NO_DATA = "no data around the events"
 SETTINGS = {
     # The fitter as it was; its wall limit is shorter, as many old-setting
     # fits of long periodic signals do not end (they count as not converged).
-    "old": {"sample": "auto", "reference_epoch": False, "wall_seconds": 900},
+    "old": {
+        "sample": "auto",
+        "reference_epoch": False,
+        "t14_prior_factor": 2.0,
+        "baseline_durations": 1.0,  # with the factor 2: the +-2 T14 window of the first fits
+        "wall_seconds": 900,
+    },
     "new": {},  # configs/validation.toml [fit] as committed
 }
+
+
+# A periodic injection needs this many covered epochs (what a periodic search needs).
+PERIODIC_EPOCHS = 3
 
 
 def _idle() -> None:
@@ -66,7 +89,7 @@ def _start(
 ) -> dict[str, Any]:
     """Return a synthetic search start for one injection (see the module docstring)."""
     t14, k = float(inj["duration_days"]), float(inj["radius_ratio"])
-    epochs = [float(e) for e in inj["epochs"]]
+    epochs = [float(e) for e in (inj.get("data_epochs") or inj["epochs"])]
     tce: dict[str, Any] = {
         "kind": inj["mode"],
         "tce_id": "synthetic",
@@ -88,10 +111,18 @@ def build(out: Path, n_stars: int) -> list[dict[str, Any]]:
     """Return the validation fit jobs (one per injection and setting)."""
     from golge.campaign.store import campaign_dir  # noqa: PLC0415
     from golge.catalog import claret  # noqa: PLC0415
-    from golge.cli import _search_jobs  # noqa: PLC0415
+    from golge.cli import _search_jobs, _star_coverage  # noqa: PLC0415
     from golge.config import load_config  # noqa: PLC0415
     from golge.search.pipeline import _t14_max, stellar_parameters  # noqa: PLC0415
-    from golge.validation.injection import Star, draw_grid, min_gap_days, single_runs  # noqa: PLC0415
+    from golge.validation.injection import (  # noqa: PLC0415
+        Star,
+        covered_epochs,
+        draw_duos,
+        draw_grid,
+        min_gap_days,
+        single_runs,
+        to_payload,
+    )
     from golge.validation.limb_darkening import (  # noqa: PLC0415
         ClaretModel,
         GridModel,
@@ -101,13 +132,9 @@ def build(out: Path, n_stars: int) -> list[dict[str, Any]]:
     )
 
     validation, detrend_cfg = load_config("validation"), load_config("detrend")
-    cfg = {
-        **validation["injection"],
-        "periodic_per_star": 1,
-        "duo_per_star": 1,
-        "single_runs_per_star": 1,
-        "single_events_per_run": 1,
-    }
+    cfg = {**validation["injection"], "single_runs_per_star": 1}
+    need = float(cfg["duo_epoch_coverage"])
+    cfgs = (load_config("search"), detrend_cfg)
     ld_cfg = validation["limb_darkening"]
     model = ClaretModel(
         GridModel(claret.load(ld_cfg)), GridModel(claret.load_phoenix(ld_cfg)), ld_cfg
@@ -129,15 +156,19 @@ def build(out: Path, n_stars: int) -> list[dict[str, Any]]:
         time_btjd = pd.read_parquet(
             root / "lightcurves" / f"tic{tic}_points.parquet", columns=["time_btjd"]
         )["time_btjd"].to_numpy(dtype=float)
-        star = Star(tic, time_btjd, density, (coefficients.u1, coefficients.u2))
+        cover = _star_coverage(base, cfgs).coverage
+        star = Star(tic, time_btjd, density, (coefficients.u1, coefficients.u2), cover)
         rng = np.random.default_rng(int(cfg["seed"]) + tic)
         gap = min_gap_days(cfg, detrend_cfg, _t14_max(stellar, detrend_cfg["window"]))
-        injections = draw_grid(star, cfg, rng) + [
-            r[0] for r in single_runs(star, cfg, gap, rng) if r
-        ]
+        grid = [g for g in draw_grid(star, cfg, rng) if g.mode == "periodic"]
+        singles = [i for run in single_runs(star, cfg, gap, rng) for i in run]
+        duos = draw_duos(star, {**cfg, "duo_per_star": 1}, np.random.default_rng([tic, 2]))
+        periodic = [g for g in grid if len(covered_epochs(g, cover, need)) >= PERIODIC_EPOCHS]
+        lone = [i for i in singles if covered_epochs(i, cover, need)]
+        injections = periodic[:1] + duos[:1] + lone[:1]
         span = (float(time_btjd.min()), float(time_btjd.max()))
         for inj in injections:
-            payload = {**asdict(inj), "epochs": list(inj.epochs)}
+            payload = to_payload(inj)
             label = f"tic{tic}-{inj.mode}"
             tce = _start(payload, span, np.random.default_rng(zlib.crc32(label.encode())))
             for name, override in SETTINGS.items():
@@ -235,7 +266,46 @@ def summarize(out: Path) -> dict[str, Any]:
                     z.setdefault(p, []).append(value)
             entry[scope] = {p: coverage(pd.Series(v), gate_cfg) for p, v in z.items()}
         summary["settings"][name] = entry
+    summary.update(_acceptance(summary["settings"], gate_cfg))
     return summary
+
+
+def _passes(table: dict[str, Any]) -> dict[str, bool]:
+    """Return each coverage test of one parameter and whether it passed."""
+    tests = {f"|z|<{level['abs_z_below']:g}": bool(level["passed"]) for level in table["levels"]}
+    return {**tests, "bias": bool(table["bias_passed"])}
+
+
+def _acceptance(settings: dict[str, Any], gate_cfg: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate the acceptance criterion of the module docstring."""
+    if not {"old", "new"} <= set(settings):
+        return {"accepted": None, "acceptance": "needs both settings"}
+    old, new = settings["old"], settings["new"]
+    lost = [
+        f"{parameter} {test}"
+        for parameter, table in old["both_fitted"].items()
+        for test, ok in _passes(table).items()
+        if ok and not _passes(new["both_fitted"][parameter])[test]
+    ]
+    failed = [
+        f"{parameter} {test}"
+        for parameter, table in new["own_fitted"].items()
+        for test, ok in _passes(table).items()
+        if not ok
+    ]
+    with_data = sum(n for status, n in new["status"].items() if status != NO_DATA)
+    stopped = int(new["status"].get("not converged", 0))
+    fraction = stopped / with_data if with_data else float("nan")
+    converges = bool(with_data and fraction <= float(gate_cfg["max_not_converged_fraction"]))
+    return {
+        "accepted": bool(not lost and not failed and converges),
+        "acceptance": {
+            "1_tests_the_old_setting_passes_and_the_new_does_not": lost,
+            "2_tests_the_new_setting_fails_on_its_own_fits": failed,
+            "3_new_not_converged_fraction": fraction,
+            "3_passed": converges,
+        },
+    }
 
 
 def main() -> None:

@@ -7,7 +7,7 @@ from golge.validation import fits
 path, variant, wall = sys.argv[1], sys.argv[2], float(sys.argv[3])
 cap = pickle.load(open(path, "rb"))
 tm, fl, er = cap["data"]; st = cap["start"]; names = fits._names(st.kind); model = fits._model(tm, st.kind)
-base_prior = fits._prior(st, cap["ld"])
+base_prior = fits.prior_transform(st, cap["ld"])
 n_ref = 0
 if variant in ("ref", "both") and st.kind == "periodic":
     near = np.abs(tm - st.t0 - np.round((tm - st.t0) / st.period) * st.period) < st.t14

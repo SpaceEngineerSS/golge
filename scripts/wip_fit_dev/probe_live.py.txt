@@ -12,7 +12,7 @@ if st.period:
 def loglike(x):
     if not (0.0 <= x[4] <= 1.0 and 0.0 <= x[4] + x[5] <= 1.0): return -1e300
     r = (fl - model(x)) / er; return float(-0.5 * np.sum(r**2))
-pt = fits._prior(st, cap["ld"])
+pt = fits.prior_transform(st, cap["ld"])
 s = dynesty.NestedSampler(loglike, pt, len(names), nlive=400, rstate=np.random.default_rng(20261116))
 t = time.time()
 for it, res in enumerate(s.sample(dlogz=0.1)):

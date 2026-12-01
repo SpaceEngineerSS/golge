@@ -154,7 +154,7 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
         stellar_parameters,
     )
     from golge.search.stitch import load_star  # noqa: PLC0415
-    from golge.validation.fits import Start, fit_transit  # noqa: PLC0415
+    from golge.validation.fits import Start, fit_transit, window_durations  # noqa: PLC0415
     from golge.validation.injection import apply_job_injections  # noqa: PLC0415
 
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
@@ -192,7 +192,7 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
         )
         time, flux, _ = masked_sector(lc, masks.good, (flat, flat), event, context)
         err = lc.flux_err[lc.sector == sector]
-        half = float(job["fit_cfg"].get("window_durations", 2.0)) * duration
+        half = window_durations(job["fit_cfg"]) * duration
         keep = (np.abs(time - t0) < half) & np.isfinite(flux) & np.isfinite(err)
         pieces.append((time[keep], flux[keep], err[keep]))
     out: dict[str, Any] = {"tic_id": int(job["tic_id"]), "tce_id": str(tce.get("tce_id"))}

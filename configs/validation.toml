@@ -169,9 +169,7 @@ nlive = 400
 dlogz = 0.1
 seed = 20261116
 # Fit budget (operator rule of 2026-11-23, path B; set before any fit result
-# or gate statistic was read). The data are the points within
-# window_durations x T14 of each event: the +-2 T14 of the first fits, moved
-# here unchanged. A fit stops as "not converged" when it passes maxcall
+# or gate statistic was read). A fit stops as "not converged" when it passes maxcall
 # likelihood calls or wall_seconds of wall time; a fit that ends within both
 # follows exactly the sampler path it would follow without them (same seed,
 # same stopping rule dlogz), so its posterior does not change.
@@ -182,7 +180,6 @@ seed = 20261116
 # about 8 times that, about 35 min at 1 ms a call.
 # wall_seconds: a safety limit for slower calls (more points); 3 h is 2e6
 # calls at 5 ms. Worst case for 20 fits at 4 workers: 15 h.
-window_durations = 2.0
 maxcall = 2000000
 wall_seconds = 10800
 # Sampler (path B, 2026-11-23; diagnosis in docs/reports/open-questions.md):
@@ -199,6 +196,24 @@ wall_seconds = 10800
 #   ellipsoids' volume.
 sample = "rslice"
 reference_epoch = true
+# T14 prior: log-uniform within this factor of the search's duration, each
+# way (operator decision 2026-12-01; it was 2). On both development objects
+# that stalled, the posterior sat against the factor-2 edge (TOI-700 e at the
+# lower one, TOI-2525 c at the upper one), which truncates the posterior and
+# shrinks its error. Validated on pilot injections with the sampler change
+# (scripts/p3_fit_validation.py).
+t14_prior_factor = 4.0
+# Data window (operator decision 2026-12-01): the points within
+# (0.5 x t14_prior_factor + baseline_durations) x T14_search of each event
+# (golge.validation.fits.window_durations). The window follows the prior: at
+# the longest duration the prior allows (t14_prior_factor x T14_search,
+# half-width 0.5 x t14_prior_factor x T14_search), baseline_durations x
+# T14_search of out-of-transit data remain on each side. With the factor 4
+# and 2 of baseline, the half-width is +-4 T14_search. The first fits used
+# +-2 T14_search with the factor 2, which left 1 T14_search of baseline in
+# the worst case. The half-width is computed, not set, so the two cannot
+# drift apart.
+baseline_durations = 2.0
 
 [gate]
 # Minimum detection fraction of expected-detectable objects (operator,

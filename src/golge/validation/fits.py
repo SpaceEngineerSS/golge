@@ -81,6 +81,16 @@ class Start:
     t0_2: float | None = None
 
 
+def window_durations(cfg: Mapping[str, Any]) -> float:
+    """Return the half-width of a fit's data window, in search durations.
+
+    Half the longest duration the T14 prior allows (``t14_prior_factor``
+    search durations) plus ``baseline_durations`` of out-of-transit data on
+    each side, so the window follows the prior.
+    """
+    return 0.5 * float(cfg["t14_prior_factor"]) + float(cfg["baseline_durations"])
+
+
 def _names(kind: str) -> list[str]:
     base = ["t0", "t14", "k", "b", "u1", "u2"]
     if kind == "periodic":
@@ -104,10 +114,17 @@ def reference_epoch(time: np.ndarray, start: Start) -> int:
     return int(np.round(np.mean(epoch[near]))) if near.any() else 0
 
 
-def _prior(
-    start: Start, ld_prior: Mapping[str, tuple[float, float]], n_ref: int = 0
+def prior_transform(
+    start: Start,
+    ld_prior: Mapping[str, tuple[float, float]],
+    n_ref: int,
+    t14_factor: float,
 ) -> Callable[[np.ndarray], np.ndarray]:
-    """Return the prior transform (see ``fit_transit``); the mid-time is at epoch ``n_ref``."""
+    """Return the prior transform (see ``fit_transit``).
+
+    The mid-time is at epoch ``n_ref``; T14 is log-uniform within
+    ``t14_factor`` of the start's duration, each way.
+    """
     k_max = 2.0 * math.sqrt(max(start.depth, 1e-8))
     period = float(start.period) if start.period is not None else 0.0
     period_err = float(start.period_err) if start.period_err is not None else 0.01 * period
@@ -117,7 +134,7 @@ def _prior(
     def transform(cube: np.ndarray) -> np.ndarray:
         x = np.empty(cube.size)
         x[0] = centre + (cube[0] - 0.5) * start.t14
-        x[1] = start.t14 * 2.0 ** (2.0 * cube[1] - 1.0)
+        x[1] = start.t14 * t14_factor ** (2.0 * cube[1] - 1.0)
         x[2] = cube[2] * k_max
         x[3] = cube[3] * 0.999
         x[4] = norm.ppf(cube[4], *ld_prior["u1"])
@@ -155,10 +172,11 @@ def fit_transit(
     """Fit one TCE to (time, flux, flux_err); return the gate parameters' posteriors.
 
     Priors: mid-times uniform within half a duration of the start; T14
-    log-uniform within a factor 2; k uniform in (0, 2 sqrt(depth)); b uniform
-    in [0, 1); u1, u2 Gaussian (``ld_prior``); the period of a periodic TCE
-    uniform within 5 of its search errors. A duo's period is not fitted: its
-    alias set comes from the search.
+    log-uniform within the factor ``cfg`` t14_prior_factor of the start's;
+    k uniform in (0, 2 sqrt(depth)); b uniform in [0, 1); u1, u2 Gaussian
+    (``ld_prior``); the period of a periodic TCE uniform within 5 of its
+    search errors. A duo's period is not fitted: its alias set comes from the
+    search.
 
     Sampler (``cfg``, optional): ``sample`` is dynesty's sampling method
     (default "auto": uniform within the ellipsoids for this model), and
@@ -193,7 +211,7 @@ def fit_transit(
     try:
         sampler = dynesty.NestedSampler(
             loglike,
-            _prior(start, ld_prior, n_ref),
+            prior_transform(start, ld_prior, n_ref, float(cfg["t14_prior_factor"])),
             len(names),
             nlive=int(cfg["nlive"]),
             sample=str(cfg.get("sample", "auto")),

@@ -8,7 +8,7 @@ tm, fl, er = cap["data"]; st = cap["start"]; names = fits._names(st.kind); model
 def loglike(x):
     if not (0.0 <= x[4] <= 1.0 and 0.0 <= x[4] + x[5] <= 1.0): return -1e300
     r = (fl - model(x)) / er; return float(-0.5 * np.sum(r**2))
-s = dynesty.NestedSampler(loglike, fits._prior(st, cap["ld"]), len(names), nlive=400, rstate=np.random.default_rng(20261116))
+s = dynesty.NestedSampler(loglike, fits.prior_transform(st, cap["ld"]), len(names), nlive=400, rstate=np.random.default_rng(20261116))
 t = time.time(); last = 0
 for it, res in enumerate(s.sample(dlogz=0.1)):
     if time.time() - last > 300:

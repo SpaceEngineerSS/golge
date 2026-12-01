@@ -8,8 +8,10 @@ from golge.validation.fits import (
     Start,
     fit_transit,
     light_curve,
+    prior_transform,
     reference_epoch,
     t23_from_t14,
+    window_durations,
 )
 
 TRUE = {"t0": 2000.3, "t14": 0.30, "k": 0.06, "b": 0.3, "u": (0.4, 0.2)}
@@ -116,3 +118,22 @@ def test_a_periodic_fit_at_the_reference_epoch_reports_the_start_epoch() -> None
     assert abs(result.values["t0_btjd"] - TRUE["t0"]) < 4 * result.errors["t0_btjd"]
     assert abs(result.values["period_days"] - 30.0) < 4 * result.errors["period_days"]
     assert abs(result.values["duration_days"] - TRUE["t14"]) < 4 * result.errors["duration_days"]
+
+
+def test_the_t14_prior_spans_its_configured_factor_each_way() -> None:
+    start = Start(kind="single", t0=TRUE["t0"], t14=0.3, depth=0.0036)
+    factor = float(load_config("validation")["fit"]["t14_prior_factor"])
+    transform = prior_transform(start, LD_PRIOR, 0, factor)
+    low, high = (transform(np.array([0.5, c, 0.5, 0.5, 0.5, 0.5]))[1] for c in (0.0, 1.0))
+    assert low == pytest.approx(0.3 / factor)
+    assert high == pytest.approx(0.3 * factor)
+    assert factor == 4.0
+
+
+def test_the_fit_window_follows_the_t14_prior() -> None:
+    cfg = load_config("validation")["fit"]
+    assert window_durations(cfg) == pytest.approx(4.0)
+    # At the longest allowed duration, baseline_durations of data remain each side.
+    longest_half = 0.5 * float(cfg["t14_prior_factor"])
+    assert window_durations(cfg) - longest_half == pytest.approx(cfg["baseline_durations"])
+    assert window_durations({"t14_prior_factor": 2.0, "baseline_durations": 1.0}) == 2.0

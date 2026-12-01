@@ -6,7 +6,8 @@ from golge.config import load_config
 from golge.validation.fits import fit_transit
 cfg = load_config("validation")["fit"]; out = sys.argv[1]
 print("fit cfg", dict(cfg), flush=True)
-for path in sorted(glob.glob(os.path.join(out, "dev*.pkl"))):
+shard, shards = (int(v) for v in (sys.argv[2] if len(sys.argv) > 2 else "0/1").split("/"))
+for path in sorted(glob.glob(os.path.join(out, "dev*.pkl")))[shard::shards]:
     res_path = path.replace(".pkl", "_new.json")
     if os.path.exists(res_path): continue
     cap = pickle.load(open(path, "rb")); t = time.time()

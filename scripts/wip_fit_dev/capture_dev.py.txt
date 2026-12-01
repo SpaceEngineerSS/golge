@@ -10,6 +10,11 @@ from golge.search.stitch import load_star
 from golge.validation import gate_run, fits
 from golge.validation.gate_run import object_row
 out = Path(sys.argv[1])
+# The gate's star list is fold 1's now; the fold 0 inputs were copied aside (stages/fold0_inputs).
+import golge.cli as _cli
+_fold0 = pd.read_parquet(_cli._gate_root() / "stages" / "fold0_inputs" / "selection.parquet")
+_real_selected = _cli._selected
+_cli._selected = lambda root: _fold0[_fold0["selected"]] if root == _cli._gate_root() else _real_selected(root)
 root = _gate_root(); rows = _frozen_fold(0); jobs, _ = _validation_jobs(root)
 search_cfg, cfg = load_config("search"), load_config("validation")
 od = root / "search" / "observed"
