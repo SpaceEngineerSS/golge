@@ -187,3 +187,11 @@ Details are in `p3-injection-interim.md`.
 - **Correction: TIC 35911383 has 7 sectors.** I called it a many-sector star above (2026-11-23T03:55Z and 2026-12-01). Other 7-sector stars search in about 5 s; this one took 2.4 h.
 - **Run time is a heavy tail, not a function of sector count.** The median search is about 107 s even at 33–43 sectors. What drives the slow stars (events, pairs, aliases) has not been measured. The item above stands, reworded: measure the tail's cause and bound it before the first campaign, whatever fields it targets.
 - **Duo recovery is low in the partial map.** At periods of 500–1000 d, 2–6 % of duo injections are recovered, while the same depths as lone events are recovered at 61–69 %. The loss is in the duo step, and which part of it is unmeasured. Question for you: should this be diagnosed before the fold 1 gate runs, or after its report? Until you decide, fold 1 proceeds as planned, since its duo containment test will show the same effect on real objects.
+
+## One development fit unfinished with the wider window (2026-12-01T02:05Z)
+
+Of the 20 fold 0 fit inputs refitted with the ±4 T14 window, 19 converged (64–1,755 s; 1.9e5–1.07e6 calls). The twentieth (`dev19`, periodic, TIC 230127302) has 39,455 points with this window and had run about 45 min when the session's background shells were stopped for low memory at about 02:00Z. I have not restarted it.
+
+- `maxcall = 2000000` stays: it is about twice the largest measured count (1.07e6). It does not include `dev19`.
+- A fit of that size may end at the wall budget (10,800 s) as "not converged". It would then be left out of the coverage tests and counted towards the inconclusive rule ([gate] max_not_converged_fraction).
+- Question for you: rerun `dev19` alone (one process, up to 3 h) to measure it before the fold 1 evaluation, or let the budget rule handle such fits? Until you decide, the budget rule applies and nothing is rerun.
