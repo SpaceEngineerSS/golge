@@ -7,9 +7,15 @@ fitted parameters, against the fitter as it was? No gate object enters: the
 signals are injected into the pilot stars' light curves, with known truth.
 
 - old: uniform sampling, mid-time at the start's epoch, T14 prior factor 2,
-  data within +-2 T14 of each event;
+  data within +-2 T14 of each event, the reported errors;
 - new: ``configs/validation.toml [fit]`` as committed (slice sampling,
-  reference epoch, T14 prior factor 4, data within +-4 T14, the budget).
+  reference epoch, T14 prior factor 4, data within +-4 T14, the budget,
+  measured errors with the red-noise factor).
+
+The old setting's fits need not be repeated when the new setting changes:
+their files from an earlier run of the same injections can be copied into
+<out_dir> (a job whose file exists is skipped), and ``--settings new`` fits
+the rest. The summary then compares the two as before.
 
 Per pilot star (the first --stars by TIC ID, default 40) with limb-darkening
 coefficients: one periodic, one duo and one single injection, each on the
@@ -66,6 +72,7 @@ SETTINGS = {
         "reference_epoch": False,
         "t14_prior_factor": 2.0,
         "baseline_durations": 1.0,  # with the factor 2: the +-2 T14 window of the first fits
+        "noise": "reported",
         "wall_seconds": 900,
     },
     "new": {},  # configs/validation.toml [fit] as committed

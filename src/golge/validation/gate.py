@@ -7,8 +7,11 @@ Statistics on matched gate objects, every threshold from
    Clopper-Pearson interval, against ``min_detection_fraction``;
 2. coverage: for each parameter, z = (ours - literature) / sqrt(sigma_ours^2
    + sigma_lit^2); the fractions with |z| < 1 and |z| < 2 must be consistent
-   with 0.683 and 0.954 in a two-sided binomial test at ``coverage_alpha``;
-3. bias: |mean z| below ``bias_max_sigma`` standard errors (1 / sqrt(n));
+   with 0.683 and 0.954 in a two-sided binomial test at the per-test level;
+3. bias: |mean z| below the per-test limit in standard errors (1 / sqrt(n));
+   the per-test level and limit come from ``family_alpha`` (``test_levels``):
+   the coverage and bias tests of all parameters form one family, which a
+   perfectly calibrated fitter passes with probability 1 - family_alpha;
 4. duo containment: the fraction of duo test cases whose literature period is
    in our surviving alias set, against ``min_duo_containment``.
 
@@ -28,7 +31,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binomtest
+from scipy.stats import binomtest, norm
 
 from golge.validation.injection import clopper_pearson
 
@@ -58,16 +61,39 @@ def detection(recovered: Sequence[bool], cfg: Mapping[str, Any]) -> dict[str, An
     }
 
 
+# Tests per parameter: the two coverage levels and the bias.
+TESTS_PER_PARAMETER = 3
+
+
+def test_levels(cfg: Mapping[str, Any]) -> tuple[float, float]:
+    """Return the per-test significance level and the bias limit in standard errors.
+
+    The coverage and bias tests of every parameter are one family of
+    ``TESTS_PER_PARAMETER`` x len(parameters) tests. With each at 0.05 a
+    perfectly calibrated fitter passed them all only about 62-71 % of the
+    time (simulation, scripts/p3_gate_tolerance.py). The Sidak level
+    1 - (1 - family_alpha)^(1/m) makes that at least 1 - ``family_alpha``
+    for independent tests, and more for dependent ones; the bias limit is
+    the two-sided normal quantile at the same level (operator decision,
+    2026-12-01).
+    """
+    m = TESTS_PER_PARAMETER * len(cfg["parameters"])
+    alpha = 1.0 - (1.0 - float(cfg["family_alpha"])) ** (1.0 / m)
+    return alpha, float(norm.ppf(1.0 - alpha / 2.0))
+
+
 def coverage(z: pd.Series, cfg: Mapping[str, Any]) -> dict[str, Any]:
     """Return the |z| < 1 and |z| < 2 fractions and their binomial tests, and the bias."""
     values = z.dropna().to_numpy(dtype=float)
     n = values.size
-    out: dict[str, Any] = {"n": n, "levels": []}
+    alpha, bias_limit = test_levels(cfg)
+    out: dict[str, Any] = {"n": n, "alpha_per_test": alpha, "bias_limit_sigma": bias_limit}
+    out["levels"] = []
     passed = n > 0
     for level, target in zip((1.0, 2.0), cfg["coverage_targets"], strict=True):
         k = int(np.sum(np.abs(values) < level))
         p = float(binomtest(k, n, float(target)).pvalue) if n else float("nan")
-        ok = bool(n and p >= float(cfg["coverage_alpha"]))
+        ok = bool(n and p >= alpha)
         passed = passed and ok
         out["levels"].append(
             {
@@ -80,7 +106,7 @@ def coverage(z: pd.Series, cfg: Mapping[str, Any]) -> dict[str, Any]:
         )
     mean = float(np.mean(values)) if n else float("nan")
     bias_sigma = abs(mean) * np.sqrt(n) if n else float("nan")
-    bias_ok = bool(n and bias_sigma < float(cfg["bias_max_sigma"]))
+    bias_ok = bool(n and bias_sigma < bias_limit)
     out.update({"mean_z": mean, "bias_sigma": bias_sigma, "bias_passed": bias_ok})
     out["passed"] = bool(passed and bias_ok)
     return out

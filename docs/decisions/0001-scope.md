@@ -237,3 +237,45 @@ Measured at 08:20Z, after the fold 1 fetch ended (04:00Z, 388 stars) and before 
   - The 17 hold 59 star-sectors. If every one gets a basis, 420 of 879 (0.478) are cotrended; the rest are searched uncotrended, with the uncotrended thresholds.
 - **A consequence for earlier searches.** 12 of the 17 CCD-sectors held one or two fold 0 or injection stars, which were searched uncotrended there under the policy of their time. Those searches stand as run: each star's summary records the bases it used (`bases_tag`), and neither fold 0 nor the injection run is searched again.
 - **Chain:** `scripts/p3_gate_fold1_run.sh` runs `golge gate-bases`, then refuses to search unless every CCD-sector of the build list is decided and every other state equals the frozen list.
+
+## Amendment (2026-12-01): final pre-gate decisions and the freeze
+
+Operator decisions of 2026-12-01, recorded before the validation rerun and before any fold 1 search or evaluation. After the three items below the pipeline and the gate are frozen: nothing else is improved before the fold 1 gate, and anything found later is recorded as a known limitation.
+
+### 1. Family-wise tolerance of the coverage and bias tests (pre-registered)
+
+- **The flaw.** The gate, and the pilot fitter validation with it, require every coverage and bias test of every parameter to pass: 12 tests for the four parameters, each run at 0.05 (bias limit 2.0). A perfectly calibrated fitter then fails at least one of them often. This is a multiple-comparison flaw, independent of any data.
+- **The correction.** The 12 tests are one family at `[gate] family_alpha = 0.05`. Each test runs at the Šidák level 1 − (1 − 0.05)^(1/12) = 0.004265; the bias limit is the two-sided normal quantile at that level, 2.858 standard errors (`golge.validation.gate.test_levels`). The targets (0.683 and 0.954) and the tests themselves are unchanged. The pilot fitter validation uses the same function, so the correction applies there as well; its three criteria are otherwise unchanged.
+- **Rationale: simulation** (`scripts/p3_gate_tolerance.py`, 20,000 trials per case, synthetic z-scores through `golge.validation.gate.coverage`; `<pilot>/gate_tolerance.json`). Fraction of trials in which every test passes:
+
+  | Case | Perfect fitter, each test at 0.05 | Perfect fitter, corrected | Errors 30 % too small, corrected |
+  |---|---|---|---|
+  | Pilot validation (87, 87, 87 and 18 values) | 0.614 | 0.959 | 0.001 |
+  | Gate, 20 fitted objects | 0.707 | 0.968 | 0.260 |
+  | Gate, 40 fitted objects | 0.620 | 0.961 | 0.039 |
+  | Gate, 80 fitted objects | 0.629 | 0.958 | 0.000 |
+
+  A perfect fitter passes the family at least 95 % of the time in every case. Against errors underestimated by 30 % the power is 0.999 in the validation, and 0.74, 0.96 and 1.00 at 20, 40 and 80 fitted gate objects. The parameters are drawn independently; dependence between them raises the pass rate of a perfect fitter.
+- **What it does not cover.** The detection and duo containment statistics have their own thresholds and are not part of the family.
+
+### 2. Fitter error model: measured errors with the correlated-noise factor
+
+- **Finding** (pilot validation of `e77a1bb`, 87 synthetic injections; `docs/reports/open-questions.md`): the white likelihood with the reported errors under-covers, |z| < 2 at 0.78–0.89 against 0.954, with the old sampler as well. The reported white errors are right in the median. The cause is correlated noise: fits with β below 1.5 cover at 0.88–0.93, those above 3 at 0.25–0.89.
+- **Change** (`[fit] noise = "measured"`, `golge.validation.fits.measured_error`): each fitted sector's per-point error is σ_w × β, β = √(1 + n σ_r² / σ_w²), n the cadences in one duration, σ_w and σ_r at the duration measured with the search's estimators outside the fit window (Winn et al. 2008 and Pont et al. 2006; both references given from memory, UNVERIFIED). The factor is the standard one and was not tuned on the validation fits.
+- **Validation:** rerun with the new setting only, against the corrected criterion of item 1; the old setting's fits of the same injections are reused.
+  - Passes: the result is recorded here, `fit-budget` is merged into main, and fold 1 runs to the sealed gate report.
+  - Fails: no further iteration. The numbers are recorded and the fold 1 gate runs with the fitter as it is, labelled accordingly.
+- **Budget.** `maxcall` stays 2e6, now justified by the measured calls of the 20 development fits with the final settings (1.9e5 to 1.07e6). This departs from the letter of the rule of 2026-11-23 ("from the copy fit's call count"), because the copy fit ran the old sampler. The wall-time safety limit grows with the number of points above 17,000, from the measured time of the largest development input (39,455 points, 521,605 calls, 3,270 s).
+
+### 3. Duo depth test at a common trial duration
+
+Recorded with its measured term and recalibrated thresholds in the amendment that follows this one, before the fold 1 search hold is released.
+
+### 4. Known limitations, recorded and not fixed
+
+- **Fits contaminated by real dips or bad edge data.** A fit follows what is in its window. In the validation, three of the seven fits with some |z| > 5 had a flux excursion, a deeper real or systematic dip, or a broken partial epoch at a sector edge under the injection (TIC 36226876, 36226729, 31604451). The error model widens such fits where the sector's red noise is high; it does not remove them.
+- **Grazing degeneracy on short TGLC events.** A single event with about 20–30 points in transit does not separate b from k: the fitted radius ratio was 1.7–1.9 times the true one for two such events (TIC 36326012, 36326314), and at b > 0.8 the median fitted ratio is 0.88 of the true one.
+
+### The freeze
+
+Once items 1–3 are committed and the validation is evaluated, `fit-budget` is merged into main and fold 1 runs to the sealed gate report. Whatever the verdict, the report is written and work stops there.

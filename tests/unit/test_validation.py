@@ -492,3 +492,20 @@ def test_tree_hash_of_a_frozen_copy_uses_the_repository_git_dir(tmp_path: Path) 
     assert gate.tree_hash(copy, "src", repo / ".git") == gate.tree_hash(repo, "src")
     (copy / "src" / "a.txt").write_text("edited in the copy", encoding="utf-8")
     assert gate.tree_hash(copy, "src", repo / ".git") != gate.tree_hash(repo, "src")
+
+
+def test_the_coverage_and_bias_tests_share_one_family_level() -> None:
+    cfg = load_config("validation")["gate"]
+    alpha, bias = gate.test_levels(cfg)
+    m = gate.TESTS_PER_PARAMETER * len(cfg["parameters"])
+    # Sidak: m independent tests at alpha pass together with 1 - family_alpha.
+    assert (1.0 - alpha) ** m == pytest.approx(1.0 - float(cfg["family_alpha"]))
+    assert m == 12
+    assert alpha == pytest.approx(0.004265, abs=1e-6)
+    assert bias == pytest.approx(2.858, abs=1e-3)
+    # A mean of 2.5 standard errors failed the old bias limit of 2 and passes now.
+    z = pd.Series(np.random.default_rng(5).normal(0.0, 1.0, 400))
+    z = z - z.mean() + 2.5 / np.sqrt(z.size)
+    table = gate.coverage(z, cfg)
+    assert table["bias_passed"]
+    assert table["bias_limit_sigma"] == bias

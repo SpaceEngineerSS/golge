@@ -137,7 +137,9 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
 
     The data are the search's masked-pass flux around each event (the event
     excluded from the detrending and cotrending fits), within two durations
-    of it, with the light curve's per-point errors. ``job`` is the star's
+    of it, with the light curve's per-point errors or, with ``[fit] noise =
+    "measured"``, each sector's measured scatter inflated for red noise
+    (``golge.validation.fits.measured_error``). ``job`` is the star's
     search job plus ``tce`` (the matched row), ``ld_prior``, ``fit_cfg`` and
     ``fit_path``.
     """
@@ -154,7 +156,12 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
         stellar_parameters,
     )
     from golge.search.stitch import load_star  # noqa: PLC0415
-    from golge.validation.fits import Start, fit_transit, window_durations  # noqa: PLC0415
+    from golge.validation.fits import (  # noqa: PLC0415
+        Start,
+        fit_transit,
+        measured_error,
+        window_durations,
+    )
     from golge.validation.injection import apply_job_injections  # noqa: PLC0415
 
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
@@ -172,7 +179,11 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
     flat = search_pass(lc, masks.good, windows)[index]
     context = {"masked_cfg": detrend_cfg["masked"], **extra}
     pieces = []
-    for t0 in fit_events(tce, lc.time):
+    measured = str(job["fit_cfg"].get("noise", "reported")) == "measured"
+    noise_rows = []
+    events = fit_events(tce, lc.time)
+    half = window_durations(job["fit_cfg"]) * duration
+    for t0 in events:
         sector = int(lc.sector[int(np.argmin(np.abs(lc.time - t0)))])
         if sector not in windows:
             continue
@@ -190,9 +201,22 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
             sigma_r=float("nan"),
             window_days=float(windows[sector][index]),
         )
-        time, flux, _ = masked_sector(lc, masks.good, (flat, flat), event, context)
+        time, flux, cadence_days = masked_sector(lc, masks.good, (flat, flat), event, context)
         err = lc.flux_err[lc.sector == sector]
-        half = window_durations(job["fit_cfg"]) * duration
+        if measured:
+            # The sector's own scatter with the red-noise factor, in place of
+            # the reported errors ([fit] noise).
+            noise = measured_error(
+                time,
+                flux,
+                events,
+                duration_days=duration,
+                half_width_days=half,
+                cadence_days=cadence_days,
+            )
+            if noise is not None:
+                err = np.full(time.shape, noise["error"])
+            noise_rows.append({"sector": sector, "t0_btjd": float(t0), **(noise or {})})
         keep = (np.abs(time - t0) < half) & np.isfinite(flux) & np.isfinite(err)
         pieces.append((time[keep], flux[keep], err[keep]))
     out: dict[str, Any] = {"tic_id": int(job["tic_id"]), "tce_id": str(tce.get("tce_id"))}
@@ -222,6 +246,7 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
                 "log_evidence": result.log_evidence,
                 "n_samples": result.n_samples,
                 "n_points": int(data[0].size),
+                "noise": noise_rows,
             }
         )
     Path(job["fit_path"]).parent.mkdir(parents=True, exist_ok=True)

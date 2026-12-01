@@ -56,8 +56,10 @@ def depth_z(
     """
     first, second = pair
     if keys[0] == keys[1]:
-        same = float(duo_cfg.get("same_product_depth_frac", 0.0))
-        extra = same * 0.5 * (first.depth + second.depth)
+        same = duo_cfg.get("same_product_depth_frac", 0.0)
+        # One value, or one per depth-scale key.
+        frac = float(same[keys[0]]) if isinstance(same, Mapping) else float(same)
+        extra = frac * 0.5 * (first.depth + second.depth)
         sigma = np.sqrt(first.depth_err**2 + second.depth_err**2 + extra**2)
         return float(abs(first.depth - second.depth) / sigma)
     frac = float(duo_cfg["cross_product_depth_frac"])

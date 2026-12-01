@@ -8,9 +8,11 @@ from golge.validation.fits import (
     Start,
     fit_transit,
     light_curve,
+    measured_error,
     prior_transform,
     reference_epoch,
     t23_from_t14,
+    wall_limit,
     window_durations,
 )
 
@@ -137,3 +139,68 @@ def test_the_fit_window_follows_the_t14_prior() -> None:
     longest_half = 0.5 * float(cfg["t14_prior_factor"])
     assert window_durations(cfg) - longest_half == pytest.approx(cfg["baseline_durations"])
     assert window_durations({"t14_prior_factor": 2.0, "baseline_durations": 1.0}) == 2.0
+
+
+def test_measured_error_is_the_scatter_for_white_noise() -> None:
+
+    rng = np.random.default_rng(3)
+    time = np.arange(0.0, 25.0, 600 / 86400)
+    flux = 1.0 + rng.normal(0.0, 1e-3, time.size)
+    noise = measured_error(
+        time, flux, [12.0], duration_days=0.3, half_width_days=1.2, cadence_days=600 / 86400
+    )
+    assert noise is not None
+    assert noise["sigma_w"] == pytest.approx(1e-3, rel=0.1)
+    assert noise["beta"] < 1.5
+    assert noise["error"] == pytest.approx(noise["sigma_w"] * noise["beta"])
+
+
+def test_measured_error_grows_with_noise_correlated_at_the_duration() -> None:
+
+    rng = np.random.default_rng(3)
+    time = np.arange(0.0, 25.0, 600 / 86400)
+    white = rng.normal(0.0, 1e-3, time.size)
+    # Synthetic red noise: a slow wave of the transit's timescale.
+    red = 1e-3 * np.sin(2 * np.pi * time / 0.9 + rng.uniform(0, 6.28))
+    noise = measured_error(
+        time,
+        1.0 + white + red,
+        [12.0],
+        duration_days=0.3,
+        half_width_days=1.2,
+        cadence_days=600 / 86400,
+    )
+    plain = measured_error(
+        time, 1.0 + white, [12.0], duration_days=0.3, half_width_days=1.2, cadence_days=600 / 86400
+    )
+    assert noise is not None
+    assert plain is not None
+    assert noise["beta"] > 2.0
+    assert noise["error"] > 1.5 * plain["error"]
+
+
+def test_measured_error_needs_points_outside_the_fit_window() -> None:
+
+    time = np.arange(0.0, 2.0, 600 / 86400)
+    flux = np.ones(time.size)
+    assert (
+        measured_error(
+            time, flux, [1.0], duration_days=0.3, half_width_days=1.2, cadence_days=600 / 86400
+        )
+        is None
+    )  # all inside
+    assert (
+        measured_error(
+            time, flux, [1.0], duration_days=0.3, half_width_days=0.2, cadence_days=600 / 86400
+        )
+        is None
+    )  # zero scatter
+
+
+def test_the_wall_limit_grows_with_the_points_above_the_reference() -> None:
+    cfg = {"wall_seconds": 100.0, "wall_reference_points": 1000}
+    assert wall_limit(cfg, 10) == 100.0
+    assert wall_limit(cfg, 1000) == 100.0
+    assert wall_limit(cfg, 4000) == 400.0
+    assert wall_limit({"wall_seconds": 100.0}, 4000) == 100.0
+    assert wall_limit({}, 4000) == float("inf")
