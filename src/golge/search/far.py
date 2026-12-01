@@ -7,6 +7,7 @@ threshold is the lowest one whose adopted rate is at or below the target.
 """
 
 import dataclasses
+import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -126,6 +127,20 @@ def product_targets(star_products: Mapping[int, Sequence[str]], target: float) -
     return target / usage if usage > 0 else target
 
 
+def _trials(
+    events: Sequence[SingleEvent], group: pd.DataFrame
+) -> dict[SingleEvent, list[tuple[float, float, float, float]]]:
+    """Return each event's per-duration boxes from the detections' ``masked_trials`` text."""
+    out = {}
+    for event, text in zip(events, group["masked_trials"], strict=True):
+        if not isinstance(text, str):
+            continue
+        boxes = [(float(t[0]), float(t[1]), float(t[2]), float(t[3])) for t in json.loads(text)]
+        if boxes:
+            out[event] = boxes
+    return out
+
+
 def duo_pairs(
     detections: pd.DataFrame,
     season_of: Mapping[int, Mapping[int, int]],
@@ -155,7 +170,12 @@ def duo_pairs(
             (float(row["masked_t0_btjd"]), int(row["masked_sector"])): float(row["search_snr"])
             for _, row in group.iterrows()
         }
-        for pair in pair_events(events, season_of[tic_id], single_cfg, duo_cfg, from_sector):
+        # The per-duration boxes, where the detections carry them (the duo
+        # depth test at a common duration).
+        trials = _trials(events, group) if "masked_trials" in group else None
+        for pair in pair_events(
+            events, season_of[tic_id], single_cfg, duo_cfg, from_sector, trials=trials
+        ):
             value = min(
                 search_snr[(pair.first.t0_btjd, pair.first.sector)],
                 search_snr[(pair.second.t0_btjd, pair.second.sector)],
