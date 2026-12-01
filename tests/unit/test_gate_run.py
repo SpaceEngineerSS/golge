@@ -70,7 +70,7 @@ def test_object_row_counts_matches_and_containment() -> None:
     assert row["n_covered"] == 2
     assert row["product"] == "QLP"
     assert row["qlp_category"] == "QLP cotrended"
-    assert row["threshold"] == 16.7
+    assert row["threshold"] == 15.4
     assert row["expected_snr"] == pytest.approx(0.004 / 1e-3 * np.sqrt(36), rel=0.15)
     assert row["expected_detectable"]
     assert row["recovered"]
@@ -88,13 +88,13 @@ def test_uncotrended_sectors_raise_the_expected_threshold() -> None:
         (SEARCH, VALIDATION),
     )
     assert row["qlp_category"] == "QLP uncotrended"
-    assert row["threshold"] == 50.6
-    assert not row["expected_detectable"]  # about 24 < 50.6
+    assert row["threshold"] == 57.3
+    assert not row["expected_detectable"]  # about 24 < 57.3
     mixed, _ = gate_run.object_row(
         _obj(), _lc(depth=0.004), _duo_tce(), {"uncotrended_sectors": [60]}, (SEARCH, VALIDATION)
     )
     assert mixed["qlp_category"] == "QLP mixed"
-    assert mixed["threshold"] == 16.7
+    assert mixed["threshold"] == 15.4
     other, _ = gate_run.object_row(
         _obj(), _lc("TESS-SPOC"), pd.DataFrame(), {"uncotrended_sectors": []}, (SEARCH, VALIDATION)
     )

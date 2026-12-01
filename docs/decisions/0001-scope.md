@@ -279,3 +279,38 @@ Recorded with its measured term and recalibrated thresholds in the amendment tha
 ### The freeze
 
 Once items 1–3 are committed and the validation is evaluated, `fit-budget` is merged into main and fold 1 runs to the sealed gate report. Whatever the verdict, the report is written and work stops there.
+
+## Amendment (2026-12-01): pre-gate design correction of the duo depth test
+
+Found on synthetic development data (the corrected duo injections; `docs/reports/open-questions.md`, "Duo gap") and corrected on the operator's instruction of 2026-12-01, before the first fold 1 search, while no fold 1 result exists. Item 3 of the amendment above.
+
+- **The flaw.** The duo depth test compared each event's own best masked-pass box. A box's depth depends on its trial duration, and the depth error holds noise only. Two transits of one planet measured at different trial durations therefore failed the test: 127 of 212 detected TESS-SPOC pairs, and more of them the deeper the transit.
+- **Correction 1: a common trial duration.** Both depths are measured again by the masked pass at one trial duration, the one both events were measured at with the largest combined SNR (`[duo] depth_at_common_duration`, `golge.search.duo.pair_events`, `7dea369`). The duration test, the pair's reported values, alias pruning and promotion are unchanged. Every detection now stores its box at each trial duration (`masked_trials`).
+- **Correction 2: a measured same-product depth term.** The robust sigma of ln(depth 1 / depth 2) between the two events of one injected planet, at the common duration: TESS-SPOC 0.056 (213 pairs), QLP 0.067 (497), TGLC 0.087 (153); at each event's own duration it was 0.146, 0.163 and 0.183. These values are `[duo] same_product_depth_frac` per depth-scale key; QLP from Sector 94 takes the QLP value, having no pair of its own. The cross-product term stays as it was.
+- **Correction 3: duo thresholds recalibrated** by the pre-registered procedure (`scripts/p3_thresholds.py`: the per-product target 0.008990, the family with the higher rate at each threshold, the lowest threshold at or below the target), from the stored null detections with their per-duration boxes measured again (`golge.search.remeasure`; nothing searched). Every re-measured detection reproduces its stored masked-pass value: injections 8,154 of 8,154, pilot nulls 6,593 of 6,593, off arm 117,528 of 117,528. The procedure also reproduces the thresholds in force (16.7 and 50.6) and the recorded recovery of every pair under the old rule.
+
+  | Duo threshold | Before | After | Null rate per star-equivalent at the threshold, before → after |
+  |---|---|---|---|
+  | QLP, cotrended (pilot nulls) | 16.7 | **15.4** | 0.0090 → 0.0090 (at 16.7 the new pairing gives 0.0065) |
+  | QLP, uncotrended (off arm) | 50.6 | **57.3** | 0.0090 → 0.0090 (at 50.6 the new pairing gives 0.0142) |
+  | TESS-SPOC | floor 11.2 | floor 11.2 | no null pair → no null pair |
+  | TGLC | floor 11.2 | floor 11.2 | 0.0011 → 0.0019 |
+  | Cross-product | floor | floor | no null pair → no null pair |
+
+  Null pairs of two QLP events: pilot 102 and 167 (shuffle, inverted) before, 113 and 162 after; off arm 4,538 and 3,044 before, 5,375 and 3,370 after.
+- **Duo completeness on the injections, before and after** (synthetic; a pair of the two injected events that passes pairing and the duo thresholds; `<pilot>/duo_common_duration.json`, sha256 `5fa21f5a…`):
+
+  | Pair of events | n | Before | After |
+  |---|---|---|---|
+  | TESS-SPOC + TESS-SPOC | 293 | 87 (0.297) | 191 (0.652) |
+  | QLP + TESS-SPOC | 192 | 90 (0.469) | 95 (0.495) |
+  | QLP + QLP | 944 | 172 (0.182) | 287 (0.304) |
+  | QLP + QLP uncotrended | 581 | 25 (0.043) | 54 (0.093) |
+  | QLP uncotrended + QLP uncotrended | 44 | 1 (0.023) | 0 (0.000) |
+  | QLP uncotrended + TESS-SPOC | 66 | 7 (0.106) | 6 (0.091) |
+  | QLP uncotrended + TGLC | 20 | 1 (0.050) | 0 (0.000) |
+  | TGLC + TGLC | 1,980 | 107 (0.054) | 137 (0.069) |
+
+  The three pairs with an uncotrended QLP event that lose one each do so to the higher uncotrended threshold.
+- **Tests:** true same-planet pairs at different search durations pass at the common duration; depth-mismatched false pairs still fail (`tests/unit/test_duo_common_duration.py`).
+- **Consequences.** The search configuration hash changes. The injection run keeps its pinned hashes and is not rerun; its completeness tables were made under the old rule and say so here. Fold 1 is searched with the corrected rule from its first search. Fold 0 was searched under the old rule and stays sealed.

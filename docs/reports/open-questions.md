@@ -272,3 +272,7 @@ Options, none applied:
 3. Leave it. Duo completeness for bright, deep transits then stays near 0.3 and is reported as such.
 
 The fold 1 duo containment test is not affected: it counts whether the true period survives in duos that were found.
+
+**Decided 2026-12-01 (operator):** option 2 plus a measured same-product term, with the duo thresholds recalibrated, before the first fold 1 search. Recorded in ADR 0001, "pre-gate design correction of the duo depth test". TESS-SPOC + TESS-SPOC duo completeness on the injections goes from 0.297 to 0.652.
+
+**Decided 2026-12-01 (operator), on the validation question above:** option 2, then the freeze. The error model and the family-wise tolerance are in ADR 0001, "final pre-gate decisions and the freeze". The question about `dev19` is closed: it was rerun alone and converged (521,605 calls, 3,270 s).
