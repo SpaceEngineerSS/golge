@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import numpy as np
 import pandas as pd
 import pytest
@@ -145,3 +146,24 @@ def test_background_lowers_and_reports_this_process() -> None:
         assert psutil.Process().nice() == _priority_value("below_normal")
     finally:
         psutil.Process().nice(before)
+
+
+def test_manifest_open_waits_for_another_holder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, calls = duckdb.connect, []
+
+    def flaky(path: str) -> duckdb.DuckDBPyConnection:
+        calls.append(path)
+        if len(calls) < 3:
+            message = "Cannot open file: used by another process"
+            raise duckdb.IOException(message)
+        return real(path)
+
+    monkeypatch.setattr(runner.duckdb, "connect", flaky)
+    monkeypatch.setattr(runner, "MANIFEST_RETRY_S", 0.0)
+    runner.open_manifest(tmp_path / "m.duckdb", 5.0).close()
+    assert len(calls) == 3
+    calls.clear()
+    with pytest.raises(duckdb.IOException):
+        runner.open_manifest(tmp_path / "held.duckdb", 0.0)

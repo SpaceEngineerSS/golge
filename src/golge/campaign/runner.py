@@ -98,6 +98,9 @@ def worker_plan(cfg: Mapping[str, Any]) -> WorkerPlan:
     return WorkerPlan(workers, (base, float(high["floor_free_gb"])))
 
 
+# Pause between attempts to open a manifest another process holds.
+MANIFEST_RETRY_S = 0.5
+
 _SCHEMA = (
     "CREATE TABLE IF NOT EXISTS manifest ("
     "tic_id BIGINT, step VARCHAR, variant VARCHAR, status VARCHAR, started VARCHAR, "
@@ -115,8 +118,26 @@ _ATTEMPTS = (
 )
 
 
+def open_manifest(path: Path, wait_s: float) -> duckdb.DuckDBPyConnection:
+    """Open the manifest, waiting while another process holds the file.
+
+    On Windows a second process that has the file open (a progress count, a
+    report) makes the open fail; the runner then waits up to ``wait_s``
+    instead of ending the run with finished jobs unrecorded.
+    """
+    deadline = time.monotonic() + wait_s
+    while True:
+        try:
+            return duckdb.connect(str(path))
+        except duckdb.IOException:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(MANIFEST_RETRY_S)
+
+
 def _connect(path: Path) -> duckdb.DuckDBPyConnection:
-    connection = duckdb.connect(str(path))
+    wait_s = float(load_config("runtime")["campaign"]["manifest_open_wait_s"])
+    connection = open_manifest(path, wait_s)
     connection.execute(_SCHEMA)
     connection.execute(_RUNS)
     connection.execute(_ATTEMPTS)
