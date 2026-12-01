@@ -195,3 +195,31 @@ Of the 20 fold 0 fit inputs refitted with the ±4 T14 window, 19 converged (64�
 - `maxcall = 2000000` stays: it is about twice the largest measured count (1.07e6). It does not include `dev19`.
 - A fit of that size may end at the wall budget (10,800 s) as "not converged". It would then be left out of the coverage tests and counted towards the inconclusive rule ([gate] max_not_converged_fraction).
 - Question for you: rerun `dev19` alone (one process, up to 3 h) to measure it before the fold 1 evaluation, or let the budget rule handle such fits? Until you decide, the budget rule applies and nothing is rerun.
+
+## Pilot fitter validation: not accepted (2026-12-01T08:45Z)
+
+`scripts/p3_fit_validation.py` from `e77a1bb` ended at about 05:10Z: 87 synthetic injections on 40 pilot stars (35 duo, 18 periodic, 34 single), each fitted with the old and the new setting. `summary.json` says `accepted: false`. The criterion was written before the run and is not changed. **The fold 1 evaluation does not start until you decide**; bases, the duo diagnosis and the fold 1 search go on.
+
+| Criterion | Result |
+|---|---|
+| 1. New passes every test the old passes, on the 75 jobs both fitted | fails on one test: period bias (15 periodic jobs; mean z −0.71, 2.7 σ; old −0.11) |
+| 2. New passes every test on its own 87 fits | fails 9 of 12 tests |
+| 3. New not-converged fraction at most 0.2 | passes: 0 of 87 (old: 12 of 87 at its 900 s limit) |
+
+What the per-job numbers show (all synthetic):
+
+- **The old setting fails the same absolute tests.** Fraction with |z| < 2 (target 0.954), old and new: T0 0.81 and 0.78; radius ratio 0.79 and 0.80; duration 0.88 and 0.89; period 0.80 and 0.78. So the missing coverage is not caused by the change (rslice, reference epoch, T14 factor 4). It was there before, and the gate would meet it on real objects with either setting.
+- **On the jobs both fitted, the two settings give nearly the same values and errors.** The period test of criterion 1 turns on 2 of 15 jobs (TIC 36226619 and 36325482), where the two samplers settle on different modes.
+- **The tail is a few badly wrong fits, not a general bias.** 7 of the 87 new fits have some |z| > 5 (the old setting has as many among its 75). Without them: |z| < 2 is 0.84 (T0), 0.85 (radius ratio), 0.93 (duration); mean z 0.21, −0.04, 0.01.
+  - The worst: TIC 36226876 duo, fitted duration 0.37 of the true one with a tiny error (z −73), on 6,709 points. A duration that short is inside the prior only since the factor 4.
+  - Singles with few points (111–230) fitted at 1.5–2 times the true radius ratio: the grazing degeneracy of b and k.
+  - Radius ratio by impact parameter: median fitted/true 1.02 at b < 0.3, 0.88 at b > 0.8.
+- **Duration coverage and run time (your check of 2026-12-01):** |z| < 1 for duration 0.68, |z| < 2 0.89. Run time: median 113 s, at most 1,023 s (5,706 points); the largest input had 9,265 points. All inside the budget.
+- Not measured: whether the tail comes from the sampler (400 live points on multimodal posteriors), from the symmetric error taken from a skewed posterior, or from the validation's own synthetic start values.
+
+Question for you. Which of these?
+
+1. **Accept the fitter change on the relative evidence** (same results as the old setting where both fit, and it converges on all 87) and run the fold 1 evaluation and report. The coverage tests of the gate are then likely to fail for the reason above; detection and duo containment do not depend on the fitter. This changes the acceptance criterion you approved, so it is yours to decide.
+2. **Find the cause of the missing coverage first** (more live points, asymmetric errors, the T14 prior's lower edge), validate again (about 5 h per run), then evaluate.
+
+My recommendation is 1 for the report and 2 as the follow-up, since the fold is spent either way only when the evaluation runs, and 2 can still be done before it if you prefer.
