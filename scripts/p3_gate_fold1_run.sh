@@ -6,8 +6,8 @@
 # Fast path: existing bases, the rest uncotrended with the uncotrended
 # thresholds. Below the 50 % threshold: golge gate-bases first builds the
 # frozen build list (policy_fold1.json); nothing is searched until every
-# CCD-sector of that list is decided. Day mode (2 workers): GOLGE_NIGHT_MODE
-# is unset below.
+# CCD-sector of that list is decided. Day mode (2 workers) unless the
+# operator asks for night mode with GOLGE_CHAIN_NIGHT=1.
 #
 # usage: scripts/p3_gate_fold1_run.sh   (rerun after any stop: done steps are skipped)
 #        GOLGE_SEARCH_ONLY=1 scripts/p3_gate_fold1_run.sh
@@ -15,6 +15,13 @@
 #            fitter, so it may run while the fitter validation is still
 #            running; the evaluation (which fits) is started afterwards,
 #            without the variable, from the commit holding the validated fitter.
+#        GOLGE_CHAIN_NIGHT=1 scripts/p3_gate_fold1_run.sh
+#            night mode, only on the operator's explicit instruction: every
+#            step runs with GOLGE_NIGHT_MODE=1, that is four workers when
+#            8 GiB is free at the step's start and back to two below 3 GiB
+#            (configs/runtime.toml [campaign.night_mode]; running jobs are
+#            never stopped). The measured peak is not passed, so never six.
+#            Operational only: no search or gate setting changes.
 #
 # Logs (data = GOLGE_DATA_DIR, or %LOCALAPPDATA%\golge\Cache):
 #   <data>/runs/p3_gate_fold1_run.log          one line per step, then "### CHAIN DONE" or "FAILED"
@@ -37,6 +44,7 @@ if [ -z "${GOLGE_FROZEN:-}" ]; then
 fi
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 unset GOLGE_NIGHT_MODE GOLGE_WORKER_PEAK_GB
+[ "${GOLGE_CHAIN_NIGHT:-}" = "1" ] && export GOLGE_NIGHT_MODE=1
 powershell.exe -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'Idle'" > /dev/null 2>&1
 repo=$(cd "$(dirname "$0")/.." && pwd)
 data=${GOLGE_DATA_DIR:-$(cygpath -u "$LOCALAPPDATA")/golge/Cache}
@@ -167,7 +175,7 @@ ROUND_WAIT_S=1800
 
 export GOLGE_GIT_DIR
 where=$(py -c "import golge; print(golge.__file__)")
-note "### CHAIN START GATE FOLD 1 RUN (code $(basename "$repo"), golge from $where, free disk $(df -h "$data" | awk 'NR==2 {print $4}'))"
+note "### CHAIN START GATE FOLD 1 RUN (${GOLGE_NIGHT_MODE:+night mode, }code $(basename "$repo"), golge from $where, free disk $(df -h "$data" | awk 'NR==2 {print $4}'))"
 if ! py scripts/p3_confirm_preflight.py > "$steps/preflight.log" 2>&1; then
     note "FAILED preflight:"
     tail -n 20 "$steps/preflight.log" >> "$main"
