@@ -211,3 +211,15 @@ Operator decisions of 2026-12-01, after `docs/reports/p3-duo-injection-loss.md`.
 
   Their search hash is pinned in `configs/run_overrides.toml` (`[[pin]]`, `ae4639c7…`). The new duo jobs are pinned to the hash of this commit (`a7e4b8b9…`), so the later `[fit]` and `[gate]` changes of path B do not rerun them.
 - **Fold 1 fetch started; nothing searched.** `scripts/p3_gate_fold1_fetch.sh` (`d54b9b4`) prepares fold 1 and fetches its light curves. The fetch does not depend on the basis decision. The fast-path decision of the amendment above is **suspended**: the operator decides between the fast path and new bases after seeing the duo completeness by product and cotrend status, and the number of fold 1 QLP star-sectors the fast path would cotrend.
+
+## Amendment (2026-12-01): the fold 1 basis rule, fixed before the corrected duo results exist
+
+Operator rule of 2026-12-01, recorded at 00:45Z. At that time no corrected duo injection job (`inj-duoc`) had run, and the fold 1 fetch was in progress (80 of 350 stars).
+
+- **Measure:** the fraction of fold 1 QLP star-sectors that would be cotrended under the fast path, that is, whose CCD-sector already has a basis.
+- **50 % or more: fast path.** Fold 1 is searched with the existing bases; every other QLP star-sector is uncotrended, with the uncotrended thresholds.
+- **Below 50 %:** bases are built for every CCD-sector with at least 3 fold 1 stars (the fold 0 rule), the list frozen before the first fold 1 QLP search; then the search.
+- The measured fraction and the chosen path are recorded below, before the first fold 1 search.
+- The corrected duo completeness by product and cotrend status is reported in the journal as information. It does not enter the rule.
+- **Then fold 1 runs to the end:** search, fits with the validated fitter, and the gate report through the sealed procedure, with the statistics overall and split by no QLP, QLP cotrended, QLP uncotrended and mixed.
+- **Gate passes:** the first campaign is planned (plan only, nothing run). **Fails or inconclusive:** stop and report.
