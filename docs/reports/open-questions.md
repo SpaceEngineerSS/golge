@@ -287,3 +287,5 @@ By the decision of 2026-12-01 nothing is iterated: the fold 1 gate runs with the
 
 1. `fit-budget` is not merged into main, because the merge was conditional on a passing validation. The gate runs from a frozen copy of the branch. Merge it, or not?
 2. A likely cause, not tested and not acted on (freeze): the factor β is applied to every point of a sector, while T14 is set by ingress and egress, over a time shorter than the duration at which β is measured; the error of T14 is then inflated more than its red noise warrants. Recorded as a known limitation.
+
+**Decided 2026-12-01 (operator):** merge `fit-budget` into main as it is; main is the code the gate runs on. The validation stays recorded as not accepted on 1 of 12 tests, and the gate report carries that label. No further fitter change (ADR 0001).
