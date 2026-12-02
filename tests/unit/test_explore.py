@@ -7,9 +7,11 @@ import pandas as pd
 import pytest
 
 from golge.campaign.explore import (
+    campaign_config,
     draw,
     evaluate,
     header_lookup,
+    novelty_columns,
     placements,
     ring_points,
     set_aside,
@@ -137,3 +139,36 @@ def test_header_lookup_resumes_and_refuses_a_header_of_another_star(tmp_path: Pa
 
 def test_stars_over_the_tce_cap_are_set_aside() -> None:
     assert set_aside({1: 20, 2: 21, 3: 0}, 20) == {2}
+
+
+def test_the_campaign_is_named_by_the_argument_the_environment_or_the_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GOLGE_CAMPAIGN", raising=False)
+    assert campaign_config()["campaign"]["name"] == "campaign-1"
+    monkeypatch.setenv("GOLGE_CAMPAIGN", "campaign-2")
+    second = campaign_config()
+    assert second["campaign"]["name"] == "campaign-2"
+    assert (second["field"]["ra"], second["field"]["dec"]) == (120.0, 20.0)
+    assert second["campaign"]["label"] == "exploratory, validation incomplete"
+    assert campaign_config("campaign-1")["field"]["ra"] == 60.0
+    with pytest.raises(KeyError):
+        campaign_config("campaign-9")
+
+
+def test_novelty_tags_of_an_event_and_its_star() -> None:
+    used = [4, 5, 31]
+    inside = novelty_columns([4, 31], [4], used, in_hawthorn=False)
+    assert inside == {
+        "event_outside_hawthorn_sectors": False,
+        "star_has_tess_spoc": True,
+        "star_in_hawthorn_sample": True,
+    }
+    outside = novelty_columns([44, 71], [44], used, in_hawthorn=False)
+    assert outside == {
+        "event_outside_hawthorn_sectors": True,
+        "star_has_tess_spoc": True,
+        "star_in_hawthorn_sample": False,
+    }
+    assert novelty_columns([44], [], used, in_hawthorn=True)["star_in_hawthorn_sample"]
+    assert not novelty_columns([44], [], used, in_hawthorn=False)["star_has_tess_spoc"]

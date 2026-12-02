@@ -38,3 +38,16 @@ What this field costs, stated plainly:
 `golge explore-select`, 2026-12-02: 6,353 TIC stars of Tmag 10-13.5 lie within 4 deg. Not eligible: 964 giants, 106 not usable TIC stars, 580 not FFI-only by the official target lists, 621 held out (validation, basis or retention stars), 83 with light curves in one season only. **3,999 are eligible; 2,000 are drawn at random** (seed in `[targets]`). Their light curves: 8,698 files (5,458 QLP, 3,240 TESS-SPOC) in Sectors 4, 5, 31 and 32. TGLC is not fetched.
 
 The draw is the first 2,000 of a fixed random order of the eligible stars, so a larger number later would contain these 2,000.
+
+## A gap in the field rule, and campaign 2 (operator, 2026-12-02)
+
+**The gap.** The rule above ranks fields by galactic latitude, seasons, QLP star count and missing bases. It does not ask whether the field's baselines are new. (60, -30) has QLP light curves in Sectors 4, 5, 31 and 32 only, and every one of them is among the sectors Hawthorn et al. (2024) used (Sectors 1-13 and 27-39, with 42; `configs/selection.toml [novelty] hawthorn_sectors`). Novelty axis 3 of ADR 0001, a baseline they could not have, is therefore empty for the whole of campaign 1.
+
+**Decision.**
+- **Campaign 1 stays at 2,000 stars** and is not expanded. It runs as the end-to-end shake-down of the fetch path, the bases, the search and the first-look report.
+- **Campaign 2** is added where the baselines are new: field **(120, +20)**, northern sky, galactic latitude +23.7 deg; Sectors 44, 45, 46 (late 2021), 71 and 72 (late 2023), none in the Hawthorn-used set, three seasons by the table above. Three bases exist (Sectors 44, 45, 46); those of Sectors 71 and 72 are built first, through the indexed path, and the same 100-star rule decides the CCD-sectors of the field's edge.
+- **Same rules as campaign 1:** FFI-only by the official target lists, Tmag 10-13.5, about 2,000 stars, the same label and locks, the same cap of 20 promoted TCEs per star, the same first-look report (`previews/campaign-2/`).
+- **Radius 3 deg** (`[fields.campaign-2]`). The three existing bases hold out the stars near the centre: 223 eligible stars lie within 1.5 deg, 1,034 within 2 deg, 2,230 within 2.5 deg and 3,695 within 3 deg (counted in Sector 44 before the two-season test). The final counts are in the chain's log line of `explore-select` and in the journal.
+- **Sequence.** Campaign 2 has its own directory, lock, chain (`scripts/p3_campaign2_chain.sh`) and watcher. Its target draw and fetch start when campaign 1's fetch has ended; its bases wait for campaign 1's bases step, its search for the end of campaign 1's chain.
+- **Novelty tags in both first-look reports.** Every promoted TCE carries `event_outside_hawthorn_sectors` (one of its sectors is outside the Hawthorn-used set: axis 3 at the level of the event), `star_has_tess_spoc` (the star has a TESS-SPOC light curve, the product of their sample) and `star_in_hawthorn_sample` (it has one in a sector they used, or is one of their candidates).
+

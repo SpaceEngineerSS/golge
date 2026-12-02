@@ -4,6 +4,7 @@ Rules and numbers are in ``configs/exploratory.toml``. Nothing here is a
 validated result: every table of the campaign carries the campaign label.
 """
 
+import os
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -13,8 +14,62 @@ import numpy as np
 import pandas as pd
 
 from golge.campaign.select import SectorDates, baseline_days
+from golge.config import load_config
 
 HEADER_COLUMNS = ["tic_id", "sector", "camera", "ccd", "obsid", "tmag"]
+CAMPAIGN_ENV = "GOLGE_CAMPAIGN"
+
+
+def campaign_config(name: str | None = None) -> dict[str, Any]:
+    """Return the configuration of one exploratory campaign.
+
+    ``name``, else the environment variable ``GOLGE_CAMPAIGN``, else
+    ``[campaign] default``. The result holds ``campaign`` (``name`` and
+    ``label``), ``field`` (the campaign's ``[fields.<name>]`` table) and the
+    shared ``targets``, ``bases`` and ``review`` tables.
+
+    Raises
+    ------
+    KeyError
+        If the campaign has no field table.
+    """
+    cfg = load_config("exploratory")
+    chosen = name or os.environ.get(CAMPAIGN_ENV) or str(cfg["campaign"]["default"])
+    if chosen not in cfg["fields"]:
+        msg = f"no [fields.{chosen}] in configs/exploratory.toml"
+        raise KeyError(msg)
+    return {
+        "campaign": {"name": chosen, "label": str(cfg["campaign"]["label"])},
+        "field": dict(cfg["fields"][chosen]),
+        "targets": dict(cfg["targets"]),
+        "bases": dict(cfg["bases"]),
+        "review": dict(cfg["review"]),
+    }
+
+
+def novelty_columns(
+    tce_sectors: Sequence[int],
+    tess_spoc_sectors: Sequence[int],
+    hawthorn_sectors: Sequence[int],
+    *,
+    in_hawthorn: bool,
+) -> dict[str, bool]:
+    """Return the first-look novelty tags of one TCE (ADR 0001, axes 3 and 4).
+
+    ``event_outside_hawthorn_sectors``: one of the TCE's sectors is not among
+    the sectors Hawthorn et al. (2024) used (axis 3 at the level of the
+    event: a baseline they could not have). ``star_has_tess_spoc``: the star
+    has a TESS-SPOC light curve at all, the product of their sample.
+    ``star_in_hawthorn_sample``: it has one in a sector they used, or is one
+    of their candidates, so their search could have covered it.
+    """
+    used = {int(s) for s in hawthorn_sectors}
+    spoc = {int(s) for s in tess_spoc_sectors}
+    return {
+        "event_outside_hawthorn_sectors": any(int(s) not in used for s in tce_sectors),
+        "star_has_tess_spoc": bool(spoc),
+        "star_in_hawthorn_sample": bool(in_hawthorn or (spoc & used)),
+    }
 
 
 def ring_points(

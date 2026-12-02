@@ -3,8 +3,11 @@
 # passed: nothing of this campaign is a validated result.
 
 [campaign]
-name = "campaign-1"
-# Written into every table and report of the campaign.
+# The campaign a command works on is named by the environment variable
+# GOLGE_CAMPAIGN; without it, this one. Each campaign has its own directory,
+# lock, chain and watcher, and its field in [fields.<name>].
+default = "campaign-1"
+# Written into every table and report of every exploratory campaign.
 label = "exploratory, validation incomplete"
 
 [targets]
@@ -43,23 +46,41 @@ fallback_flag = "crowded field"
 # cotrending basis draws (configs/cotrend.toml [stage2] cone_radius_deg).
 count_radius_deg = 1.5
 
-[field]
+[fields.campaign-1]
 # Chosen by the rule above on 2026-12-02 (scripts/p3_campaign1_fields.py;
 # docs/reports/p3-campaign1-field.md): galactic latitude -48.8 deg, QLP
 # sectors 4, 5 and 31 in two seasons, 705 QLP stars within 1.5 deg, one basis
-# missing (Sector 4, camera 2, CCD 2).
+# missing (Sector 4, camera 2, CCD 2). Operator, 2026-12-02: kept at 2,000
+# stars as the end-to-end shake-down; its sectors are all among those
+# Hawthorn et al. (2024) used, so it offers no new baseline.
 ra = 60.0
 dec = -30.0
 # Wide enough for the target number after the held-out stars are removed:
 # the two existing bases drew their 1,320 stars from the centre, so only 24
-# eligible stars lie within 1.5 deg, 1,252 within 3 deg and 2,400 within 4 deg
-# (counted in Sector 5, 2026-12-02). Stars near the edge can fall on other
-# CCDs; [bases] min_stars decides which of those CCD-sectors get a basis.
+# eligible stars lie within 1.5 deg and 1,252 within 3 deg (counted in
+# Sector 5, 2026-12-02). Stars near the edge can fall on other CCDs; [bases]
+# min_stars decides which of those CCD-sectors get a basis.
 radius_deg = 4.0
 # Points on the field's edge where TESScut is asked for the sectors, besides
 # the centre.
 ring = 8
 # "crowded field" only under the fallback of [field_choice].
+flag = ""
+
+[fields.campaign-2]
+# Operator, 2026-12-02: the field rule left out novelty. (120, +20), northern
+# sky, galactic latitude +23.7 deg: Sectors 44, 45, 46, 71, 72 in three
+# seasons, none of them among the sectors Hawthorn et al. (2024) used
+# (configs/selection.toml [novelty] hawthorn_sectors); two bases missing
+# (Sectors 71 and 72).
+ra = 120.0
+dec = 20.0
+# 223 eligible stars lie within 1.5 deg (the three existing bases hold the
+# rest out), 2,230 within 2.5 deg and 3,695 within 3 deg (counted in Sector
+# 44, 2026-12-02, before the two-season test); 3 deg leaves room for that
+# test.
+radius_deg = 3.0
+ring = 8
 flag = ""
 
 [bases]

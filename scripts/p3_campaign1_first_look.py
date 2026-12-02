@@ -1,7 +1,10 @@
 # ruff: noqa: E501, RUF001 - table rows and the Turkish summary text are kept on one line each
 """First look at the exploratory campaign's search output (configs/exploratory.toml).
 
-Usage: python scripts/p3_campaign1_first_look.py
+Usage: python scripts/p3_campaign1_first_look.py [campaign]
+
+The campaign is the argument, else GOLGE_CAMPAIGN, else the default of
+configs/exploratory.toml.
 
 Reads the campaign's search tables and writes, into
 ``<data>/previews/<campaign>/``:
@@ -23,6 +26,7 @@ exported; no detection is called a planet.
 """
 
 import json
+import sys
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,7 +41,7 @@ import pandas as pd
 from astropy import units as u
 from astropy.coordinates import SkyCoord
 
-from golge.campaign.explore import set_aside
+from golge.campaign.explore import campaign_config, novelty_columns, set_aside
 from golge.campaign.store import campaign_dir
 from golge.catalog.known import known_dir
 from golge.config import load_config
@@ -184,7 +188,7 @@ def figure(root: Path, tce: dict[str, Any], label: str, path: Path) -> None:
 
 def main() -> None:  # noqa: PLR0915 - one linear report
     """Write the first-look tables, figures and summary."""
-    cfg = load_config("exploratory")
+    cfg = campaign_config(sys.argv[1] if len(sys.argv) > 1 else None)
     name = str(cfg["campaign"]["name"])
     root = campaign_dir(name)
     label = (root / "LABEL.txt").read_text(encoding="utf-8").strip()
@@ -228,6 +232,32 @@ def main() -> None:  # noqa: PLR0915 - one linear report
     table["tmag"] = table["tic_id"].map(selected["tmag"])
     table["star_flag"] = table["tic_id"].map(selected["flag"])
     table["promoted_tces_on_star"] = table["tic_id"].map(per_star)
+    # Novelty tags (ADR 0001): the event's sectors against the sectors
+    # Hawthorn et al. (2024) used, and the star's TESS-SPOC light curves.
+    files = pd.read_parquet(root / "files.parquet")
+    spoc: dict[int, list[int]] = {}
+    for tic, product, sector in zip(
+        files["tic_id"].tolist(), files["product"].tolist(), files["sector"].tolist(), strict=True
+    ):
+        if product == "TESS-SPOC":
+            spoc.setdefault(int(tic), []).append(int(sector))
+    used = [int(s) for s in load_config("selection")["novelty"]["hawthorn_sectors"]]
+    hawthorn = {int(t) for t in pd.read_parquet(known_dir() / "hawthorn2024.parquet")["tic_id"]}
+    tags = [
+        novelty_columns(
+            [int(s) for s in sectors],
+            spoc.get(int(tic), []),
+            used,
+            in_hawthorn=int(tic) in hawthorn,
+        )
+        for tic, sectors in zip(table["tic_id"].tolist(), table["sectors"].tolist(), strict=True)
+    ]
+    for column in (
+        "event_outside_hawthorn_sectors",
+        "star_has_tess_spoc",
+        "star_in_hawthorn_sample",
+    ):
+        table[column] = [t[column] for t in tags]
     table["set_aside"] = table["tic_id"].isin(aside)
     table = table.merge(
         novelty[["tic_id", "known_matches", "passes_novelty"]], on="tic_id", how="left"
@@ -264,6 +294,9 @@ def main() -> None:  # noqa: PLR0915 - one linear report
                         "sectors",
                         "background_flag",
                         "promoted_tces_on_star",
+                        "event_outside_hawthorn_sectors",
+                        "star_has_tess_spoc",
+                        "star_in_hawthorn_sample",
                     )
                 },
             }
@@ -282,6 +315,11 @@ def main() -> None:  # noqa: PLR0915 - one linear report
         "promoted_on_set_aside_stars": int(table["set_aside"].sum()),
         "promoted_stars_matching_known": int((~novelty["passes_novelty"]).sum()),
         "promoted_for_review": len(review),
+        "promoted_with_event_outside_hawthorn_sectors": int(
+            table["event_outside_hawthorn_sectors"].sum()
+        ),
+        "promoted_on_stars_with_tess_spoc": int(table["star_has_tess_spoc"].sum()),
+        "promoted_on_stars_in_hawthorn_sample": int(table["star_in_hawthorn_sample"].sum()),
         "known_tables": novelty.attrs.get("tables", []),
         "figures": shown,
     }
@@ -298,16 +336,17 @@ def main() -> None:  # noqa: PLR0915 - one linear report
         f"- TCE: {counts['tces']}; yükseltilen (promoted) türlere göre: {counts['promoted_by_kind']}; {counts['stars_with_promoted']} yıldızda.",
         f"- 20'den fazla yükseltilmiş TCE'si olduğu için kenara ayrılan yıldız: {len(aside)} ({counts['promoted_on_set_aside_stars']} TCE).",
         f"- Bilinen nesne tablolarıyla eşleşen yıldız: {counts['promoted_stars_matching_known']}; incelemeye kalan yükseltilmiş TCE: {counts['promoted_for_review']}.",
+        f"- Yenilik ekseni 3: olayı Hawthorn vd. (2024) kullanmadığı bir sektöre düşen yükseltilmiş TCE: {counts['promoted_with_event_outside_hawthorn_sectors']}; TESS-SPOC ışık eğrisi olan yıldızlardaki TCE: {counts['promoted_on_stars_with_tess_spoc']}; Hawthorn örnekleminin kapsayabildiği yıldızlardaki TCE: {counts['promoted_on_stars_in_hawthorn_sample']}.",
         "- Tablolar: `promoted_tces.csv` (her yükseltilmiş TCE, bayraklarıyla), `novelty.csv` (çapraz eşleştirme).",
         "",
         "## Yenilik sınamasını geçen ilk adaylar (ikili olaylar önce, yıldız başına bir TCE)",
         "",
-        "| # | TIC | tür | SNR | derinlik (ppt) | süre (saat) | Tmag | arka plan bayrağı | okuma |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| # | TIC | tür | SNR | derinlik (ppt) | süre (saat) | Tmag | arka plan bayrağı | Hawthorn dışı sektör | TESS-SPOC | okuma |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     lines += [
         f"| {s['rank']} | {int(s['tic_id'])} | {s['kind']} | {float(s['snr']):.1f} | {1e3 * float(s['depth']):.2f} | "
-        f"{24 * float(s['duration_days']):.1f} | {float(s['tmag']):.2f} | {bool(s['background_flag'])} |  |"
+        f"{24 * float(s['duration_days']):.1f} | {float(s['tmag']):.2f} | {bool(s['background_flag'])} | {bool(s['event_outside_hawthorn_sectors'])} | {bool(s['star_has_tess_spoc'])} |  |"
         for s in shown
     ]
     lines += ["", "Bilinen nesne tabloları: " + "; ".join(counts["known_tables"]) + "."]

@@ -3507,13 +3507,20 @@ def _data_time(root: Path, tic: int) -> np.ndarray:
     return pd.read_parquet(path, columns=["time_btjd"])["time_btjd"].to_numpy(dtype=float)
 
 
+def _explore_cfg() -> dict[str, Any]:
+    """Return the configuration of the exploratory campaign named by GOLGE_CAMPAIGN."""
+    from golge.campaign.explore import campaign_config  # noqa: PLC0415
+
+    return campaign_config()
+
+
 def _explore_root() -> Path:
-    return campaign_dir(str(load_config("exploratory")["campaign"]["name"]))
+    return campaign_dir(str(_explore_cfg()["campaign"]["name"]))
 
 
 def _explore_label(root: Path) -> str:
     """Return the campaign label (with the field's flag, if any), written to ``LABEL.txt``."""
-    cfg = load_config("exploratory")
+    cfg = _explore_cfg()
     flag = str(cfg["field"].get("flag", ""))
     label = str(cfg["campaign"]["label"]) + (f"; {flag}" if flag else "")
     root.mkdir(parents=True, exist_ok=True)
@@ -3550,7 +3557,7 @@ def _explore_sectors(root: Path, field: Mapping[str, Any]) -> list[int]:
 
 def _explore_field_tic() -> pd.DataFrame:
     """Return the TIC rows of the campaign field in the target magnitude range."""
-    cfg = load_config("exploratory")
+    cfg = _explore_cfg()
     field, targets = cfg["field"], cfg["targets"]
     table = tic_from_config().bright_cone(
         float(field["ra"]),
@@ -3580,7 +3587,7 @@ def explore_select_command() -> None:
     from golge.data import bulk_index, target_lists  # noqa: PLC0415
 
     root = _explore_root()
-    cfg = load_config("exploratory")
+    cfg = _explore_cfg()
     field, targets = cfg["field"], cfg["targets"]
     label = _explore_label(root)
     digest = record_run(root, "explore-select")
@@ -3754,7 +3761,7 @@ def explore_bases_command() -> None:  # noqa: PLR0915 - one command: the plan, t
     record_run(work, "explore-bases")
     data = data_dir()
     explore, cotrend, runtime = (
-        load_config("exploratory"),
+        _explore_cfg(),
         load_config("cotrend"),
         load_config("runtime"),
     )
