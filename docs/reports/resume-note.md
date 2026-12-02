@@ -1,3 +1,9 @@
+# Resume note (2026-12-02T09:25Z: the fold 1 gate report is written; work stopped)
+
+**Nothing is running and nothing is to be relaunched.** The fold 1 gate ran to its report: verdict **failed** on the primary computation and on the clean subset (`docs/reports/p3-gate-fold1.md`). Fold 1 is used under its state and is not evaluated again; the freeze stands; the first campaign is not planned. What follows is the operator's decision. The note below, of the pause of 2026-12-01, is kept for its commands and rules only.
+
+---
+
 # Resume note (paused 2026-12-01T14:56Z, operator instruction: the machine is shut down)
 
 Every golge chain and process was stopped. Nothing is running.
