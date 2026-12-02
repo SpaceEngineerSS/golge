@@ -327,3 +327,23 @@ Campaign 1 (exploratory, validation incomplete), TIC 168702787, Sector 31, BTJD 
 - Two checks would have caught it and are not in the pipeline: the sign and depth of the event in the star's other product of the same sector (2,333 of campaign 2's 11,456 files are TESS-SPOC next to QLP), and the correlation of flux with background over the event.
 - **Open for the operator:** whether either becomes a vetting flag (P4), and with what threshold. One case is not a calibration; nothing is changed now.
 
+
+## b1 (period refinement) rejected; the periodic-fit period problem stays open (2026-12-02)
+
+Operator decision of 2026-12-02: b1 of the fold 1 post-mortem (branch `gate-fixes`, commit `ce3738a`) is rejected as it stands and is not merged. `golge.validation.gate_run.fit_job` run end to end on three fold 1 objects (fold 1 is development data; the sealed fit jobs of attempt 2 were the inputs), each with `[fit] period_refine` false and true and everything else as committed on `gate-fixes`; one worker, idle priority, no fit beside a campaign search except the 17 minutes journaled on 2026-12-02. Drift: the search's recorded event times minus the fitted ephemeris, over the events within two durations of it. Archive values: the fold file.
+
+| Object | Setting | Fitted period (d) | Archive (d) | Fit - archive (d) | in fit errors | T14 fit (h) | T14 archive (h) | Events within 2 T14 of the fitted ephemeris | Median drift (min) | Largest drift (min) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| TOI-4994 b | without b1 | 21.493135 +- 0.000027 | 21.491984 | +0.001151 | +42.6 | 6.54 +- 0.30 | 4.45 | 15 | -33.2 | 451.4 |
+| TOI-4994 b | with b1 | 21.548189 +- 0.000182 | 21.491984 | +0.056205 | +309.4 | 6.59 +- 0.86 | 4.45 | 4 | -58.0 | 118.2 |
+| TOI-707 b | without b1 | 52.798042 +- 0.000186 | 52.799180 | -0.001138 | -6.1 | 7.45 +- 0.53 | 6.21 | 13 | +1.6 | 748.4 |
+| TOI-707 b | with b1 | 52.803373 +- 0.000050 | 52.799180 | +0.004193 | +84.3 | 9.18 +- 0.86 | 6.21 | 12 | +6.3 | 732.6 |
+| TOI-4940 b | without b1 | 25.867521 +- 0.000046 | 25.867811 | -0.000290 | -6.2 | 5.16 +- 0.23 | 4.29 | 17 | +20.8 | 572.6 |
+| TOI-4940 b | with b1 | 25.741108 +- 0.001322 | 25.867811 | -0.126703 | -95.9 | 3.17 +- 4.28 | 4.29 | 7 | +215.1 | 664.9 |
+
+- With b1 the fitted period is further from the archive value in all three cases; T14 is not improved.
+- Why was not examined: the fitted periods with b1 lie outside the recorded refined prior half-widths around the search period, so the refinement replaced the period before the fit.
+- The multi-season injection validation was not run (operator: skip). The record is in the branch report (`docs/reports/p3-gate-fixes-branch.md` on `gate-fixes`).
+- **Open item:** the periodic fit's period. Without b1 it is 6 to 43 fit errors from the archive value on these three and T14 is 0.9 to 2.1 h long (post-mortem section b). No fix is proposed here.
+- a1 to a4 on `gate-fixes` are not affected by this decision; a4's value and a1's minimum-cases threshold wait until fold 2 is planned.
+
