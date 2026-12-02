@@ -211,3 +211,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - **Watcher** launched detached at 23:03Z (frozen `0061139`, idle priority, `GOLGE_CHAIN_NIGHT=1`, which it passes to the chain it starts). Waiting; nothing claimed. Checked in the script: after the search it starts the chain once from main without `GOLGE_SEARCH_ONLY`; that run skips the done steps and runs `gate-evaluate --fold 1` and `gate-report --fold 1`; then the watcher writes `gate_fold1_report_label.txt`.
   - 6.3 GB free at the start: below 8 GiB a step starts with two workers, by the rule.
   - **If the session is gone:** nothing to launch. The repository must stay on main. When `<data>/runs/p3_gate_fold1_watch.log` ends with "WATCH END chain exit 0", write the gate report and stop. Relaunch commands after a stop: `docs/reports/resume-note.md`, with `GOLGE_CHAIN_NIGHT=1` added before each script for night mode.
+- 2026-12-02T01:15Z Period 23:20Z–01:15Z; readings at 23:45Z, 00:15Z, 00:44Z and 01:13Z.
+  - **Fold 1 chain** (`0061139`, search only, night mode) in `gate-bases`: 2 of the 7 pending CCD-sectors decided, both with a basis (`s0063_c4_3` in 2,040 s, `s0094_c4_4` in 2,512 s); the third is being built. 12 of 17 in all. At this rate the bases end about 04:30Z. No fold 1 star searched.
+  - **Watcher** alive and waiting (hourly lines at 00:03Z and 01:03Z); nothing claimed.
+  - The supervision timer ran through the period. No failure, no restart. 3.5–7.7 GB free memory.
