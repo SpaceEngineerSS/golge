@@ -99,3 +99,44 @@ min_stars = 100
 max_promoted_tces = 20
 # Detections shown with figures in the first-look report.
 top_figures = 10
+
+
+# Flags of the first-look report (operator decision of 2026-12-02, after the
+# follow-up of TIC 168702787: a promoted single event that was a background
+# artefact; docs/reports/open-questions.md). They are columns of the report
+# only: the search does not see them, no cadence and no TCE is removed, and no
+# search threshold changes. The levels below are set from two followed-up
+# events of campaign 1, which is not a calibration; they are to be revisited
+# when the flags are considered for vetting (P4).
+[flags.cross_product_sign]
+# The event's sector has a second product for the star (QLP next to
+# TESS-SPOC): the flag is set when that product shows no dimming at the event
+# of at least min_sigma times its error. 3: a promoted event has SNR of at
+# least the search threshold in its own product, and the two products have
+# similar scatter at Tmag 10-13.5, so a real dimming is expected well above 3;
+# the two cases: TIC 166832381 (real, the second product dims by tens of
+# sigma) and TIC 168702787 (artefact, the second product brightens).
+min_sigma = 3.0
+# The baseline is taken from the cadences between 1 and 1 + side_durations
+# durations from the event on both sides: close enough that the raw flux needs
+# no detrending, and outside an event up to twice as long as its box.
+side_durations = 2.0
+# Fewer cadences than this in the event or beside it: "not covered", no flag
+# (3 is the least that gives a median and a scatter).
+min_points = 3
+
+[flags.flux_background_correlation]
+# Pearson correlation of the flux with the product's own background over the
+# cadences within window_durations durations of the event; the flag is set at
+# an absolute value of at least min_abs_correlation. 0.8 lies between the two
+# cases: -0.97 for TIC 168702787 (the flux mirrors a 5 % background rise) and
+# -0.44 for TIC 166832381 (a real 6 % dip). The absolute value: an
+# over-subtracted background gives a negative correlation, an under-subtracted
+# one a positive correlation.
+min_abs_correlation = 0.8
+# 1.6 durations: the window of the follow-up (0.4 d for a 6 h box), wide
+# enough to hold the event and its shoulders.
+window_durations = 1.6
+# Fewer cadences than this, or a constant or missing background: "not
+# measured", no flag (a correlation over a handful of points is noise).
+min_points = 10

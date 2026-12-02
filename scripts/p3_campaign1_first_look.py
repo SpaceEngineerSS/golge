@@ -11,7 +11,12 @@ Reads the campaign's search tables and writes, into
 
 - ``promoted_tces.csv``: every promoted TCE with its measurements and flags,
   the star's flags, whether the star is set aside ([review]
-  max_promoted_tces) and its novelty cross-match;
+  max_promoted_tces), its novelty cross-match and the two report flags of
+  configs/exploratory.toml [flags] (cross_product_sign: the star's other
+  product of the event's sector shows no dimming; flux_background_flag: the
+  flux follows the product's background over the event). The flags are
+  columns of this report only: the search does not see them and nothing is
+  removed;
 - ``novelty.csv``: the cross-match of every star with a promoted TCE against
   the local copies of the known-object tables (golge sync-known), by TIC ID
   and, where a table has coordinates in degrees, by position;
@@ -41,7 +46,7 @@ import pandas as pd
 from astropy import units as u
 from astropy.coordinates import SkyCoord
 
-from golge.campaign.explore import campaign_config, novelty_columns, set_aside
+from golge.campaign.explore import campaign_config, event_flags, novelty_columns, set_aside
 from golge.campaign.store import campaign_dir
 from golge.catalog.known import known_dir
 from golge.config import load_config
@@ -85,6 +90,43 @@ TCE_COLUMNS = [
     "flux_err_p2p_fraction",
     "far_rate_per_star",
 ]
+
+
+FLAG_COLUMNS = [
+    "cross_product_state",
+    "cross_product_sigma",
+    "cross_product_sign",
+    "flux_background_state",
+    "flux_background_correlation",
+    "flux_background_flag",
+]
+
+
+def report_flags(root: Path, table: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
+    """Return the report flags of every TCE of ``table`` (configs/exploratory.toml [flags])."""
+    priority = list(load_config("search")["stitch"]["priority"])
+    rows: list[dict[str, Any]] = []
+    index: list[Any] = []
+    for tic, group in table.groupby("tic_id"):
+        star = int(str(tic))
+        points = pd.read_parquet(root / "lightcurves" / f"tic{star}_points.parquet")
+        segments = pd.read_parquet(root / "lightcurves" / f"tic{star}_segments.parquet")
+        chosen = {int(k): str(v) for k, v in choose_products(segments, priority).items()}
+        for label, tce in group.iterrows():
+            epochs = [float(tce["t0_btjd"])]
+            if pd.notna(tce.get("t0_2_btjd")):
+                epochs.append(float(tce["t0_2_btjd"]))
+            rows.append(event_flags(points, chosen, epochs, float(tce["duration_days"]), cfg))
+            index.append(label)
+    return pd.DataFrame(rows, index=index, columns=FLAG_COLUMNS)
+
+
+def flag_cell(known: bool, value: object, flag: object, spec: str) -> str:  # noqa: FBT001
+    """Return a summary cell: the value, in bold with BAYRAK when flagged, or a dash."""
+    if not known:
+        return "-"
+    text = format(float(str(value)), spec)
+    return f"**{text} BAYRAK**" if bool(flag) else text
 
 
 def tic_number(value: object) -> int | None:
@@ -259,6 +301,7 @@ def main() -> None:  # noqa: PLR0915 - one linear report
     ):
         table[column] = [t[column] for t in tags]
     table["set_aside"] = table["tic_id"].isin(aside)
+    table = table.join(report_flags(root, table, cfg["flags"]))
     table = table.merge(
         novelty[["tic_id", "known_matches", "passes_novelty"]], on="tic_id", how="left"
     )
@@ -297,6 +340,7 @@ def main() -> None:  # noqa: PLR0915 - one linear report
                         "event_outside_hawthorn_sectors",
                         "star_has_tess_spoc",
                         "star_in_hawthorn_sample",
+                        *FLAG_COLUMNS,
                     )
                 },
             }
@@ -320,6 +364,24 @@ def main() -> None:  # noqa: PLR0915 - one linear report
         ),
         "promoted_on_stars_with_tess_spoc": int(table["star_has_tess_spoc"].sum()),
         "promoted_on_stars_in_hawthorn_sample": int(table["star_in_hawthorn_sample"].sum()),
+        "report_flags": {
+            "config": cfg["flags"],
+            "note": "report columns only: not used by the search, nothing removed",
+            "promoted_for_review": {
+                "cross_product_covered": int((review["cross_product_state"] == "covered").sum()),
+                "cross_product_sign": int(review["cross_product_sign"].astype(bool).sum()),
+                "flux_background_measured": int(
+                    (review["flux_background_state"] == "measured").sum()
+                ),
+                "flux_background_flag": int(review["flux_background_flag"].astype(bool).sum()),
+                "either": int(
+                    (
+                        review["cross_product_sign"].astype(bool)
+                        | review["flux_background_flag"].astype(bool)
+                    ).sum()
+                ),
+            },
+        },
         "known_tables": novelty.attrs.get("tables", []),
         "figures": shown,
     }
@@ -327,7 +389,7 @@ def main() -> None:  # noqa: PLR0915 - one linear report
         json.dumps(counts, indent=2, default=str), encoding="utf-8"
     )
     lines = [
-        f"# Kampanya 1: ilk bakış ({counts['written_utc']})",
+        f"# {name}: ilk bakış ({counts['written_utc']})",
         "",
         f"**Etiket: {label}.** Doğrulama kapısı geçilmedi; buradaki hiçbir şey doğrulanmış bir tespit değildir, hiçbir olaya gezegen denmez, dışa aktarım ve ExoFOP kilitlidir. Periyodik uyum sonucu yoktur (b1 düzeltilmedi); hiçbir TCE'ye uyum yapılmadı.",
         "",
@@ -337,16 +399,17 @@ def main() -> None:  # noqa: PLR0915 - one linear report
         f"- 20'den fazla yükseltilmiş TCE'si olduğu için kenara ayrılan yıldız: {len(aside)} ({counts['promoted_on_set_aside_stars']} TCE).",
         f"- Bilinen nesne tablolarıyla eşleşen yıldız: {counts['promoted_stars_matching_known']}; incelemeye kalan yükseltilmiş TCE: {counts['promoted_for_review']}.",
         f"- Yenilik ekseni 3: olayı Hawthorn vd. (2024) kullanmadığı bir sektöre düşen yükseltilmiş TCE: {counts['promoted_with_event_outside_hawthorn_sectors']}; TESS-SPOC ışık eğrisi olan yıldızlardaki TCE: {counts['promoted_on_stars_with_tess_spoc']}; Hawthorn örnekleminin kapsayabildiği yıldızlardaki TCE: {counts['promoted_on_stars_in_hawthorn_sample']}.",
+        f"- Rapor bayrakları (yalnızca bu raporun sütunları; arama bunları görmez, hiçbir veri ya da TCE çıkarılmaz; düzeyler `configs/exploratory.toml [flags]`): incelemeye kalan {counts['promoted_for_review']} TCE'nin {counts['report_flags']['promoted_for_review']['cross_product_covered']} tanesinde olay ikinci bir ürünle örtülü, bunların {counts['report_flags']['promoted_for_review']['cross_product_sign']} tanesinde ikinci ürün aynı yönde sönükleşme göstermiyor (`cross_product_sign`); {counts['report_flags']['promoted_for_review']['flux_background_flag']} tanesinde akı arka planı izliyor (`flux_background_flag`); en az biri: {counts['report_flags']['promoted_for_review']['either']}.",
         "- Tablolar: `promoted_tces.csv` (her yükseltilmiş TCE, bayraklarıyla), `novelty.csv` (çapraz eşleştirme).",
         "",
         "## Yenilik sınamasını geçen ilk adaylar (ikili olaylar önce, yıldız başına bir TCE)",
         "",
-        "| # | TIC | tür | SNR | derinlik (ppt) | süre (saat) | Tmag | arka plan bayrağı | Hawthorn dışı sektör | TESS-SPOC | okuma |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| # | TIC | tür | SNR | derinlik (ppt) | süre (saat) | Tmag | arka plan bayrağı | Hawthorn dışı sektör | TESS-SPOC | ikinci ürün (sigma) | akı-arka plan r | okuma |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     lines += [
         f"| {s['rank']} | {int(s['tic_id'])} | {s['kind']} | {float(s['snr']):.1f} | {1e3 * float(s['depth']):.2f} | "
-        f"{24 * float(s['duration_days']):.1f} | {float(s['tmag']):.2f} | {bool(s['background_flag'])} | {bool(s['event_outside_hawthorn_sectors'])} | {bool(s['star_has_tess_spoc'])} |  |"
+        f"{24 * float(s['duration_days']):.1f} | {float(s['tmag']):.2f} | {bool(s['background_flag'])} | {bool(s['event_outside_hawthorn_sectors'])} | {bool(s['star_has_tess_spoc'])} | {flag_cell(s['cross_product_state'] == 'covered', s['cross_product_sigma'], s['cross_product_sign'], '.1f')} | {flag_cell(s['flux_background_state'] == 'measured', s['flux_background_correlation'], s['flux_background_flag'], '.2f')} |  |"
         for s in shown
     ]
     lines += ["", "Bilinen nesne tabloları: " + "; ".join(counts["known_tables"]) + "."]

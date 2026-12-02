@@ -26,7 +26,7 @@ def campaign_config(name: str | None = None) -> dict[str, Any]:
     ``name``, else the environment variable ``GOLGE_CAMPAIGN``, else
     ``[campaign] default``. The result holds ``campaign`` (``name`` and
     ``label``), ``field`` (the campaign's ``[fields.<name>]`` table) and the
-    shared ``targets``, ``bases`` and ``review`` tables.
+    shared ``targets``, ``bases``, ``review`` and ``flags`` tables.
 
     Raises
     ------
@@ -44,6 +44,7 @@ def campaign_config(name: str | None = None) -> dict[str, Any]:
         "targets": dict(cfg["targets"]),
         "bases": dict(cfg["bases"]),
         "review": dict(cfg["review"]),
+        "flags": {k: dict(v) for k, v in cfg["flags"].items()},
     }
 
 
@@ -240,3 +241,158 @@ def header_lookup(
 def set_aside(promoted_per_star: Mapping[int, int], max_promoted: int) -> set[int]:
     """Return the stars with more than ``max_promoted`` promoted TCEs (not reviewed one by one)."""
     return {int(t) for t, n in promoted_per_star.items() if int(n) > int(max_promoted)}
+
+
+MAD_TO_SIGMA = 1.4826
+MEDIAN_ERROR_FACTOR = 1.2533  # standard error of a median over that of a mean (normal noise)
+
+
+def cross_product_sign(
+    time: np.ndarray,
+    flux: np.ndarray,
+    t0: float,
+    duration_days: float,
+    cfg: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return whether a second product of the event's sector dims at the event.
+
+    A report flag ([flags.cross_product_sign]); the search does not see it.
+    ``time`` and ``flux`` are the unflagged cadences of the star's other
+    product in the event's sector. The dimming is the median of the cadences
+    between one and ``1 + side_durations`` durations from the event minus the
+    median of the cadences within half a duration of it, in units of its
+    error (the robust scatter of the side cadences over the number of
+    cadences in the event).
+
+    Returns ``state`` ("covered" or "not covered": fewer than ``min_points``
+    cadences in the event or beside it), ``sigma`` (the dimming in units of
+    its error; negative for a brightening) and ``flag`` (covered, and no
+    dimming of at least ``min_sigma``).
+    """
+    offset = np.abs(np.asarray(time, dtype=float) - float(t0))
+    values = np.asarray(flux, dtype=float)
+    finite = np.isfinite(values)
+    inside = finite & (offset <= 0.5 * duration_days)
+    beside = (
+        finite
+        & (offset >= duration_days)
+        & (offset <= (1.0 + float(cfg["side_durations"])) * duration_days)
+    )
+    need = int(cfg["min_points"])
+    if inside.sum() < need or beside.sum() < need:
+        return {"state": "not covered", "sigma": float("nan"), "flag": False}
+    level = float(np.median(values[beside]))
+    scatter = MAD_TO_SIGMA * float(np.median(np.abs(values[beside] - level)))
+    error = MEDIAN_ERROR_FACTOR * scatter / np.sqrt(inside.sum())
+    dimming = level - float(np.median(values[inside]))
+    sigma = dimming / error if error > 0 else float(np.sign(dimming)) * float("inf")
+    return {
+        "state": "covered",
+        "sigma": float(sigma),
+        "flag": bool(sigma < float(cfg["min_sigma"])),
+    }
+
+
+def flux_background_correlation(  # noqa: PLR0913, PLR0917 - three arrays of one product, the event and the levels
+    time: np.ndarray,
+    flux: np.ndarray,
+    background: np.ndarray,
+    t0: float,
+    duration_days: float,
+    cfg: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return the correlation of flux with background around an event, and its flag.
+
+    A report flag ([flags.flux_background_correlation]); the search does not
+    see it. ``time``, ``flux`` and ``background`` are the unflagged cadences
+    of the event's own product; the Pearson correlation is taken over the
+    cadences within ``window_durations`` durations of the event.
+
+    Returns ``state`` ("measured" or "not measured": fewer than
+    ``min_points`` cadences, or a constant or missing background),
+    ``correlation`` and ``flag`` (measured, and the absolute correlation at
+    least ``min_abs_correlation``).
+    """
+    values = np.asarray(flux, dtype=float)
+    level = np.asarray(background, dtype=float)
+    near = (
+        (
+            np.abs(np.asarray(time, dtype=float) - float(t0))
+            <= float(cfg["window_durations"]) * duration_days
+        )
+        & np.isfinite(values)
+        & np.isfinite(level)
+    )
+    missing = {"state": "not measured", "correlation": float("nan"), "flag": False}
+    if near.sum() < int(cfg["min_points"]):
+        return missing
+    if np.ptp(level[near]) == 0 or np.ptp(values[near]) == 0:
+        return missing
+    r = float(np.corrcoef(values[near], level[near])[0, 1])
+    return {
+        "state": "measured",
+        "correlation": r,
+        "flag": bool(abs(r) >= float(cfg["min_abs_correlation"])),
+    }
+
+
+def event_flags(
+    points: pd.DataFrame,
+    chosen: Mapping[int, str],
+    epochs: Sequence[float],
+    duration_days: float,
+    cfg: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Return the two report flags of a TCE from its star's fetched points.
+
+    ``points`` is the star's points table (every product), ``chosen`` the
+    product searched in each sector, ``epochs`` the TCE's event times (one
+    for a single event, two for a duo, the first for a periodic TCE). Each
+    epoch is looked up in the sector whose searched product has a cadence
+    within a duration of it. Over the epochs: ``cross_product_sign`` is set
+    when any covered epoch is flagged and ``cross_product_sigma`` is the
+    smallest dimming; ``flux_background_flag`` is set when any measured epoch
+    is flagged and ``flux_background_correlation`` is the correlation of the
+    largest absolute value. ``cross_product_state`` is "covered" or "not
+    covered", ``flux_background_state`` "measured" or "not measured".
+    """
+    clean = points[(points["quality"] == 0) & np.isfinite(points["flux_norm"])]
+    signs, correlations = [], []
+    for t0 in epochs:
+        near = clean[np.abs(clean["time_btjd"] - float(t0)) <= duration_days]
+        sectors = [int(s) for s in near["sector"].unique() if chosen.get(int(s)) is not None]
+        for sector in sectors:
+            part = clean[clean["sector"] == sector]
+            own = part[part["source_product"] == chosen[sector]]
+            other = part[part["source_product"] != chosen[sector]]
+            if len(other):
+                signs.append(
+                    cross_product_sign(
+                        other["time_btjd"].to_numpy(),
+                        other["flux_norm"].to_numpy(),
+                        float(t0),
+                        duration_days,
+                        cfg["cross_product_sign"],
+                    )
+                )
+            correlations.append(
+                flux_background_correlation(
+                    own["time_btjd"].to_numpy(),
+                    own["flux_norm"].to_numpy(),
+                    own["background"].to_numpy(),
+                    float(t0),
+                    duration_days,
+                    cfg["flux_background_correlation"],
+                )
+            )
+    covered = [r for r in signs if r["state"] == "covered"]
+    measured = [r for r in correlations if r["state"] == "measured"]
+    strongest = max(measured, key=lambda r: abs(r["correlation"]), default=None)
+    return {
+        "cross_product_state": "covered" if covered else "not covered",
+        "cross_product_sigma": min((r["sigma"] for r in covered), default=float("nan")),
+        "cross_product_sign": any(r["flag"] for r in covered),
+        "flux_background_state": "measured" if measured else "not measured",
+        "flux_background_correlation": strongest["correlation"] if strongest else float("nan"),
+        "flux_background_flag": any(r["flag"] for r in measured),
+    }
