@@ -140,3 +140,55 @@ window_durations = 1.6
 # Fewer cadences than this, or a constant or missing background: "not
 # measured", no flag (a correlation over a handful of points is noise).
 min_points = 10
+
+# First triage of the promoted TCEs (operator instruction of 2026-12-02, after
+# the two first-look reports: the SNR ranking surfaces eclipsing binaries and
+# artefacts). Like [flags], every rule is a column of the report only
+# (scripts/p3_campaign_triage.py): the search does not see it, no cadence and
+# no TCE is removed and no search threshold changes. A TCE "survives" when it
+# passes the known-object cross-match, its star is not set aside
+# ([review] max_promoted_tces) and none of the rules below or the two [flags]
+# is set. The values are first choices from the twenty figures read by hand in
+# the two campaigns, not a calibration.
+[triage.edge]
+# The event's centre lies within edge_days plus half its duration of a sector
+# start, a sector end or a data gap of the searched product's unflagged
+# cadences (an event with no cadence around it lies in a gap). 1 day: the
+# detrending window of these events is about a day, so closer to an edge the
+# trend is fitted from one side only, and the start-of-orbit ramps seen in the
+# figures last about half a day beyond the 6 h the masks already trim
+# (configs/detrend.toml edge_trim_hours). Eight of the twenty figures were
+# such events.
+edge_days = 1.0
+# A gap longer than this is an edge: the same as the masks' orbit gap
+# (configs/detrend.toml orbit_gap_days).
+gap_days = 0.5
+
+[triage.bad_flux]
+# The smallest unflagged normalised flux of the event's segment (one product,
+# one sector) is at or below this. The masks drop a segment only when more
+# than 0.5 % of its cadences have flux <= 0 (configs/detrend.toml
+# nonpositive_segment_limit); in QLP files such cadences are not numbers, so
+# that fraction is 0 and the segment is kept (campaign 2: TIC 54233891 and
+# TIC 358115075, flux down to 0.0001-0.003, 1-4 % of cadences below 0.1).
+# 0.1: a 90 % dip; an eclipse of two equal stars reaches 0.5, and the deepest
+# real event in the twenty figures reached 0.75.
+floor = 0.1
+
+[triage.depth]
+# sqrt(depth) x the TIC radius is above this many Jupiter radii: the companion
+# is stellar. The value is a lower limit of the radius (no limb darkening, no
+# dilution, full transit assumed), so the rule is conservative. 2: the largest
+# inflated giant planets are about 2 Jupiter radii (UNVERIFIED: no citation
+# checked for this number). A star without a TIC radius is not judged.
+max_radius_rjup = 2.0
+
+[triage.repeating]
+# The star's promoted TCEs hold more than this many distinct event times
+# (further apart than the longest of their durations), or one of them is
+# periodic: the events repeat, as for the eclipsing binaries promoted as duos
+# in both campaigns (eight of the twenty figures). 2: a single event has one
+# time and a duo two. It also drops a star with a real duo and an unrelated
+# third event; accepted for a first triage.
+max_distinct_events = 2
+

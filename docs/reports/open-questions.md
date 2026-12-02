@@ -347,3 +347,13 @@ Operator decision of 2026-12-02: b1 of the fold 1 post-mortem (branch `gate-fixe
 - **Open item:** the periodic fit's period. Without b1 it is 6 to 43 fit errors from the archive value on these three and T14 is 0.9 to 2.1 h long (post-mortem section b). No fix is proposed here.
 - a1 to a4 on `gate-fixes` are not affected by this decision; a4's value and a1's minimum-cases threshold wait until fold 2 is planned.
 
+## Found by the first triage of the two campaigns (2026-12-02; report level, nothing changed)
+
+Exploratory, validation incomplete. The triage is `scripts/p3_campaign_triage.py` with `configs/exploratory.toml [triage]`: report columns only.
+
+- **The non-positive-flux segment rule does not see QLP.** `configs/detrend.toml nonpositive_segment_limit` drops a segment when more than 0.5 % of its good cadences have flux <= 0. In QLP files such cadences are not numbers, so the fraction is 0 and the segment is kept: campaign 2, TIC 54233891 and TIC 358115075, flux down to 0.0001-0.003, 1-4 % of cadences below 0.1, 10-30 % not a number; both were promoted as duos with depths of 707 and 767 ppt. The report rule `[triage.bad_flux]` (minimum flux at or below 0.1) catches them. **Open:** whether the mask rule should also count non-finite or near-zero cadences; that changes the search and is the operator's decision.
+- **A sector numbered 1751.** 189 TESS-SPOC files of campaign 2 are named `...-s1751_tess_v1_lc.fits` in the official bulk-script index and cover BTJD 4055-4063 (about 4 days at 200 s). The pipeline reads them as Sector 1751 and searches them. Not examined: what these files are and whether the sector number should be mapped. No promoted TCE read by hand lies in them.
+- **Events at the same time on several stars.** Campaign 2, Sector 71, BTJD 3252.7-3253.0: three stars (TIC 63082131, 408813027, 293277688) show the same long shallow dip before a short data gap, in both products; two of the four triage survivors are these. No rule looks at coincidence in time across stars.
+- **An eclipsing binary passes the repeating-events rule** when the search promotes only two of its eclipses as singles (TIC 386838610, 13.77 d): the rule counts promoted event times, not the dips in the light curve.
+- **The edge limit (1 day) is a first choice.** It removes the one event read as worth a closer look (TIC 63015614, Sector 46, 0.98 d before the orbit gap) and 14 others that fail no other rule in campaign 2.
+

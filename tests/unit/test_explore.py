@@ -9,14 +9,19 @@ import pytest
 
 from golge.campaign.explore import (
     campaign_config,
+    companion_radius_rjup,
+    distinct_events,
     draw,
+    edge_distance,
     evaluate,
     event_flags,
+    event_triage,
     header_lookup,
     novelty_columns,
     placements,
     ring_points,
     set_aside,
+    triage_reasons,
 )
 from golge.campaign.select import SectorDates
 
@@ -275,3 +280,55 @@ def test_a_duo_is_flagged_when_either_event_is() -> None:
     assert flags["cross_product_sign"]
     assert flags["flux_background_flag"]
     assert not event_flags(points, chosen, [10.0], 0.25, cfg)["cross_product_sign"]
+
+
+def test_edge_distance_counts_sector_ends_and_gaps() -> None:
+    time = np.concatenate([np.arange(0.0, 10.0, 0.02), np.arange(12.0, 20.0, 0.02)])
+    assert edge_distance(time, 5.0, 0.5) == pytest.approx(4.98, abs=0.03)
+    assert edge_distance(time, 0.3, 0.5) == pytest.approx(0.3, abs=0.03)
+    assert edge_distance(time, 12.4, 0.5) == pytest.approx(0.4, abs=0.03)
+    assert edge_distance(time, 19.9, 0.5) == pytest.approx(0.08, abs=0.03)
+    assert edge_distance(time, 11.0, 0.5) == 0.0
+    assert edge_distance(time, 25.0, 0.5) == 0.0
+    assert edge_distance(np.array([]), 5.0, 0.5) == 0.0
+
+
+def test_triage_flags_an_event_at_an_edge_and_a_segment_whose_flux_reaches_zero() -> None:
+    cfg = campaign_config()["triage"]
+    points = _synthetic_points(spoc_dip=0.02, qlp_change=-0.02, background_rise=0.0)
+    chosen = {31: "TESS-SPOC"}
+    middle = event_triage(points, chosen, [10.0], 0.25, cfg)
+    assert not middle["triage_edge"]
+    assert not middle["triage_bad_flux"]
+    assert middle["edge_days"] == pytest.approx(10.0, abs=0.05)
+    assert event_triage(points, chosen, [0.6], 0.25, cfg)["triage_edge"]
+    assert event_triage(points, chosen, [19.5], 0.25, cfg)["triage_edge"]
+    assert event_triage(points, chosen, [10.0, 19.5], 0.25, cfg)["triage_edge"]
+    assert event_triage(points, chosen, [40.0], 0.25, cfg)["triage_edge"]
+    gap = points[(points["time_btjd"] < 9.0) | (points["time_btjd"] > 9.8)]
+    assert event_triage(gap, chosen, [10.0], 0.25, cfg)["triage_edge"]
+    # Like TIC 54233891 (labelled synthetic): the searched product's flux runs down to zero.
+    broken = points.copy()
+    ramp = (broken["source_product"] == "TESS-SPOC") & (broken["time_btjd"] > 15.0)
+    broken.loc[ramp, "flux_norm"] = np.linspace(1.0, 0.001, int(ramp.sum()))
+    assert event_triage(broken, chosen, [10.0], 0.25, cfg)["triage_bad_flux"]
+    assert not event_triage(broken, {31: "QLP"}, [10.0], 0.25, cfg)["triage_bad_flux"]
+
+
+def test_companion_radius_and_distinct_events() -> None:
+    assert companion_radius_rjup(0.01, 1.0) == pytest.approx(0.97318)
+    assert (
+        companion_radius_rjup(0.063, 1.134)
+        > campaign_config()["triage"]["depth"]["max_radius_rjup"]
+    )
+    assert np.isnan(companion_radius_rjup(0.01, float("nan")))
+    assert np.isnan(companion_radius_rjup(-0.01, 1.0))
+    assert distinct_events([10.0], 0.3) == 1
+    assert distinct_events([10.0, 710.0, 10.1, float("nan")], 0.3) == 2
+    assert distinct_events([2518.3, 2541.6, 3240.0, 2541.7], 0.3) == 3
+
+
+def test_triage_reasons_list_every_rule_that_is_set() -> None:
+    assert triage_reasons({"triage_edge": False, "set_aside": False}) == []
+    row = {"triage_edge": True, "cross_product_sign": True, "triage_stellar_depth": False}
+    assert triage_reasons(row) == ["edge", "second product shows no dimming"]

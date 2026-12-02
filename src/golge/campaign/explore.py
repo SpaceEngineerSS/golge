@@ -26,7 +26,7 @@ def campaign_config(name: str | None = None) -> dict[str, Any]:
     ``name``, else the environment variable ``GOLGE_CAMPAIGN``, else
     ``[campaign] default``. The result holds ``campaign`` (``name`` and
     ``label``), ``field`` (the campaign's ``[fields.<name>]`` table) and the
-    shared ``targets``, ``bases``, ``review`` and ``flags`` tables.
+    shared ``targets``, ``bases``, ``review``, ``flags`` and ``triage`` tables.
 
     Raises
     ------
@@ -45,6 +45,7 @@ def campaign_config(name: str | None = None) -> dict[str, Any]:
         "bases": dict(cfg["bases"]),
         "review": dict(cfg["review"]),
         "flags": {k: dict(v) for k, v in cfg["flags"].items()},
+        "triage": {k: dict(v) for k, v in cfg["triage"].items()},
     }
 
 
@@ -396,3 +397,113 @@ def event_flags(
         "flux_background_correlation": strongest["correlation"] if strongest else float("nan"),
         "flux_background_flag": any(r["flag"] for r in measured),
     }
+
+
+RSUN_IN_RJUP = 9.7318  # 695,700 km / 71,492 km (IAU 2015 nominal solar and equatorial Jovian radii)
+
+
+def edge_distance(time: np.ndarray, t0: float, gap_days: float) -> float:
+    """Return the days from an event to the nearest edge of its segment's data.
+
+    ``time`` holds the unflagged cadences of one product in one sector. An
+    edge is the first cadence, the last cadence, or either side of a gap
+    longer than ``gap_days``. An event outside the data or inside a gap is at
+    distance 0; with no cadence at all the distance is 0.
+    """
+    ordered = np.sort(np.asarray(time, dtype=float))
+    ordered = ordered[np.isfinite(ordered)]
+    if ordered.size == 0:
+        return 0.0
+    jumps = np.flatnonzero(np.diff(ordered) > gap_days)
+    starts = np.concatenate([ordered[:1], ordered[jumps + 1]])
+    ends = np.concatenate([ordered[jumps], ordered[-1:]])
+    inside = (starts <= t0) & (t0 <= ends)
+    if not inside.any():
+        return 0.0
+    return float(min(t0 - starts[inside][0], ends[inside][0] - t0))
+
+
+def event_triage(
+    points: pd.DataFrame,
+    chosen: Mapping[int, str],
+    epochs: Sequence[float],
+    duration_days: float,
+    cfg: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Return the edge and bad-flux triage columns of a TCE ([triage]; report only).
+
+    Over the TCE's epochs, each in the sector whose searched product has a
+    cadence within a day and a duration of it: ``edge_days`` is the smallest
+    distance to a sector start, a sector end or a gap, and ``triage_edge`` is
+    set when it is below ``[triage.edge] edge_days`` plus half a duration (an
+    epoch with no such sector counts as distance 0). ``min_flux`` is the
+    smallest unflagged normalised flux of those segments and
+    ``triage_bad_flux`` is set when it is at or below ``[triage.bad_flux]
+    floor``.
+    """
+    clean = points[(points["quality"] == 0) & np.isfinite(points["flux_norm"])]
+    reach = 1.0 + duration_days
+    distances, minima = [], []
+    for t0 in epochs:
+        near = clean[np.abs(clean["time_btjd"] - float(t0)) <= reach]
+        sectors = [
+            int(s)
+            for s in near["sector"].unique()
+            if chosen.get(int(s)) is not None
+            and (near.loc[near["sector"] == s, "source_product"] == chosen[int(s)]).any()
+        ]
+        if not sectors:
+            distances.append(0.0)
+        for sector in sectors:
+            own = clean[(clean["sector"] == sector) & (clean["source_product"] == chosen[sector])]
+            distances.append(
+                edge_distance(
+                    own["time_btjd"].to_numpy(), float(t0), float(cfg["edge"]["gap_days"])
+                )
+            )
+            minima.append(float(own["flux_norm"].min()))
+    edge = min(distances, default=0.0)
+    lowest = min(minima, default=float("nan"))
+    return {
+        "edge_days": edge,
+        "triage_edge": bool(edge < float(cfg["edge"]["edge_days"]) + 0.5 * duration_days),
+        "min_flux": lowest,
+        "triage_bad_flux": bool(lowest <= float(cfg["bad_flux"]["floor"])),
+    }
+
+
+def companion_radius_rjup(depth: float, radius_rsun: float) -> float:
+    """Return sqrt(depth) x stellar radius in Jupiter radii (NaN when either is missing).
+
+    A lower limit for a real transit or eclipse: no limb darkening, no
+    dilution, a dark companion and a full (not grazing) event are assumed.
+    """
+    if not (np.isfinite(depth) and np.isfinite(radius_rsun)) or depth <= 0 or radius_rsun <= 0:
+        return float("nan")
+    return float(np.sqrt(depth) * radius_rsun * RSUN_IN_RJUP)
+
+
+def distinct_events(epochs: Sequence[float], separation_days: float) -> int:
+    """Return the number of event times further than ``separation_days`` from one another."""
+    count, last = 0, -np.inf
+    for t0 in sorted(float(t) for t in epochs if np.isfinite(t)):
+        if t0 - last > separation_days:
+            count += 1
+        last = t0
+    return count
+
+
+TRIAGE_REASONS = (
+    ("set_aside", "many TCEs"),
+    ("triage_repeating", "repeating events"),
+    ("triage_bad_flux", "bad flux"),
+    ("triage_edge", "edge"),
+    ("triage_stellar_depth", "stellar depth"),
+    ("cross_product_sign", "second product shows no dimming"),
+    ("flux_background_flag", "flux follows background"),
+)
+
+
+def triage_reasons(row: Mapping[str, Any]) -> list[str]:
+    """Return the triage rules a TCE's report row fails, in the order of TRIAGE_REASONS."""
+    return [text for column, text in TRIAGE_REASONS if bool(row.get(column, False))]
