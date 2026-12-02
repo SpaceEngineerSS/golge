@@ -215,3 +215,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - **Fold 1 chain** (`0061139`, search only, night mode) in `gate-bases`: 2 of the 7 pending CCD-sectors decided, both with a basis (`s0063_c4_3` in 2,040 s, `s0094_c4_4` in 2,512 s); the third is being built. 12 of 17 in all. At this rate the bases end about 04:30Z. No fold 1 star searched.
   - **Watcher** alive and waiting (hourly lines at 00:03Z and 01:03Z); nothing claimed.
   - The supervision timer ran through the period. No failure, no restart. 3.5–7.7 GB free memory.
+- 2026-12-02T03:12Z Period 01:15Z–03:12Z; readings at 01:42Z, 02:11Z, 02:40Z and 03:09Z.
+  - **Fold 1 chain** in `gate-bases`: 3 of 7 decided (`s0097_c3_3` with a basis at about 01:37Z); 13 of 17 in all. The fourth is slow: **MAST queries time out** ("Timeout limit of 600 exceeded"), 19 times between 00:45Z and 03:02Z, at most a third attempt; each was retried by the step itself. A network condition, nothing to fix; the step is alive. The bases will end later than 04:30Z. No fold 1 star searched.
+  - **Watcher** alive and waiting (hourly lines to 03:03Z); nothing claimed.
+  - The supervision timer ran through the period. No failure, no restart. 5.1–8.7 GB free memory.
