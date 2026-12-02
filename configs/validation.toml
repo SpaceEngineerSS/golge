@@ -86,6 +86,17 @@ epoch_min_coverage = 0.7
 # transit: the biweight window cap (configs/detrend.toml [window] cap_days),
 # the scale over which the search's detrended noise is set.
 noise_window_days = 3.4
+# Calibration of the expected SNR (proposal a4 of the fold 1 post-mortem,
+# docs/reports/p3-gate-fold1-postmortem.md, section 2): the expected SNR is
+# multiplied by this factor before it is compared with the threshold. 1.0 is
+# the pre-registered rule (no calibration). On fold 1 the search found 0.69
+# of the expected SNR in the median over 581 epochs, but that number is
+# in-sample (measured on the fold it would correct) and must not be adopted.
+# A value other than 1.0 has to be measured on the injections (synthetic,
+# independent of the gate folds: found over expected SNR of injected events)
+# and is the operator's decision, made before the fold it is applied to is
+# evaluated.
+snr_calibration = 1.0
 
 [bases]
 # Cotrending bases for the gate and injection stars: option (b) (operator

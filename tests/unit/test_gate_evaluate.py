@@ -52,8 +52,13 @@ def test_promotion_threshold_follows_the_two_tier_rule() -> None:
 
 
 def test_expected_snr_scales_with_root_points() -> None:
-    one = evaluate.expected_snr(1e-3, 0.25, 1e-3, 600.0)
+    one = evaluate.expected_snr(1e-3, 0.25, 1e-3, 600.0, 1.0)
     assert one == pytest.approx(6.0)
+
+
+def test_the_snr_calibration_scales_the_expected_snr_and_defaults_to_none() -> None:
+    assert EXPECTED["snr_calibration"] == 1.0  # the pre-registered rule
+    assert evaluate.expected_snr(1e-3, 0.25, 1e-3, 600.0, 0.5) == pytest.approx(3.0)
 
 
 def _tces() -> pd.DataFrame:

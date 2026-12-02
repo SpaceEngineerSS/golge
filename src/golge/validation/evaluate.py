@@ -92,10 +92,16 @@ def promotion_threshold(
     return float(search_cfg["duo"]["snr_threshold"][product])
 
 
-def expected_snr(depth: float, duration_days: float, sigma: float, cadence_s: float) -> float:
-    """Return depth / sigma x sqrt(points in transit)."""
+def expected_snr(
+    depth: float, duration_days: float, sigma: float, cadence_s: float, calibration: float
+) -> float:
+    """Return calibration x depth / sigma x sqrt(points in transit).
+
+    ``calibration`` is ``[expected_snr] snr_calibration`` (1.0: none), the
+    ratio of the SNR the search finds to this estimate.
+    """
     n_points = duration_days * SECONDS_PER_DAY / cadence_s
-    return float(depth / sigma * np.sqrt(max(n_points, 0.0)))
+    return float(calibration * depth / sigma * np.sqrt(max(n_points, 0.0)))
 
 
 def match(

@@ -76,7 +76,13 @@ def object_row(
     if finite and np.isfinite(float(obj["depth"])) and np.isfinite(duration):
         sigma = float(np.median([s for s, _ in finite]))
         cadence = float(np.median([c for _, c in finite]))
-        snr = evaluate.expected_snr(float(obj["depth"]), duration, sigma, cadence)
+        snr = evaluate.expected_snr(
+            float(obj["depth"]),
+            duration,
+            sigma,
+            cadence,
+            float(expected_cfg["snr_calibration"]),
+        )
     threshold = (
         evaluate.promotion_threshold(
             product,
@@ -108,6 +114,7 @@ def object_row(
         "product": product,
         "qlp_category": category,
         "expected_snr": snr,
+        "snr_calibration": float(expected_cfg["snr_calibration"]),
         "threshold": threshold,
         "expected_detectable": detectable,
         "recovered": matched is not None,

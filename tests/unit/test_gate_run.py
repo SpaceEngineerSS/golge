@@ -79,6 +79,23 @@ def test_object_row_counts_matches_and_containment() -> None:
     assert matched["tce_id"] == "t1"
 
 
+def test_the_snr_calibration_applies_before_the_detectability_cut() -> None:
+    plain, _ = gate_run.object_row(
+        _obj(), _lc(depth=0.004), _duo_tce(), {"uncotrended_sectors": []}, (SEARCH, VALIDATION)
+    )
+    scaled_cfg = {
+        **VALIDATION,
+        "expected_snr": {**VALIDATION["expected_snr"], "snr_calibration": 0.5},
+    }
+    scaled, _ = gate_run.object_row(
+        _obj(), _lc(depth=0.004), _duo_tce(), {"uncotrended_sectors": []}, (SEARCH, scaled_cfg)
+    )
+    assert plain["snr_calibration"] == 1.0
+    assert scaled["expected_snr"] == pytest.approx(0.5 * plain["expected_snr"])
+    assert plain["expected_detectable"]  # about 24 >= 15.4
+    assert not scaled["expected_detectable"]  # about 12 < 15.4
+
+
 def test_uncotrended_sectors_raise_the_expected_threshold() -> None:
     row, _ = gate_run.object_row(
         _obj(),
