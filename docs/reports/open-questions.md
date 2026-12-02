@@ -298,3 +298,15 @@ Two consequences, for the record:
 
 1. **Fold 0's search outputs for these 38 stars are replaced** by the fold 1 search (one search directory per campaign; the search configuration has changed since fold 0). Fold 0 is sealed and is not evaluated again, so nothing reads them; copies of the 228 files were kept, unread, in `<gate>/stages/fold0_inputs/search_observed_of_stars_also_in_fold1/` before the first fold 1 search.
 2. **Fold 1 is not fully unseen at the star level.** The light curves of these 38 stars were searched, and some of their fold 0 objects fitted, during the fold 0 attempt and the fitter development on fold 0 inputs. No fold 1 object's result was read then. Whether the fold 1 statistics should also be reported without these 38 stars is the operator's decision; the report states the count.
+
+**Decided 2026-12-02 (operator), on the 38 shared stars:** the fold 1 gate is computed on all objects (primary) and without the 43 objects on the 38 shared host stars (clean subset); it passes only if both pass, and is "inconclusive" if they differ. Only the report step changes (ADR 0001, "host stars shared between folds"). The saved fold 0 copies stay unread.
+
+## Open item: fold 2 and any future split must be grouped by host star (2026-12-02)
+
+The folds were split by object. 43 fold 1 objects sit on 38 host stars that are also in fold 0. Before fold 2 is used, or any new split is drawn:
+
+1. Count the fold 2 objects whose host star is in fold 0 or fold 1 (from the frozen fold files; no result needed).
+2. Decide how fold 2 is used: only its clean subset, or the same double computation as fold 1.
+3. Any new split is drawn by host star, so that no star is in two folds; the rule goes into the ADR before the split is drawn.
+
+Not done now: the freeze stands, and fold 2 is untouched.

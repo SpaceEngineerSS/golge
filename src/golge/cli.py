@@ -3114,6 +3114,39 @@ def _gate_state(root: Path, jobs: list[dict[str, Any]], fold: int) -> dict[str, 
     )
 
 
+def _joint_gate_verdict(
+    result: dict[str, Any],
+    table: pd.DataFrame,
+    shared: list[bool],
+    fits: tuple[dict[int, dict[str, float]], list[tuple[int, str]]],
+) -> None:
+    """Add the clean-subset gate and set the joint verdict (operator rule of 2026-12-02).
+
+    ``shared``: per object of the fold, whether its host star was also in an
+    earlier fold (the folds were split by object, not by host star). The
+    primary computation is on all objects, as frozen; the clean subset leaves
+    the shared hosts' objects out. The gate passes only if both pass; when
+    the two differ the verdict is "inconclusive". Both are written.
+    """
+    from golge.validation import gate  # noqa: PLC0415
+    from golge.validation.gate_run import joint_verdict, subset_gate  # noqa: PLC0415
+
+    if len(shared) != len(table):
+        msg = f"{len(table)} objects in the sealed table, {len(shared)} in the frozen fold"
+        raise typer.BadParameter(msg)
+    cfg = load_config("validation")["gate"]
+    z_by_object, fit_status = fits
+    clean = subset_gate(table, z_by_object, fit_status, [not s for s in shared], cfg)
+    result["primary_verdict"] = gate.verdict(result)
+    result["primary_passed"] = result["primary_verdict"] == "passed"
+    result["clean_subset_without_hosts_of_earlier_folds"] = {
+        "excluded_objects": int(sum(shared)),
+        **clean,
+    }
+    result["verdict"] = joint_verdict(result["primary_verdict"], clean["verdict"])
+    result["passed"] = result["verdict"] == "passed"
+
+
 @app.command("gate-report")
 @locked(_gate_root)
 def gate_report_command(
@@ -3131,6 +3164,7 @@ def gate_report_command(
 
     root = _gate_root()
     rows = _frozen_fold(fold)
+    earlier = {int(t) for f in range(fold) for t in _frozen_fold(f)["tic_id"]}
     jobs, _ = _validation_jobs(root)
     current = _gate_state(root, jobs, fold)
     attempt = _gate_attempt(root, fold, current)
@@ -3150,19 +3184,19 @@ def gate_report_command(
         cfg["gate"],
     )
     result["split_by_qlp_cotrending_information_only"] = split_gate(table, z_by_object, cfg["gate"])
+    fit_status = [
+        (
+            int(str(j["variant"]).split("-")[1]),
+            str(json.loads(Path(j["fit_path"]).read_text(encoding="utf-8"))["status"]),
+        )
+        for j in fit_jobs
+    ]
     result["convergence"] = gate.convergence(
-        [
-            (
-                str(table.iloc[int(str(j["variant"]).split("-")[1])]["qlp_category"]),
-                str(json.loads(Path(j["fit_path"]).read_text(encoding="utf-8"))["status"]),
-            )
-            for j in fit_jobs
-        ],
-        cfg["gate"],
+        [(str(table.iloc[i]["qlp_category"]), status) for i, status in fit_status], cfg["gate"]
     )
-    result["verdict"] = gate.verdict(result)
-    if result["verdict"] == "inconclusive":
-        result["passed"] = False
+    _joint_gate_verdict(
+        result, table, [int(t) in earlier for t in rows["tic_id"]], (z_by_object, fit_status)
+    )
     complete = json.loads(
         (sealed.sealed_dir(root, fold, attempt) / sealed.COMPLETE).read_text(encoding="utf-8")
     )

@@ -282,20 +282,70 @@ def split_gate(
     verdict comes from the whole fold only.
     """
     rows = rows.reset_index(drop=True)
-    out = {}
-    for category, group in rows.groupby("qlp_category", sort=True):
-        detectable = group[group["expected_detectable"].astype(bool)]
-        fitted = [z_by_object[int(i)] for i in group.index if int(i) in z_by_object]
-        z = {p: pd.Series([f[p] for f in fitted if p in f], dtype=float) for p in cfg["parameters"]}
-        duo = group[group["duo_case"].astype(bool)]
-        out[str(category)] = {
-            "n_objects": len(group),
-            "n_fitted": len(fitted),
-            **gate.evaluate(
-                list(detectable["recovered"].astype(bool)),
-                z,
-                list(duo["duo_contained"].astype(bool)),
-                cfg,
-            ),
-        }
-    return out
+    return {
+        str(category): _statistics(group, z_by_object, cfg)
+        for category, group in rows.groupby("qlp_category", sort=True)
+    }
+
+
+def _statistics(
+    group: pd.DataFrame, z_by_object: Mapping[int, Mapping[str, float]], cfg: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Return every gate statistic of some objects; the index is the row position."""
+    detectable = group[group["expected_detectable"].astype(bool)]
+    fitted = [z_by_object[int(i)] for i in group.index if int(i) in z_by_object]
+    z = {p: pd.Series([f[p] for f in fitted if p in f], dtype=float) for p in cfg["parameters"]}
+    duo = group[group["duo_case"].astype(bool)]
+    return {
+        "n_objects": len(group),
+        "n_fitted": len(fitted),
+        **gate.evaluate(
+            list(detectable["recovered"].astype(bool)),
+            z,
+            list(duo["duo_contained"].astype(bool)),
+            cfg,
+        ),
+    }
+
+
+def subset_gate(
+    rows: pd.DataFrame,
+    z_by_object: Mapping[int, Mapping[str, float]],
+    fit_status: Sequence[tuple[int, str]],
+    keep: Sequence[bool],
+    cfg: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return the whole gate evaluated on the objects with ``keep`` true.
+
+    ``rows``: the object table; ``z_by_object``: the z-scores of each fitted
+    object by its row position; ``fit_status``: (row position, status) per fit
+    job. The statistics, their split by QLP category, the convergence count
+    and the verdict are those of ``gate-report`` for the whole fold, computed
+    with the same functions on the kept objects only.
+    """
+    rows = rows.reset_index(drop=True)
+    kept = rows[np.asarray(keep, dtype=bool)]
+    result = _statistics(kept, z_by_object, cfg)
+    result["split_by_qlp_cotrending_information_only"] = {
+        str(category): _statistics(group, z_by_object, cfg)
+        for category, group in kept.groupby("qlp_category", sort=True)
+    }
+    positions = {int(i) for i in kept.index}
+    result["convergence"] = gate.convergence(
+        [(str(rows.loc[i, "qlp_category"]), s) for i, s in fit_status if int(i) in positions], cfg
+    )
+    result["verdict"] = gate.verdict(result)
+    if result["verdict"] == "inconclusive":
+        result["passed"] = False
+    return result
+
+
+def joint_verdict(primary: str, clean: str) -> str:
+    """Return the verdict of the gate from its two computations.
+
+    ``primary``: all the fold's objects; ``clean``: without the objects whose
+    host star was also in an earlier fold. The gate passes only if both pass;
+    it fails if both fail; when the two differ, or either is inconclusive,
+    the verdict is "inconclusive" (operator rule of 2026-12-02, ADR 0001).
+    """
+    return primary if primary == clean else "inconclusive"

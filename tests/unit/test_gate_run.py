@@ -153,3 +153,71 @@ def test_split_gate_gives_every_statistic_per_category() -> None:
     assert split["QLP cotrended"]["coverage"][parameter]["mean_z"] == -3.0
     assert split["QLP mixed"]["detection"]["n"] == 0
     assert split["QLP mixed"]["coverage"][parameter]["n"] == 0
+
+
+def _gate_rows() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "qlp_category": ["no QLP", "no QLP", "QLP cotrended", "QLP mixed"],
+            "expected_detectable": [True, True, True, False],
+            "recovered": [True, False, True, False],
+            "duo_case": [False, True, True, False],
+            "duo_contained": [False, True, False, False],
+        }
+    )
+
+
+def test_subset_gate_leaves_the_excluded_objects_out_of_every_statistic() -> None:
+    cfg = VALIDATION["gate"]
+    parameter = next(iter(cfg["parameters"]))
+    z = {0: {parameter: 0.5}, 2: {parameter: -3.0}}
+    status = [(0, "fitted"), (1, "not converged"), (2, "fitted")]
+    clean = gate_run.subset_gate(_gate_rows(), z, status, [True, False, True, True], cfg)
+    assert clean["n_objects"] == 3
+    assert clean["n_fitted"] == 2
+    assert clean["detection"]["n"] == 2
+    assert clean["detection"]["fraction"] == 1.0
+    assert clean["duo_containment"]["n"] == 1
+    assert clean["convergence"]["fit_jobs"] == 2
+    assert clean["convergence"]["not_converged"] == 0
+    assert set(clean["split_by_qlp_cotrending_information_only"]) == {
+        "no QLP",
+        "QLP cotrended",
+        "QLP mixed",
+    }
+    assert clean["split_by_qlp_cotrending_information_only"]["no QLP"]["n_objects"] == 1
+    assert clean["verdict"] in {"passed", "failed", "inconclusive"}
+
+
+def test_subset_gate_of_every_object_is_the_whole_gate() -> None:
+    cfg = VALIDATION["gate"]
+    parameter = next(iter(cfg["parameters"]))
+    rows = _gate_rows()
+    z = {0: {parameter: 0.5}, 2: {parameter: -3.0}}
+    whole = gate_run.subset_gate(rows, z, [(0, "fitted"), (2, "fitted")], [True] * 4, cfg)
+    detectable = rows[rows["expected_detectable"]]
+    direct = gate.evaluate(
+        list(detectable["recovered"]),
+        {
+            p: pd.Series([v[p] for v in z.values() if p in v], dtype=float)
+            for p in cfg["parameters"]
+        },
+        list(rows[rows["duo_case"]]["duo_contained"]),
+        cfg,
+    )
+    assert whole["detection"] == direct["detection"]
+    assert whole["duo_containment"] == direct["duo_containment"]
+    assert whole["coverage"][parameter]["n"] == direct["coverage"][parameter]["n"]
+    assert whole["passed"] == direct["passed"]
+    # Compared as text: empty categories hold NaN, which never equals itself.
+    split = gate_run.split_gate(rows, z, cfg)
+    assert str(whole["split_by_qlp_cotrending_information_only"]) == str(split)
+
+
+def test_the_gate_passes_only_if_both_computations_pass() -> None:
+    assert gate_run.joint_verdict("passed", "passed") == "passed"
+    assert gate_run.joint_verdict("failed", "failed") == "failed"
+    assert gate_run.joint_verdict("passed", "failed") == "inconclusive"
+    assert gate_run.joint_verdict("failed", "passed") == "inconclusive"
+    assert gate_run.joint_verdict("passed", "inconclusive") == "inconclusive"
+    assert gate_run.joint_verdict("inconclusive", "inconclusive") == "inconclusive"
