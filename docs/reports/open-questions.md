@@ -318,3 +318,12 @@ Found while measuring the fetch time. `gate-fetch` keeps the TGLC target-list ch
 - **Effect on the fold 1 result: not examined.** TGLC is used only in a sector with neither a TESS-SPOC nor a QLP light curve (`[stitch] priority`), so the stars affected are those with such sectors between 12 and 55. A missing sector can remove a transit, so this is a possible contributor to the fold 1 misses and to the duo cases; how many objects it touches has not been counted.
 - **Required before fold 2:** the two files must be keyed by the star list they were made for (or removed by `gate-prepare`), and a fetch must refuse a lookup that does not cover its stars. Fold 2 is untouched.
 - The exploratory campaign does not fetch TGLC (Tmag 10-13.5 stars have QLP), so it is not affected.
+
+## A background artefact promoted as a single event (found 2026-12-02; nothing changed)
+
+Campaign 1 (exploratory, validation incomplete), TIC 168702787, Sector 31, BTJD 2151.05: a promoted single TCE (SNR 40.6, TESS-SPOC) that the follow-up shows is not a dimming of the star. The QLP light curve of the same sector brightens by 1.7 % at the same time, and the TESS-SPOC flux mirrors the product's own background, which rises by 5 % (correlation -0.97 within 0.4 d). Numbers and figure: `<data>/previews/campaign-1/followup/`.
+
+- The background flag (`configs/search.toml [background_flag]`) was not set for this TCE: a 5 % rise is below its excursion rule.
+- Two checks would have caught it and are not in the pipeline: the sign and depth of the event in the star's other product of the same sector (2,333 of campaign 2's 11,456 files are TESS-SPOC next to QLP), and the correlation of flux with background over the event.
+- **Open for the operator:** whether either becomes a vetting flag (P4), and with what threshold. One case is not a calibration; nothing is changed now.
+
