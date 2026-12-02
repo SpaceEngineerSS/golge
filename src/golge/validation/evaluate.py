@@ -145,6 +145,31 @@ def match(
     return best
 
 
+def match_duo(
+    epochs: Sequence[float], tces: pd.DataFrame, duration_days: float, fraction: float
+) -> dict[str, Any] | None:
+    """Return the promoted duo TCE whose two events fall on the two covered epochs, if any.
+
+    Each event must lie within ``fraction`` of the duration of a different
+    epoch (the same tolerance as ``match``); among several such TCEs, the one
+    whose larger offset is smallest. None unless exactly two epochs are given.
+    """
+    if tces.empty or len(epochs) != 2:  # noqa: PLR2004 - a duo has two epochs
+        return None
+    first, last = sorted(float(e) for e in epochs)
+    promoted = tces[tces["promotion"].astype(str).str.contains("promoted")]
+    best, gap = None, fraction * duration_days
+    for row in promoted.to_dict("records"):
+        second = row.get("t0_2_btjd")
+        if str(row["kind"]) != "duo" or second is None or not np.isfinite(float(second)):
+            continue
+        early, late = sorted((float(row["t0_btjd"]), float(second)))
+        offset = max(abs(early - first), abs(late - last))
+        if offset < gap:
+            best, gap = {str(k): v for k, v in row.items()}, offset
+    return best
+
+
 def propagated_t0(row: Mapping[str, Any], near: float) -> tuple[float, float]:
     """Return the literature mid-time nearest ``near`` and its propagated uncertainty."""
     t0, period = float(row["t0_btjd"]), float(row["period_days"])

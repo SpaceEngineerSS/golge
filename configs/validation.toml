@@ -310,6 +310,15 @@ parameters = ["period_days", "t0_btjd", "radius_ratio", "duration_days"]
 # (published) duration from a covered predicted transit: the injection
 # recovery rule ([injection] match_duration_fraction).
 match_duration_fraction = 0.5
+# Duo matching (proposal a2 of the fold 1 post-mortem, section 1, TOI-4600 c).
+# false is the pre-registered rule: the promoted TCE with the event nearest a
+# covered epoch, of any kind, so a single TCE of one event of a promoted duo
+# can be taken instead of the duo and the case scored as not contained.
+# true: a duo test case first takes a promoted duo TCE whose two events lie,
+# within match_duration_fraction, on its two covered epochs
+# (golge.validation.evaluate.match_duo); the nearest-event rule applies only
+# when there is none. The choice is the operator's.
+duo_match_prefers_pair = true
 # A duo test case is contained when a surviving alias of its matched duo TCE
 # lies within this relative distance of the literature period: the
 # benchmark's period tolerance (configs/search.toml [benchmark]); adjacent

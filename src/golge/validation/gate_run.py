@@ -107,6 +107,24 @@ def duo_rows(group: pd.DataFrame, cfg: Mapping[str, Any]) -> pd.DataFrame:
     return duo[duo["duo_recoverable"].astype(bool)]
 
 
+def match_object(
+    obj: Mapping[str, Any], epochs: Sequence[float], tces: pd.DataFrame, cfg: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """Return the promoted TCE that recovers an object, if any (``cfg``: ``[gate]``).
+
+    With ``duo_match_prefers_pair``, a duo test case takes a promoted duo TCE
+    whose two events fall on its two covered epochs (``match_duo``) before
+    the nearest event of any kind (``match``).
+    """
+    duration = float(obj["duration_hours"]) / HOURS_PER_DAY
+    fraction = float(cfg["match_duration_fraction"])
+    if obj.get("duo_case") and bool(cfg["duo_match_prefers_pair"]):
+        pair = evaluate.match_duo(epochs, tces, duration, fraction)
+        if pair is not None:
+            return pair
+    return evaluate.match(epochs, tces, duration, fraction)
+
+
 def object_row(
     obj: Mapping[str, Any],
     lc: StarLightCurve,
@@ -164,7 +182,7 @@ def object_row(
     recoverable = bool(
         obj.get("duo_case") and len(epochs) == 2 and len(set(seasons)) == 2 and all(each)  # noqa: PLR2004 - a duo has two epochs
     )
-    matched = evaluate.match(epochs, tces, duration, float(gate_cfg["match_duration_fraction"]))
+    matched = match_object(obj, epochs, tces, gate_cfg)
     contained = bool(
         obj.get("duo_case")
         and matched is not None

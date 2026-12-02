@@ -6,7 +6,7 @@ import pytest
 
 from golge.config import load_config
 from golge.search.stitch import StarLightCurve
-from golge.validation import gate, gate_run
+from golge.validation import evaluate, gate, gate_run
 
 SEARCH = load_config("search")
 VALIDATION = load_config("validation")
@@ -109,6 +109,60 @@ def test_a_duo_case_counts_only_with_two_detectable_epochs_in_two_seasons() -> N
         _obj(duo_case=False), _lc(depth=0.004), _duo_tce(), summary, (SEARCH, VALIDATION)
     )
     assert not flagless["duo_recoverable"]
+
+
+def _duo_and_single_tces() -> pd.DataFrame:
+    """A promoted duo and a promoted single on its first event, a hair nearer (TOI-4600 c)."""
+    single = {
+        "tce_id": "s1",
+        "kind": "single",
+        "t0_btjd": 10.0,
+        "t0_2_btjd": None,
+        "promotion": "single, promoted",
+        "aliases": None,
+    }
+    duo = {
+        "tce_id": "d1",
+        "kind": "duo",
+        "t0_btjd": 10.02,
+        "t0_2_btjd": 740.02,
+        "promotion": "duo, promoted",
+        "aliases": [{"period_days": 730.0, "pruned": False}],
+    }
+    return pd.DataFrame([single, duo])
+
+
+def test_a_duo_case_prefers_a_promoted_duo_on_both_epochs_to_a_nearer_single() -> None:
+    summary = {"uncotrended_sectors": []}
+    tces = _duo_and_single_tces()
+    row, matched = gate_run.object_row(
+        _obj(), _lc(depth=0.004), tces, summary, (SEARCH, VALIDATION)
+    )
+    assert VALIDATION["gate"]["duo_match_prefers_pair"] is True
+    assert matched is not None
+    assert row["matched_tce"] == "d1"
+    assert row["duo_contained"]
+    old_cfg = {**VALIDATION, "gate": {**VALIDATION["gate"], "duo_match_prefers_pair": False}}
+    old, _ = gate_run.object_row(_obj(), _lc(depth=0.004), tces, summary, (SEARCH, old_cfg))
+    assert old["matched_tce"] == "s1"  # the pre-registered nearest-event rule
+    assert not old["duo_contained"]
+    # Not a duo case: the nearest-event rule applies as before.
+    plain, _ = gate_run.object_row(
+        _obj(duo_case=False), _lc(depth=0.004), tces, summary, (SEARCH, VALIDATION)
+    )
+    assert plain["matched_tce"] == "s1"
+
+
+def test_match_duo_needs_one_event_on_each_covered_epoch() -> None:
+    tces = _duo_and_single_tces()
+    pair = evaluate.match_duo([10.0, 740.0], tces, 0.25, 0.5)
+    assert pair is not None
+    assert pair["tce_id"] == "d1"
+    assert evaluate.match_duo([10.0, 900.0], tces, 0.25, 0.5) is None  # second event off
+    assert evaluate.match_duo([10.0], tces, 0.25, 0.5) is None
+    assert evaluate.match_duo([10.0, 740.0], tces.iloc[:1], 0.25, 0.5) is None  # no duo TCE
+    unpromoted = tces.assign(promotion="duo, QLP, FAR target not met")
+    assert evaluate.match_duo([10.0, 740.0], unpromoted, 0.25, 0.5) is None
 
 
 def _duo_table() -> pd.DataFrame:
