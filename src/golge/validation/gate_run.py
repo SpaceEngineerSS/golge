@@ -122,7 +122,32 @@ def match_object(
         pair = evaluate.match_duo(epochs, tces, duration, fraction)
         if pair is not None:
             return pair
-    return evaluate.match(epochs, tces, duration, fraction)
+    return evaluate.match(epochs, tces, duration, fraction, periodic_rule(obj, cfg))
+
+
+def matched_ratio(
+    obj: Mapping[str, Any], matched: Mapping[str, Any] | None, cfg: Mapping[str, Any]
+) -> str | None:
+    """Return a matched periodic TCE's period over the archive period as "n/d", else None.
+
+    Any ratio other than "1/1" records the match as a period alias.
+    """
+    rule = periodic_rule(obj, cfg)
+    if matched is None or rule is None or str(matched["kind"]) != "periodic":
+        return None
+    ratio = evaluate.period_ratio(float(matched["period_days"]), rule)
+    return None if ratio is None else f"{ratio[0]}/{ratio[1]}"
+
+
+def periodic_rule(obj: Mapping[str, Any], cfg: Mapping[str, Any]) -> evaluate.PeriodRule | None:
+    """Return the period rule for matching periodic TCEs, or None when it is switched off."""
+    if not bool(cfg["periodic_match_by_period"]):
+        return None
+    return evaluate.PeriodRule(
+        archive_period_days=float(obj["period_days"]),
+        ratios=tuple((int(n), int(d)) for n, d in cfg["periodic_period_ratios"]),
+        rel_tolerance=float(cfg["periodic_period_rel_tolerance"]),
+    )
 
 
 def object_row(
@@ -210,6 +235,7 @@ def object_row(
         "recovered": matched is not None,
         "matched_tce": None if matched is None else str(matched.get("tce_id")),
         "matched_kind": None if matched is None else str(matched["kind"]),
+        "matched_period_ratio": matched_ratio(obj, matched, gate_cfg),
         "duo_contained": contained,
     }
     return row, matched

@@ -165,6 +165,18 @@ def test_match_duo_needs_one_event_on_each_covered_epoch() -> None:
     assert evaluate.match_duo([10.0, 740.0], unpromoted, 0.25, 0.5) is None
 
 
+def test_a_periodic_match_records_its_period_ratio_as_an_alias() -> None:
+    cfg = VALIDATION["gate"]
+    obj = _obj(period_days=82.8191)  # TOI-4504 c's archive period; the TCE is synthetic
+    alias = {"kind": "periodic", "period_days": 124.0112}  # ratio 1.497, as found on fold 1
+    assert gate_run.matched_ratio(obj, alias, cfg) == "3/2"
+    assert gate_run.matched_ratio(obj, {**alias, "period_days": 82.82}, cfg) == "1/1"
+    assert gate_run.matched_ratio(obj, {"kind": "duo"}, cfg) is None
+    off = {**cfg, "periodic_match_by_period": False}
+    assert gate_run.periodic_rule(obj, off) is None
+    assert gate_run.matched_ratio(obj, alias, off) is None
+
+
 def _duo_table() -> pd.DataFrame:
     return pd.DataFrame(
         {

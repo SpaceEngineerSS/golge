@@ -14,6 +14,7 @@ Per gate object, from its published ephemeris and our light curve:
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -122,14 +123,43 @@ def expected_snr(
     return float(calibration * depth / sigma * np.sqrt(max(n_points, 0.0)))
 
 
+@dataclass(frozen=True, slots=True)
+class PeriodRule:
+    """How a periodic TCE's period must relate to the archive period to match (``[gate]``)."""
+
+    archive_period_days: float
+    ratios: tuple[tuple[int, int], ...]
+    rel_tolerance: float
+
+
+def period_ratio(tce_period_days: float, rule: PeriodRule) -> tuple[int, int] | None:
+    """Return the first allowed ratio (TCE period / archive period) matched, or None."""
+    for num, den in rule.ratios:
+        target = rule.archive_period_days * num / den
+        if abs(tce_period_days - target) <= rule.rel_tolerance * target:
+            return num, den
+    return None
+
+
 def match(
-    epochs: Sequence[float], tces: pd.DataFrame, duration_days: float, fraction: float
+    epochs: Sequence[float],
+    tces: pd.DataFrame,
+    duration_days: float,
+    fraction: float,
+    periodic: PeriodRule | None = None,
 ) -> dict[str, Any] | None:
-    """Return the promoted TCE with an event closest to a covered epoch, within the tolerance."""
+    """Return the promoted TCE with an event closest to a covered epoch, within the tolerance.
+
+    ``periodic``: a periodic TCE matches only if its period is an allowed
+    ratio of the archive period (``period_ratio``) and its events fall on at
+    least two covered epochs, or on the one there is. None keeps the rule
+    fixed before the gate search: any of its events near any covered epoch.
+    """
     if tces.empty or not epochs:
         return None
     promoted = tces[tces["promotion"].astype(str).str.contains("promoted")]
-    best, gap = None, fraction * duration_days
+    tolerance = fraction * duration_days
+    best, gap = None, tolerance
     for row in promoted.to_dict("records"):
         events = [float(row["t0_btjd"])]
         second = row.get("t0_2_btjd")
@@ -138,6 +168,12 @@ def match(
         if str(row["kind"]) == "periodic":
             period = float(row["period_days"])
             events = [float(row["t0_btjd"]) + n * period for n in range(-200, 201)]
+            if periodic is not None:
+                if period_ratio(period, periodic) is None:
+                    continue
+                hits = sum(min(abs(t - e) for t in events) < tolerance for e in epochs)
+                if hits < min(2, len(epochs)):  # two epochs fix the ephemeris
+                    continue
         for t in events:
             near = min(abs(t - e) for e in epochs)
             if near < gap:
