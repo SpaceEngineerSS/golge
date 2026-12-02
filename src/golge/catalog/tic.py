@@ -67,6 +67,45 @@ class TICv82:
             )
         return vstack(parts) if parts else Table()
 
+    def bright_cone(
+        self, ra_deg: float, dec_deg: float, radius_deg: float, tmag: tuple[float, float]
+    ) -> Table:
+        """Return TIC rows within a radius and a Tmag range; sorted by TIC ID.
+
+        One filtered query on the box around the cone (``query_criteria`` with
+        ranges on ra, dec and Tmag), then the rows beyond ``radius_deg`` are
+        removed. The magnitude range keeps the answer to thousands of rows
+        where a plain cone of the same size exceeds the service's job limit
+        (see ``region_tiled``). Not for fields on the RA 0/360 boundary or
+        within ``radius_deg`` of a pole.
+        """
+        half = radius_deg / float(np.cos(np.deg2rad(dec_deg)))
+        if ra_deg - half < 0.0 or ra_deg + half > 360.0 or abs(dec_deg) + radius_deg >= 90.0:  # noqa: PLR2004
+            msg = "bright_cone does not handle the RA boundary or the poles"
+            raise ValueError(msg)
+        table = self._keep(
+            retry_transient(
+                limited(
+                    functools.partial(
+                        Catalogs.query_criteria,
+                        catalog="Tic",
+                        ra=[ra_deg - half, ra_deg + half],
+                        dec=[dec_deg - radius_deg, dec_deg + radius_deg],
+                        Tmag=[float(tmag[0]), float(tmag[1])],
+                    )
+                ),
+                network_backoff(),
+                "TIC box query",
+            )
+        )
+        if not len(table):
+            return table
+        centre = SkyCoord(ra_deg, dec_deg, unit="deg")
+        found = SkyCoord(table["ra"], table["dec"], unit="deg")
+        table = table[found.separation(centre).deg <= radius_deg]
+        table.sort("ID")
+        return Table(table)
+
     def region_tiled(
         self, ra_deg: float, dec_deg: float, radius_deg: float, tile_deg: float
     ) -> Table:

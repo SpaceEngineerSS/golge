@@ -3505,3 +3505,379 @@ def _data_time(root: Path, tic: int) -> np.ndarray:
     if not path.is_file():
         return np.zeros(0)
     return pd.read_parquet(path, columns=["time_btjd"])["time_btjd"].to_numpy(dtype=float)
+
+
+def _explore_root() -> Path:
+    return campaign_dir(str(load_config("exploratory")["campaign"]["name"]))
+
+
+def _explore_label(root: Path) -> str:
+    """Return the campaign label (with the field's flag, if any), written to ``LABEL.txt``."""
+    cfg = load_config("exploratory")
+    flag = str(cfg["field"].get("flag", ""))
+    label = str(cfg["campaign"]["label"]) + (f"; {flag}" if flag else "")
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "LABEL.txt").write_text(label + "\n", encoding="utf-8")
+    return label
+
+
+def _explore_sectors(root: Path, field: Mapping[str, Any]) -> list[int]:
+    """Return the sectors that observed any part of the field (TESScut), kept on disk."""
+    from golge.campaign.explore import ring_points  # noqa: PLC0415
+    from golge.data import mast  # noqa: PLC0415
+
+    path = root / "field_sectors.json"
+    if path.is_file():
+        return [int(s) for s in json.loads(path.read_text(encoding="utf-8"))["sectors"]]
+    points = ring_points(
+        float(field["ra"]), float(field["dec"]), float(field["radius_deg"]), int(field["ring"])
+    )
+    pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
+    placed = []
+    for ra, dec in points:
+        placed.append([list(c) for c in mast.observed_ccds(ra, dec)])
+        time.sleep(pause)
+    sectors = sorted({int(c[0]) for ccds in placed for c in ccds})
+    record = {
+        "points": [list(p) for p in points],
+        "placements": placed,
+        "sectors": sectors,
+        "queried_utc": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"),
+    }
+    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return sectors
+
+
+def _explore_field_tic() -> pd.DataFrame:
+    """Return the TIC rows of the campaign field in the target magnitude range."""
+    cfg = load_config("exploratory")
+    field, targets = cfg["field"], cfg["targets"]
+    table = tic_from_config().bright_cone(
+        float(field["ra"]),
+        float(field["dec"]),
+        float(field["radius_deg"]),
+        (float(targets["tmag_min"]), float(targets["tmag_max"])),
+    )
+    frame: pd.DataFrame = table.to_pandas()
+    return frame
+
+
+@app.command("explore-select")
+@locked(_explore_root)
+def explore_select_command() -> None:
+    """Draw the exploratory campaign's targets (configs/exploratory.toml); offline after the TIC.
+
+    One filtered TIC query for the field, TESScut at the centre and on the
+    field's edge for its sectors, then the local indexes and target lists:
+    FFI-only stars with QLP or TESS-SPOC light curves in two seasons, without
+    validation, basis and retention stars. Indexes missing for the field's
+    sectors are built first. Writes ``selection.parquet`` (every star tested,
+    with the reason it is not eligible), ``files.parquet`` (the light-curve
+    files of the selected stars) and ``tic_params.parquet``.
+    """
+    from golge.campaign.explore import draw, evaluate  # noqa: PLC0415
+    from golge.campaign.jobs import STELLAR_COLUMNS  # noqa: PLC0415
+    from golge.data import bulk_index, target_lists  # noqa: PLC0415
+
+    root = _explore_root()
+    cfg = load_config("exploratory")
+    field, targets = cfg["field"], cfg["targets"]
+    label = _explore_label(root)
+    digest = record_run(root, "explore-select")
+    sectors = _explore_sectors(root, field)
+    indexed: dict[str, list[int]] = {}
+    for product in bulk_index.TABLES:
+        links = bulk_index.page_links(product)
+        indexed[product] = [s for s in sectors if s in links]
+        for sector in indexed[product]:
+            bulk_index.build_index(product, sector, links[sector])
+    typer.echo(f"field sectors {sectors}; indexed {indexed}")
+    tic = _explore_field_tic()
+    tics = [int(t) for t in tic["ID"]]
+    selection = load_config("selection")
+    short = target_lists.short_cadence_sectors(
+        tics, [float(x) for x in selection["ffi_only"]["short_cadence_exptimes_s"]]
+    )
+    found = pd.concat(
+        [bulk_index.lookup(p, indexed[p], tics) for p in bulk_index.TABLES], ignore_index=True
+    )
+    lc_sectors: dict[int, set[int]] = {}
+    for t, s in zip(found["tic_id"].tolist(), found["sector"].tolist(), strict=True):
+        lc_sectors.setdefault(int(t), set()).add(int(s))
+    excluded = _bases_exclusions(load_config("cotrend"))[0] | _basis_star_tics()
+    dates = SectorDates.from_config(
+        load_config("tess_sectors"), selection["baseline"]["non_regular_sectors"]
+    )
+    evaluated = evaluate(
+        tic,
+        tic_filter=selection["tic_filter"],
+        short=short,
+        excluded=excluded,
+        sectors={t: sorted(v) for t, v in lc_sectors.items()},
+        dates=dates,
+        min_days=float(selection["baseline"]["min_days"]),
+    )
+    evaluated["selected"] = draw(evaluated, int(targets["stars"]), int(targets["seed"]))
+    # Filled from the light-curve headers after the fetch (explore-fetch).
+    evaluated["observed_sectors"] = evaluated["lc_sectors"]
+    evaluated["observed_ccds"] = [[] for _ in range(len(evaluated))]
+    evaluated["label"] = label
+    evaluated["config_hash"] = digest
+    evaluated.to_parquet(root / "selection.parquet", index=False)
+    chosen = {int(t) for t in evaluated.loc[evaluated["selected"], "tic_id"]}
+    files = found[found["tic_id"].astype(int).isin(chosen)].assign(label=label)
+    files.to_parquet(root / "files.parquet", index=False)
+    stellar = tic[tic["ID"].astype(int).isin(chosen)][
+        [c for c in STELLAR_COLUMNS if c in tic.columns]
+    ].copy()
+    stellar["ID"] = stellar["ID"].astype(int)
+    stellar["retrieved_utc"] = pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds")
+    stellar.to_parquet(root / "tic_params.parquet", index=False)
+    reasons = evaluated["reason"].replace("", "eligible").value_counts().to_dict()
+    typer.echo(
+        f"{label}: {len(evaluated)} TIC stars tested {reasons}; selected {len(chosen)}; "
+        f"{len(files)} files ({files.groupby('product').size().to_dict()})"
+    )
+
+
+@app.command("explore-fetch")
+@locked(_explore_root)
+def explore_fetch_command(
+    *, batch: Annotated[int, typer.Option(help="Stars per batch.")] = 100
+) -> None:
+    """Fetch the selected stars' QLP and TESS-SPOC light curves through the indexed path.
+
+    Resumable. After each batch the raw cache is brought back under
+    ``[disk] raw_budget_gb``; downloads that fall back to MAST are paced and
+    hold a slot of the global MAST limit (``golge.data.cache``). A star with a
+    file that could not be downloaded is fetched again by the next run. At
+    the end each star's CCD placements are read from its light-curve headers
+    into the selection. Exit status 1 while any star is incomplete.
+    """
+    from golge.campaign.explore import placements  # noqa: PLC0415
+    from golge.campaign.fetch import FetchResult, fetch_indexed_in_batches  # noqa: PLC0415
+    from golge.data import bulk_index  # noqa: PLC0415
+    from golge.data.budget import evict  # noqa: PLC0415
+    from golge.data.stream import budget_bytes  # noqa: PLC0415
+
+    root = _explore_root()
+    record_run(root, "explore-fetch")
+    out = root / "lightcurves"
+    files = bulk_index.files_of(pd.read_parquet(root / "files.parquet"))
+    log_path = root / "fetch_log.parquet"
+    incomplete: list[int] = []
+
+    def after(results: list[FetchResult]) -> None:
+        rows = [
+            {
+                "tic_id": r.tic_id,
+                "segments": r.segments,
+                "points": r.points,
+                "products": ",".join(r.products),
+                "failures": "; ".join(r.failures),
+                "fetch_s": r.fetch_s,
+                "normalise_s": r.normalise_s,
+            }
+            for r in results
+        ]
+        done = pd.read_parquet(log_path) if log_path.is_file() else pd.DataFrame()
+        pd.concat([done, pd.DataFrame(rows)], ignore_index=True).to_parquet(log_path, index=False)
+        for r in results:
+            if r.failures:
+                incomplete.append(r.tic_id)
+                for suffix in ("segments", "points"):
+                    (out / f"tic{r.tic_id}_{suffix}.parquet").unlink(missing_ok=True)
+        evicted = evict(data_dir(), budget_bytes())
+        typer.echo(
+            f"batch of {len(results)}: {sum(r.segments for r in results)} segments, "
+            f"{sum(bool(r.failures) for r in results)} stars incomplete, "
+            f"{sum(r.fetch_s for r in results):.0f} s download, {len(evicted)} raw files evicted"
+        )
+
+    results = fetch_indexed_in_batches(
+        files,
+        out,
+        connections=int(load_config("runtime")["download"]["aws_connections"]),
+        batch=batch,
+        after_batch=after,
+    )
+    typer.echo(f"{len(files)} stars, {len(results)} fetched now, {len(incomplete)} incomplete")
+    if incomplete:
+        raise typer.Exit(code=1)
+    path = root / "selection.parquet"
+    selection = pd.read_parquet(path)
+    ccds = []
+    for tic, chosen in zip(
+        selection["tic_id"].tolist(), selection["selected"].tolist(), strict=True
+    ):
+        table = out / f"tic{int(tic)}_segments.parquet"
+        ccds.append(placements(pd.read_parquet(table)) if chosen and table.is_file() else [])
+    selection["observed_ccds"] = pd.Series(ccds, index=selection.index, dtype=object)
+    selection.to_parquet(path, index=False)
+
+
+@app.command("explore-bases")
+@locked(_gate_bases_root)
+def explore_bases_command() -> None:  # noqa: PLR0915 - one command: the plan, then each CCD-sector
+    """Build the bases the exploratory campaign lacks, the adopted way, through the indexes.
+
+    The CCD-sectors with at least ``[bases] min_stars`` campaign stars and
+    neither a basis nor a decision are frozen once as the policy addendum of
+    the campaign (``golge.cotrend.stream_bases.freeze_addendum``); the others
+    stay uncotrended. Each is then built as ``gate-bases`` builds one (the
+    same draw, retention test and basis job), with two substitutions: the
+    candidates are the field's TIC stars that the sector's QLP index names
+    (no MAST cone query), and files are fetched from their script URLs.
+    Campaign targets and every held-out star are never drawn. Resumable.
+    """
+    from golge.campaign.explore import header_lookup  # noqa: PLC0415
+    from golge.config import search_config_hash  # noqa: PLC0415
+    from golge.cotrend.confirm import basis_job, split_roles  # noqa: PLC0415
+    from golge.cotrend.sample import _header_placement  # noqa: PLC0415
+    from golge.cotrend.stage2 import find_stars  # noqa: PLC0415
+    from golge.cotrend.stream_bases import (  # noqa: PLC0415
+        build_key,
+        fetched_keys,
+        freeze_addendum,
+        keep_under_budget,
+        key_name,
+        order,
+        release_looked_up,
+        status,
+    )
+    from golge.data import bulk_index  # noqa: PLC0415
+    from golge.data.cache import fetch_script_file  # noqa: PLC0415
+    from golge.data.compact import write_ccd_sector  # noqa: PLC0415
+    from golge.data.stream import budget_bytes, release  # noqa: PLC0415
+
+    root, work = _explore_root(), _gate_bases_root()
+    record_run(work, "explore-bases")
+    data = data_dir()
+    explore, cotrend, runtime = (
+        load_config("exploratory"),
+        load_config("cotrend"),
+        load_config("runtime"),
+    )
+    name = str(explore["campaign"]["name"])
+    cfg = {**cotrend["study"], **cotrend["confirm"]}
+    apply_cfg = cotrend["apply"]
+    bases_dir = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
+    selected = _selected(root)
+    missing = [
+        int(t)
+        for t in selected["tic_id"]
+        if not (root / "lightcurves" / f"tic{int(t)}_segments.parquet").is_file()
+    ]
+    if missing:
+        typer.echo(f"{len(missing)} selected stars are not fetched yet; no basis is planned")
+        raise typer.Exit(code=1)
+    needs = fetched_keys(root / "lightcurves", list(load_config("search")["stitch"]["priority"]))
+    decided = [work, _adopt_root()]
+    min_stars = int(explore["bases"]["min_stars"])
+    counts = {key_name(k): len(set(v)) for k, v in needs.items()}
+    wanted = [
+        key_name(k)
+        for k, v in needs.items()
+        if len(set(v)) >= min_stars and status(k, bases_dir, decided) == "pending"
+    ]
+    addendum = freeze_addendum(work, name, wanted, counts, min_stars)
+    build = {k for k in needs if key_name(k) in set(addendum["build"])}
+    pending = [k for k in order(needs) if k in build and status(k, bases_dir, decided) == "pending"]
+    typer.echo(
+        f"{len(needs)} QLP CCD-sectors searched; addendum {addendum['sha256'][:12]} builds "
+        f"{sorted(addendum['build'])}; {len(pending)} pending"
+    )
+    tic = _explore_field_tic()
+    position = tic.assign(tic_id=tic["ID"].astype(int)).set_index("tic_id")
+    lookup = work / "ccd_header_lookup_indexed.parquet"
+    need = int(cfg["basis_cap"]) + int(cfg["retention_stars"])
+    digest = search_config_hash()
+    connections = int(runtime["download"]["aws_connections"])
+
+    def path_of(url: str) -> str:
+        return str(fetch_script_file("QLP", url).path)
+
+    def draw(key: tuple[int, int, int]) -> pd.DataFrame:
+        exclude = _bases_exclusions(cotrend)[0] | {int(t) for t in selected["tic_id"]}
+        rows = bulk_index.lookup("QLP", [key[0]], [int(t) for t in tic["ID"]])
+        rows = rows[~rows["tic_id"].astype(int).isin(exclude)]
+        ids = rows["tic_id"].astype(int).to_numpy()
+        candidates = pd.DataFrame(
+            {
+                "tic_id": ids,
+                "ra_deg": position.loc[ids, "ra"].to_numpy(dtype=float),
+                "dec_deg": position.loc[ids, "dec"].to_numpy(dtype=float),
+                "sector": key[0],
+                "obsid": rows["url"].astype(str).to_numpy(),
+            }
+        )
+        chosen = find_stars(
+            candidates,
+            {key: need},
+            lambda batch: header_lookup(batch, lookup, path_of, _header_placement, connections),
+            float(cfg["lookup_factor"]),
+            int(cfg["seed"]),
+        )
+        return split_roles(chosen, int(cfg["retention_stars"]), int(cfg["seed"]) + 1)
+
+    def fetch(plan: pd.DataFrame) -> pd.DataFrame:
+        with ThreadPoolExecutor(max_workers=connections) as pool:
+            paths = list(pool.map(path_of, [str(u) for u in plan["obsid"]]))
+        return plan.assign(path=paths)
+
+    def run(key: tuple[int, int, int], sample: pd.DataFrame) -> dict[str, Any]:
+        basis = sample[sample["role"] == "basis"].sort_values("tic_id")
+        kept = sample[sample["role"] == "retention"].sort_values("tic_id")
+        provenances = [_provenance_of(str(p)) for p in [*basis["path"], *kept["path"]]]
+        cadences, files = write_ccd_sector(key, provenances, data / "compact" / "qlp")
+        summary = basis_job(
+            {
+                "sector": key[0],
+                "camera": key[1],
+                "ccd": key[2],
+                "basis_paths": [str(p) for p in basis["path"]],
+                "retention_paths": [str(p) for p in kept["path"]],
+                "compact": [str(cadences), str(files)],
+                "cfg": cfg,
+                "out_dir": str(work / "retention"),
+                "bases_dir": str(bases_dir),
+                "config_hash": digest,
+                "run_id": CURRENT_RUN_ID.get(),
+            }
+        )
+        release(provenances, files, data)
+        cadences.unlink()
+        return summary
+
+    for count, key in enumerate(pending, start=1):
+        started = time.monotonic()
+        summary = build_key(key, (draw, fetch, run), cfg, work)
+        freed = len(release_looked_up(data, lookup, [key[0]]))
+        evicted = keep_under_budget(data, budget_bytes())
+        typer.echo(
+            f"{count}/{len(pending)} {key_name(key)} ({len(needs[key])} stars): "
+            f"basis {summary['basis']}, n_basis {summary['n_basis']}, "
+            f"retention measurable {summary['retention_measurable']}; "
+            f"{freed} looked-up files released, {evicted} evicted, "
+            f"{time.monotonic() - started:.0f} s"
+        )
+    left = [key_name(k) for k in build if status(k, bases_dir, decided) == "pending"]
+    if left:
+        typer.echo(f"still pending: {left}")
+        raise typer.Exit(code=1)
+
+
+@app.command("explore-search")
+@locked(_explore_root)
+def explore_search_command() -> None:
+    """Search the exploratory campaign's stars (``explore-bases`` first); resumable.
+
+    The search of the validation campaigns, unchanged: a star is searched
+    once each of its QLP CCD-sectors has a basis or stays uncotrended under
+    the frozen policy and its addenda. Outputs are exploratory
+    (``LABEL.txt``); nothing is fitted, exported or evaluated here.
+    """
+    root = _explore_root()
+    _explore_label(root)
+    record_run(root, "explore-search")
+    _validation_search(root)

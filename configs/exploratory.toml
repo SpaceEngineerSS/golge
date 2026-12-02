@@ -1,0 +1,80 @@
+# The exploratory campaign (operator instructions of 2026-12-02; plan in
+# docs/reports/p3-gate-fold1-postmortem.md, section 5). The gate has not
+# passed: nothing of this campaign is a validated result.
+
+[campaign]
+name = "campaign-1"
+# Written into every table and report of the campaign.
+label = "exploratory, validation incomplete"
+
+[targets]
+# Operator, 2026-12-02: FFI-only stars, Tmag 10-13.5, about 2,000. At these
+# magnitudes QLP has a light curve wherever the star was observed, so TGLC is
+# not fetched.
+tmag_min = 10.0
+tmag_max = 13.5
+stars = 2000
+# Seed of the random draw among the eligible stars of the field.
+seed = 20261202
+# A star needs light curves in two seasons (configs/selection.toml [baseline]
+# min_days between its first and last sector with a QLP light curve).
+
+[field_choice]
+# The pilot's six fields outside the continuous viewing zones (RA, Dec).
+candidates = [
+    { ra = 200.0, dec = 40.0 },
+    { ra = 120.0, dec = 20.0 },
+    { ra = 20.0, dec = 50.0 },
+    { ra = 60.0, dec = -30.0 },
+    { ra = 150.0, dec = -45.0 },
+    { ra = 330.0, dec = -40.0 },
+]
+# Operator's rule, 2026-12-02: among fields with |galactic latitude| of at
+# least min_abs_gal_lat_deg, at least min_seasons seasons and at least
+# min_qlp_stars QLP targets per CCD-sector, the one with the fewest missing
+# bases; if none qualifies, (150, -45), every output flagged "crowded field".
+min_abs_gal_lat_deg = 15.0
+min_seasons = 2
+min_qlp_stars = 600
+fallback = { ra = 150.0, dec = -45.0 }
+fallback_flag = "crowded field"
+# Radius within which the QLP stars of each candidate field are counted for
+# the ranking table (scripts/p3_campaign1_fields.py): the cone radius of the
+# cotrending basis draws (configs/cotrend.toml [stage2] cone_radius_deg).
+count_radius_deg = 1.5
+
+[field]
+# Chosen by the rule above on 2026-12-02 (scripts/p3_campaign1_fields.py;
+# docs/reports/p3-campaign1-field.md): galactic latitude -48.8 deg, QLP
+# sectors 4, 5 and 31 in two seasons, 705 QLP stars within 1.5 deg, one basis
+# missing (Sector 4, camera 2, CCD 2).
+ra = 60.0
+dec = -30.0
+# Wide enough for the target number after the held-out stars are removed:
+# the two existing bases drew their 1,320 stars from the centre, so only 24
+# eligible stars lie within 1.5 deg, 1,252 within 3 deg and 2,400 within 4 deg
+# (counted in Sector 5, 2026-12-02). Stars near the edge can fall on other
+# CCDs; [bases] min_stars decides which of those CCD-sectors get a basis.
+radius_deg = 4.0
+# Points on the field's edge where TESScut is asked for the sectors, besides
+# the centre.
+ring = 8
+# "crowded field" only under the fallback of [field_choice].
+flag = ""
+
+[bases]
+# A QLP CCD-sector without a basis gets one, built the existing way
+# (golge.cotrend.stream_bases, the adopted configuration), when at least this
+# many campaign stars are searched in it; with fewer it stays uncotrended and
+# its events take the uncotrended thresholds. 100: a CCD-sector on the edge
+# of the field with a few dozen stars does not justify the 660 extra light
+# curves of a basis.
+min_stars = 100
+
+[review]
+# A star with more than this many promoted TCEs is set aside as a variable or
+# an eclipsing binary and not reviewed TCE by TCE (post-mortem c6: in fold 1,
+# ten stars held 76 % of the promoted duos).
+max_promoted_tces = 20
+# Detections shown with figures in the first-look report.
+top_figures = 10
