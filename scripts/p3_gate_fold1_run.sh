@@ -153,6 +153,13 @@ night() {
 }
 
 # complete: 0 when every fold 1 star is ready and searched.
+# search_status.parquet is written by gate-search and is fold 0's until the
+# first fold 1 round: it counts only when its stars are exactly the current
+# selection's. A summary counts only when it is newer than the frozen fold 1
+# list (stages/fold1_bases.json, written before any fold 1 search): stars
+# that are also in fold 0 still have their fold 0 summaries. Without these
+# two conditions the chain of 2026-12-02 took fold 0's status for fold 1's
+# and searched nothing (gate-evaluate then refused: exit 4, nothing computed).
 complete() {
     py -c "
 import sys
@@ -160,10 +167,16 @@ from pathlib import Path
 import pandas as pd
 root = Path(sys.argv[1])
 status = root / 'search_status.parquet'
-if not status.is_file():
+frozen = root / 'stages' / 'fold1_bases.json'
+if not status.is_file() or not frozen.is_file():
     sys.exit(1)
 states = pd.read_parquet(status)
-done = all((root / 'search' / 'observed' / f'tic{int(t)}_summary.json').is_file() for t in states['tic_id'])
+wanted = {int(t) for t in pd.read_parquet(root / 'selection.parquet')['tic_id']}
+if {int(t) for t in states['tic_id']} != wanted:
+    sys.exit(1)
+since = frozen.stat().st_mtime
+summaries = [root / 'search' / 'observed' / f'tic{t}_summary.json' for t in wanted]
+done = all(f.is_file() and f.stat().st_mtime > since for f in summaries)
 sys.exit(0 if done and (states['state'] == 'ready').all() else 1)
 " "$(win "$campaigns/gate")"
 }
