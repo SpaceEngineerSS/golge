@@ -289,3 +289,12 @@ By the decision of 2026-12-01 nothing is iterated: the fold 1 gate runs with the
 2. A likely cause, not tested and not acted on (freeze): the factor β is applied to every point of a sector, while T14 is set by ingress and egress, over a time shorter than the duration at which β is measured; the error of T14 is then inflated more than its red noise warrants. Recorded as a known limitation.
 
 **Decided 2026-12-01 (operator):** merge `fit-budget` into main as it is; main is the code the gate runs on. The validation stays recorded as not accepted on 1 of 12 tests, and the gate report carries that label. No further fitter change (ADR 0001).
+
+## 38 stars are in both gate folds (found 2026-12-02; nothing changed)
+
+Found while fixing the fold 1 chain (journal, 2026-12-02T07:15Z). Of the 388 fold 1 stars, 38 were also among the 394 stars searched for fold 0: stars hosting objects of both folds. The folds are frozen by object (`folds.json`), so this follows from the pre-registered split and is not changed.
+
+Two consequences, for the record:
+
+1. **Fold 0's search outputs for these 38 stars are replaced** by the fold 1 search (one search directory per campaign; the search configuration has changed since fold 0). Fold 0 is sealed and is not evaluated again, so nothing reads them; copies of the 228 files were kept, unread, in `<gate>/stages/fold0_inputs/search_observed_of_stars_also_in_fold1/` before the first fold 1 search.
+2. **Fold 1 is not fully unseen at the star level.** The light curves of these 38 stars were searched, and some of their fold 0 objects fitted, during the fold 0 attempt and the fitter development on fold 0 inputs. No fold 1 object's result was read then. Whether the fold 1 statistics should also be reported without these 38 stars is the operator's decision; the report states the count.
