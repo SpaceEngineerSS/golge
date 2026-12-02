@@ -38,6 +38,9 @@ def _call[T](description: str, func: Callable[[], T]) -> T:
 def short_cadence_sectors(tic_id: int, exptimes_s: Sequence[float]) -> list[int]:
     """Return sectors with TESS mission time series at the given exposure times.
 
+    Not the FFI-only test since 2026-12-02: that reads the official target
+    lists (``golge.data.target_lists``; ADR 0001). Kept to compare the two.
+
     Parameters
     ----------
     tic_id

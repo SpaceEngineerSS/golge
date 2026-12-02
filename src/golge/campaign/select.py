@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from golge.catalog.tic import TICv82
-from golge.data import mast
+from golge.data import mast, target_lists
 
 _LOG = logging.getLogger(__name__)
 
@@ -198,9 +198,9 @@ def evaluate_star(
     """
     tic_id = int(row["ID"])
     queried = datetime.now(UTC)
-    short = mast.short_cadence_sectors(
-        tic_id, [float(x) for x in selection["ffi_only"]["short_cadence_exptimes_s"]]
-    )
+    short = target_lists.short_cadence_sectors(
+        [tic_id], [float(x) for x in selection["ffi_only"]["short_cadence_exptimes_s"]]
+    )[tic_id]
     record: dict[str, Any] = {
         "tic_id": tic_id,
         "ra_deg": float(row["ra"]),

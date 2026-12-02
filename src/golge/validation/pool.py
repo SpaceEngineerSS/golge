@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 from astropy.coordinates import SkyCoord
 
-from golge.data import mast
+from golge.data import mast, target_lists
 from golge.validation.sample import components, duo_case, in_niche
 
 CHECK_COLUMNS = (
@@ -69,7 +69,9 @@ def check_star(
     tic_id: int, ra_deg: float, dec_deg: float, cfg: Mapping[str, Any]
 ) -> dict[str, Any]:
     """Return the FFI-only test, TESScut placements and HLSP products of one star."""
-    short = mast.short_cadence_sectors(tic_id, [float(x) for x in cfg["exptimes_s"]])
+    short = target_lists.short_cadence_sectors(
+        [int(tic_id)], [float(x) for x in cfg["exptimes_s"]]
+    )[int(tic_id)]
     ccds = mast.observed_ccds(ra_deg, dec_deg)
     observations = mast.product_observations(tic_id)
     sectors = mast.product_sectors(observations) if len(observations) else {}

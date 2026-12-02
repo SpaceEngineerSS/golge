@@ -310,3 +310,11 @@ The folds were split by object. 43 fold 1 objects sit on 38 host stars that are 
 3. Any new split is drawn by host star, so that no star is in two folds; the rule goes into the ADR before the split is drawn.
 
 Not done now: the freeze stands, and fold 2 is untouched.
+
+## The fold 1 fetch reused fold 0's TGLC lookup (found 2026-12-02; nothing changed)
+
+Found while measuring the fetch time. `gate-fetch` keeps the TGLC target-list check and the script lookup in `<gate>/tglc_target_lists.parquet` (written 2026-11-16) and `<gate>/tglc_bulk_urls.json` (written 2026-11-21) and skips both steps when the files exist. The fold 1 fetch of 2026-12-01 found fold 0's files and reused them. Counted from the files: they hold 387 and 385 stars, of which 38 are fold 1 stars (the stars in both folds). For the other 350 fold 1 stars no Sector 12-55 TGLC address was looked up, so they have only the TGLC files the MAST API lists (453 TGLC segments among fold 1's 5,613).
+
+- **Effect on the fold 1 result: not examined.** TGLC is used only in a sector with neither a TESS-SPOC nor a QLP light curve (`[stitch] priority`), so the stars affected are those with such sectors between 12 and 55. A missing sector can remove a transit, so this is a possible contributor to the fold 1 misses and to the duo cases; how many objects it touches has not been counted.
+- **Required before fold 2:** the two files must be keyed by the star list they were made for (or removed by `gate-prepare`), and a fetch must refuse a lookup that does not cover its stars. Fold 2 is untouched.
+- The exploratory campaign does not fetch TGLC (Tmag 10-13.5 stars have QLP), so it is not affected.

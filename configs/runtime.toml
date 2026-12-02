@@ -100,6 +100,17 @@ tile_threads = 3
 # The copies are byte-identical (sha256, scripts/p3_aws_check.py). Operational
 # only: the files, and so the results, do not depend on it.
 aws_first = true
+# Parallel connections to the AWS copy when files come from the per-sector
+# indexes (golge.campaign.fetch.fetch_indexed). The AWS copy is a public
+# bucket with no rate limit stated on its registry page; 8 keeps the load
+# modest and the transfer far below the link's capacity for files of about
+# 0.1-2 MB. Downloads that fall back to MAST stay paced and inside the global
+# MAST limit. Operational only.
+aws_connections = 8
+# Parallel byte ranges when a bulk script is downloaded from archive.stsci.edu
+# (golge.data.bulk_index): one connection gave about 1 MB/s for a 348 MB
+# script (2026-12-02). Operational only.
+script_connections = 6
 
 [process]
 # Every golge process and job worker runs as a background workload

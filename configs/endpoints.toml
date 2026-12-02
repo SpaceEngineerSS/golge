@@ -80,3 +80,35 @@ checked = "2026-11-15"
 # CDS's VizieR software); used while CDS refused connections on 2026-11-15.
 # ASU tab-separated output.
 asu_tsv = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"
+
+# Official per-sector bulk download scripts of the QLP light curves, linked
+# from the product page (read 2026-12-02). Each line of a script is one curl
+# command with the file's archive URL. The script URLs are taken from the
+# links of the page; script_name only says which links are the per-sector
+# FITS scripts and where the sector is in them. file_tic reads the TIC from a
+# light-curve file name on a script line.
+[qlp_bulk]
+doc = "https://archive.stsci.edu/hlsp/qlp"
+checked = "2026-12-02"
+script_name = 'hlsp_qlp_tess_ffi_s(?P<sector>\d{4})_tess_v\d+_llc-fits\.sh$'
+file_tic = '^hlsp_qlp_tess_ffi_s\d{4}-(?P<tic>\d{16})_tess_v\d+_llc\.fits$'
+
+# The same for the TESS-SPOC FFI light curves (page read 2026-12-02).
+[tess_spoc_bulk]
+doc = "https://archive.stsci.edu/hlsp/tess-spoc"
+checked = "2026-12-02"
+script_name = 'hlsp_tess-spoc_tess_phot_s(?P<sector>\d{4})_tess_v\d+_dl-lc\.sh$'
+file_tic = '^hlsp_tess-spoc_tess_phot_(?P<tic>\d{16})-s\d{4}_tess_v\d+_lc\.fits$'
+
+# Two-minute and 20-second target lists per sector, published by the TESS
+# Science Office at MIT: "The two-minute and 20-second target lists for all
+# sectors observed or planned are given below" (page read 2026-12-02;
+# https://tess.mit.edu/observations/target-lists/ redirects to it). The list
+# URLs are the links of the page; the names below only pick the "all targets"
+# CSV of each sector.
+[tess_target_lists]
+doc = "https://tess.mit.edu/observations/target-lists/"
+checked = "2026-12-02"
+page = "https://tess.mit.edu/public/target_lists/target_lists.html"
+two_min_name = '2m/all_targets_S(?P<sector>\d{3})_v\d+\.csv$'
+twenty_s_name = '20s/all_targets_20s_S(?P<sector>\d{3})_v\d+\.csv$'

@@ -155,6 +155,7 @@ Singles and the one fitted duo show no outlier: 15 fits, every |z| below 3.6 (th
 |---|---|---|---|
 | b1 | Periodic fits converge on a wrong period with errors too small; T14 is smeared | TOI-4994 b, TOI-4940 b, TOI-707 b: drifts of 58–203 min, T14 +0.9 to +2.1 h | Refine the period before sampling from the per-epoch event times (a linear fit of the search's own events), and set the period prior from that. Validate on injections that span several seasons: the pilot validation had 18 periodic injections and passed, so it does not cover this case |
 | b2 | The fold 1 chain took fold 0's search status for fold 1's | 2026-12-02T06:50Z | Fixed on the day (`45c9f11`); listed for completeness |
+| b3 | The fold 1 fetch reused fold 0's TGLC lookup files (added 2026-12-02, after this report) | Sector 12-55 TGLC addresses were looked up for only the 38 stars shared with fold 0; the other 350 fold 1 stars have only the TGLC files the MAST API lists | Not examined: a possible contributor to the fold 1 result where a star has a sector between 12 and 55 with neither TESS-SPOC nor QLP. Fix required before fold 2: key the lookup files by star list and refuse a lookup that does not cover the stars (`open-questions.md`) |
 
 Only the fitter is affected by b1. The search, the thresholds and the TCEs do not depend on it.
 

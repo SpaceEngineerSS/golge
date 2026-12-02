@@ -11,6 +11,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from golge.config import load_config
+from golge.data.bulk_index import data_uri
 from golge.data.readers import FileProvenance
 from golge.endpoints import endpoint
 from golge.mast_limit import limited
@@ -177,6 +178,40 @@ def fetch_mast_file(product: str, data_uri: str, file_name: str) -> FileProvenan
         except (EndpointError, ET.ParseError, ValueError) as error:
             _LOG.warning("AWS copy of %s failed (%s); using MAST", file_name, error)
     return _paced_mast(lambda: _download(product, file_name, base, {"uri": data_uri}, mast_url))
+
+
+def fetch_script_file(product: str, url: str) -> FileProvenance:
+    """Return a cached light curve named on a bulk-script line, downloading it if needed.
+
+    ``url`` is the line's URL, verbatim (``golge.data.bulk_index``). As in
+    ``fetch_mast_file``: with ``aws_first`` the file comes from the AWS Open
+    Data copy, found by listing the directory of the URL's MAST data URI and
+    checked against the listing's ETag; a missing key, an HTTP error or a
+    failed check falls back to the script's own URL at MAST, paced. Safe to
+    call from several threads.
+    """
+    file_name = url.rsplit("/", 1)[-1]
+    cached = _cached(cache_path(product, file_name))
+    if cached is not None:
+        return cached
+    if bool(load_config("runtime")["download"]["aws_first"]):
+        try:
+            found = aws_object(data_uri(url), file_name)
+            if found is not None:
+                aws_url, etag = found
+                return _download(
+                    product,
+                    file_name,
+                    aws_url,
+                    None,
+                    aws_url,
+                    check=lambda b: _etag_ok(b, etag),
+                    mirror_of=url,
+                    patient=False,
+                )
+        except (EndpointError, ET.ParseError, ValueError) as error:
+            _LOG.warning("AWS copy of %s failed (%s); using MAST", file_name, error)
+    return _paced_mast(lambda: _download(product, file_name, url, None, url))
 
 
 def fetch_url(product: str, url: str) -> FileProvenance:

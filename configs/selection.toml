@@ -41,8 +41,16 @@ exclude_lumclass = ["GIANT"]
 flag_missing_lumclass = "p5_gaia_radius_check"
 
 [ffi_only]
-# A star is FFI-only if MAST lists no TESS mission (obs_collection "TESS")
-# time-series product at these exposure times: 2-min and 20-s target data.
+# A star is FFI-only if it is in none of the official per-sector target
+# lists of these exposure times (2-min and 20-s targets), for any sector
+# observed or planned (configs/endpoints.toml [tess_target_lists];
+# golge.data.target_lists). Definition changed on 2026-12-02 (ADR 0001): until
+# then the test was "MAST lists no TESS mission time-series product at these
+# exposure times" on the query date. The two agreed on 1,326 of 1,327 stars
+# tested the old way; TIC 132766482 was FFI-only at MAST on 2026-11-15 and is
+# a 2-min target in Sectors 109-111, whose data were not yet at MAST. The
+# lists do not depend on the query date and never keep a star that has, or
+# is about to have, short-cadence data.
 short_cadence_exptimes_s = [20.0, 120.0]
 
 [baseline]

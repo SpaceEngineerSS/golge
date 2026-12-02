@@ -433,6 +433,47 @@ def _tglc_lists_at(root: Path) -> None:
     typer.echo(f"checked {len(records)} star-sector pairs in {len(by_sector)} sectors")
 
 
+@app.command("bulk-index")
+def bulk_index_command(
+    sectors: Annotated[str, typer.Argument(help="Sectors, comma-separated, for example 74,75,80.")],
+    *,
+    products: Annotated[str, typer.Option(help="Products, comma-separated.")] = "QLP,TESS-SPOC",
+) -> None:
+    """Build the local per-sector light-curve indexes from the official bulk scripts.
+
+    One index per product and sector (``golge.data.bulk_index``); a sector
+    whose index exists is skipped. A product without a script for a sector on
+    its page has no light curves of that sector: this is printed, not an error.
+    """
+    from golge.data import bulk_index  # noqa: PLC0415
+
+    wanted = sorted({int(x) for x in sectors.split(",") if x.strip()})
+    for product in [x.strip() for x in products.split(",") if x.strip()]:
+        links = bulk_index.page_links(product)
+        for sector in wanted:
+            if sector not in links:
+                typer.echo(f"{product} sector {sector}: no script on the page")
+                continue
+            record = bulk_index.build_index(product, sector, links[sector])
+            typer.echo(
+                f"{product} sector {sector}: {record['light_curves']} light curves "
+                f"({record['script_bytes']} bytes, sha256 {str(record['script_sha256'])[:12]})"
+            )
+
+
+@app.command("target-lists-sync")
+def target_lists_sync_command() -> None:
+    """Download the official two-minute and 20-second target lists of every sector."""
+    from golge.data import target_lists  # noqa: PLC0415
+
+    record = target_lists.sync()
+    typer.echo(
+        f"{record['rows']} target rows; two-minute lists of "
+        f"{len(record['two_min_sectors'])} sectors, 20-second lists of "  # type: ignore[arg-type]
+        f"{len(record['twenty_s_sectors'])} sectors; {target_lists.table_path()}"  # type: ignore[arg-type]
+    )
+
+
 @app.command("novelty")
 @locked(_pilot_root)
 def novelty() -> None:
@@ -3294,7 +3335,7 @@ def benchmark_command(
         toi_candidates,
         toi_query_text,
     )
-    from golge.data import mast  # noqa: PLC0415
+    from golge.data import mast, target_lists  # noqa: PLC0415
     from golge.search.pipeline import search_star  # noqa: PLC0415
 
     root = campaign_dir("benchmark")
@@ -3306,7 +3347,8 @@ def benchmark_command(
     for row in toi_candidates(read_table("exofop_toi"), cfg).to_dict("records"):
         if len(tois) >= int(cfg["n_tois"]):
             break
-        if not mast.short_cadence_sectors(int(row["tic_id"]), exptimes):
+        tic = int(row["tic_id"])
+        if not target_lists.short_cadence_sectors([tic], exptimes)[tic]:
             tois.append({str(k): v for k, v in row.items()})
     toi_frame = pd.DataFrame(tois)
     tics = sorted(set(hawthorn["tic_id"].astype(int)) | set(toi_frame["tic_id"].astype(int)))
