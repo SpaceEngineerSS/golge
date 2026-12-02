@@ -219,3 +219,7 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - **Fold 1 chain** in `gate-bases`: 3 of 7 decided (`s0097_c3_3` with a basis at about 01:37Z); 13 of 17 in all. The fourth is slow: **MAST queries time out** ("Timeout limit of 600 exceeded"), 19 times between 00:45Z and 03:02Z, at most a third attempt; each was retried by the step itself. A network condition, nothing to fix; the step is alive. The bases will end later than 04:30Z. No fold 1 star searched.
   - **Watcher** alive and waiting (hourly lines to 03:03Z); nothing claimed.
   - The supervision timer ran through the period. No failure, no restart. 5.1–8.7 GB free memory.
+- 2026-12-02T05:10Z Period 03:12Z–05:10Z; readings at 03:38Z, 04:07Z, 04:36Z and 05:06Z.
+  - **Fold 1 chain** in `gate-bases`: 6 of 7 decided, all with a basis (`s0093_c4_3` in 8,056 s through the MAST timeouts, then `s0095_c3_1` in 864 s and `s0096_c3_2` in 977 s); 16 of 17 in all. The last one has run since about 04:05Z: MAST again, 4 timeouts and one 502 Bad Gateway between 04:22Z and 05:01Z (25 failed queries since 23:02Z, each retried by the step, none beyond a third attempt). The step is alive. No fold 1 star searched.
+  - **Watcher** alive and waiting (hourly lines to 05:03Z); nothing claimed.
+  - The supervision timer ran through the period. No failure, no restart. 7.2–7.5 GB free memory.
