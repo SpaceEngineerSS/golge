@@ -230,3 +230,8 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - **38 stars are in both folds** (open-questions). Their fold 0 search outputs (228 files, 3.2 MB) were copied, unread, to `<gate>/stages/fold0_inputs/search_observed_of_stars_also_in_fold1/` before the search.
   - **Relaunched** at 07:08Z from the frozen copy of `45c9f11` (search only, night mode); the watcher at 07:09Z. The spent claim was moved aside by hand (`watch_launched.spent_20261202T0654Z`), with a line in the watcher's log, so that the watcher can start the evaluation once more; the refused evaluate log is kept as `g10_evaluate.log.refused_20261202T0654Z`.
   - **Search running:** round 1 with 4 workers (2 below 3 GiB free); 36 fold 1 stars searched in the first minute. 6.6 GB free.
+- 2026-12-02T07:32Z **Operator decision on the 38 shared host stars, applied before the evaluation.**
+  - The watcher was stopped by hand at 07:23Z while it was waiting (nothing started, nothing claimed), so that the evaluation and the report run from the commit holding the decision. The search chain was not touched.
+  - **Report step** (`cad1c2a`): `gate-report` computes the gate on all fold 1 objects (primary) and without the 43 objects on the 38 host stars also in fold 0 (clean subset: 364 objects on 350 stars), and sets the joint verdict: passed only if both pass, "inconclusive" if they differ. Tests added. Recorded in ADR 0001 and open-questions (with the open item for fold 2) before any sealed output exists.
+  - **Watcher relaunched** at 07:30Z from the frozen copy of `cad1c2a` (idle priority, night mode passed on); waiting. The chain it starts copies main's HEAD at that moment, which holds the report change.
+  - **Search:** round 1 running with 4 workers.
