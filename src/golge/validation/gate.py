@@ -13,7 +13,8 @@ Statistics on matched gate objects, every threshold from
    the coverage and bias tests of all parameters form one family, which a
    perfectly calibrated fitter passes with probability 1 - family_alpha;
 4. duo containment: the fraction of duo test cases whose literature period is
-   in our surviving alias set, against ``min_duo_containment``.
+   in our surviving alias set, against ``min_duo_containment``; with fewer
+   than ``duo_min_cases`` cases it is a limitation and leaves the verdict.
 
 The gate record holds the search configuration hash, the git tree hashes of
 ``src/`` and ``configs/``, the fold hash and the results. Export refuses
@@ -113,16 +114,26 @@ def coverage(z: pd.Series, cfg: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def duo_containment(contained: Sequence[bool], cfg: Mapping[str, Any]) -> dict[str, Any]:
-    """Return the fraction of duo test cases whose true period survived our pruning."""
+    """Return the fraction of duo test cases whose true period survived our pruning.
+
+    ``status`` is "limitation" when fewer than ``duo_min_cases`` cases count:
+    the test is then reported, not passed or failed, and leaves the verdict
+    (``evaluate``); ``passed`` is the bare comparison with the minimum.
+    """
     k, n = int(sum(bool(c) for c in contained)), len(contained)
     lo, hi = clopper_pearson(k, n)
     fraction = k / n if n else float("nan")
+    passed = bool(n and fraction >= float(cfg["min_duo_containment"]))
+    minimum = int(cfg["duo_min_cases"])
+    status = "limitation" if n < minimum else ("passed" if passed else "failed")
     return {
         "n": n,
         "contained": k,
         "fraction": fraction,
         "interval": [lo, hi],
-        "passed": bool(n and fraction >= float(cfg["min_duo_containment"])),
+        "min_cases": minimum,
+        "status": status,
+        "passed": passed,
     }
 
 
@@ -141,7 +152,7 @@ def evaluate(
     result["passed"] = bool(
         result["detection"]["passed"]
         and all(c["passed"] for c in result["coverage"].values())
-        and result["duo_containment"]["passed"]
+        and result["duo_containment"]["status"] != "failed"
     )
     return result
 

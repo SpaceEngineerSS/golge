@@ -55,10 +55,9 @@ frozen_utc = "2026-11-15T10:20:04+00:00"
 # Seasons as the search groups sectors (configs/search.toml [stitch]
 # season_gap_days).
 season_gap_days = 60.0
-# Below min_cases the duo test is reported as a limitation (operator,
-# 2026-11-15): with fewer, the containment fraction's binomial interval is
-# wider than the difference between a working and a failing alias pruning.
-min_cases = 10
+# The minimum number of cases below which the duo test is a limitation is
+# [gate] duo_min_cases (moved there 2026-12-02 from min_cases here, where no
+# code read it; the value and its rationale are unchanged).
 
 [expected_snr]
 # Only objects whose expected SNR clears the product's single-event threshold
@@ -286,6 +285,25 @@ family_alpha = 0.05
 # window (z_conf = 3); 0.9 allows for a few cases with underestimated
 # literature or event timing errors.
 min_duo_containment = 0.9
+# Duo denominator (proposal a1 of the fold 1 post-mortem,
+# docs/reports/p3-gate-fold1-postmortem.md, section 1). "flagged" is the
+# pre-registered rule: every duo test case of the frozen fold, flagged from
+# the published ephemeris and the sector list, counts. On fold 1, 19 of its
+# 22 cases could not be recovered (no or one covered epoch, or an expected
+# SNR below the threshold). "recoverable": a flagged case counts only when
+# our light curve covers exactly two of its epochs, in different seasons
+# ([duo_cases] season_gap_days), and each epoch's own expected SNR clears its
+# product's promotion threshold (golge.validation.gate_run.object_row).
+# The choice is the operator's.
+duo_denominator = "recoverable"
+# Below duo_min_cases counted cases the duo test is reported as a limitation,
+# not as passed or failed, and does not enter the verdict (operator,
+# 2026-11-15, as [duo_cases] min_cases): with fewer, the containment
+# fraction's binomial interval is wider than the difference between a working
+# and a failing alias pruning (10 of 10 contained gives a 95 % lower bound of
+# 0.69). The rule was in this file but not in the code until 2026-12-02;
+# 0 restores the behaviour of the code before then.
+duo_min_cases = 10
 parameters = ["period_days", "t0_btjd", "radius_ratio", "duration_days"]
 # Fixed 2026-11-16, before any gate search. A promoted TCE recovers an object
 # when one of its events lies within match_duration_fraction of the object's

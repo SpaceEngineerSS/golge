@@ -79,6 +79,82 @@ def test_object_row_counts_matches_and_containment() -> None:
     assert matched["tce_id"] == "t1"
 
 
+def test_a_duo_case_counts_only_with_two_detectable_epochs_in_two_seasons() -> None:
+    summary = {"uncotrended_sectors": []}
+    row, _ = gate_run.object_row(
+        _obj(), _lc(depth=0.004), _duo_tce(), summary, (SEARCH, VALIDATION)
+    )
+    assert row["epoch_seasons"] == [0, 1]
+    assert row["epoch_detectable"] == [True, True]
+    assert row["duo_recoverable"]
+    # Too shallow: each epoch's expected SNR (about 3) is below the QLP duo threshold.
+    shallow, _ = gate_run.object_row(
+        _obj(depth=0.0005), _lc(depth=0.0005), _duo_tce(), summary, (SEARCH, VALIDATION)
+    )
+    assert shallow["n_covered"] == 2
+    assert not shallow["duo_recoverable"]
+    # One covered epoch only (the period puts the second outside the data).
+    one, _ = gate_run.object_row(
+        _obj(period_days=1000.0), _lc(depth=0.004), _duo_tce(), summary, (SEARCH, VALIDATION)
+    )
+    assert one["n_covered"] == 1
+    assert not one["duo_recoverable"]
+    # Two epochs in one season: not a duo for this test.
+    close = {**VALIDATION, "duo_cases": {**VALIDATION["duo_cases"], "season_gap_days": 1000.0}}
+    same, _ = gate_run.object_row(_obj(), _lc(depth=0.004), _duo_tce(), summary, (SEARCH, close))
+    assert same["epoch_seasons"] == [0, 0]
+    assert not same["duo_recoverable"]
+    # An object not flagged as a duo case never counts.
+    flagless, _ = gate_run.object_row(
+        _obj(duo_case=False), _lc(depth=0.004), _duo_tce(), summary, (SEARCH, VALIDATION)
+    )
+    assert not flagless["duo_recoverable"]
+
+
+def _duo_table() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "qlp_category": ["no QLP"] * 4,
+            "expected_detectable": [True] * 4,
+            "recovered": [True] * 4,
+            "duo_case": [True, True, True, False],
+            "duo_recoverable": [True, False, False, False],
+            "duo_contained": [True, False, False, False],
+        }
+    )
+
+
+def test_the_duo_denominator_is_switchable_and_the_old_rule_reachable() -> None:
+    cfg = VALIDATION["gate"]
+    assert cfg["duo_denominator"] == "recoverable"
+    table = _duo_table()
+    assert len(gate_run.duo_rows(table, cfg)) == 1
+    assert len(gate_run.duo_rows(table, {**cfg, "duo_denominator": "flagged"})) == 3
+    with pytest.raises(ValueError, match="duo_recoverable"):
+        gate_run.duo_rows(table.drop(columns="duo_recoverable"), cfg)
+    with pytest.raises(ValueError, match="unknown"):
+        gate_run.duo_rows(table, {**cfg, "duo_denominator": "all"})
+
+
+def test_below_the_minimum_the_duo_test_is_a_limitation_and_leaves_the_verdict() -> None:
+    cfg = VALIDATION["gate"]
+    assert cfg["duo_min_cases"] == 10
+    few = gate.duo_containment([False, True, False], cfg)
+    assert few["status"] == "limitation"
+    assert few["n"] == 3
+    enough = gate.duo_containment([False] * 10, cfg)
+    assert enough["status"] == "failed"
+    assert gate.duo_containment([True] * 10, cfg)["status"] == "passed"
+    # The code before 2026-12-02 had no minimum: duo_min_cases = 0.
+    old = {**cfg, "duo_min_cases": 0}
+    assert gate.duo_containment([False, True, False], old)["status"] == "failed"
+    assert gate.duo_containment([], old)["status"] == "failed"
+    rng = np.random.default_rng(6)
+    z = {p: pd.Series(rng.normal(0, 1, 300)) for p in cfg["parameters"]}
+    assert gate.evaluate([True] * 20, z, [False, False, True], cfg)["passed"]
+    assert not gate.evaluate([True] * 20, z, [False, False, True], old)["passed"]
+
+
 def test_the_snr_calibration_applies_before_the_detectability_cut() -> None:
     plain, _ = gate_run.object_row(
         _obj(), _lc(depth=0.004), _duo_tce(), {"uncotrended_sectors": []}, (SEARCH, VALIDATION)
@@ -156,6 +232,7 @@ def test_split_gate_gives_every_statistic_per_category() -> None:
             "expected_detectable": [True, True, True, False],
             "recovered": [True, False, True, False],
             "duo_case": [False, True, True, False],
+            "duo_recoverable": [False, True, True, False],
             "duo_contained": [False, True, False, False],
         }
     )
@@ -179,6 +256,7 @@ def _gate_rows() -> pd.DataFrame:
             "expected_detectable": [True, True, True, False],
             "recovered": [True, False, True, False],
             "duo_case": [False, True, True, False],
+            "duo_recoverable": [False, True, True, False],
             "duo_contained": [False, True, False, False],
         }
     )

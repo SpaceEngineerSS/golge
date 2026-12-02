@@ -3201,7 +3201,7 @@ def gate_report_command(
     cotrended, QLP uncotrended, QLP mixed; information only).
     """
     from golge.validation import gate, sealed  # noqa: PLC0415
-    from golge.validation.gate_run import split_gate  # noqa: PLC0415
+    from golge.validation.gate_run import duo_rows, split_gate  # noqa: PLC0415
 
     root = _gate_root()
     rows = _frozen_fold(fold)
@@ -3221,7 +3221,7 @@ def gate_report_command(
     result = gate.evaluate(
         list(detectable["recovered"].astype(bool)),
         {p: pd.Series(v, dtype=float) for p, v in z_by.items()},
-        list(table[table["duo_case"].astype(bool)]["duo_contained"].astype(bool)),
+        list(duo_rows(table, cfg["gate"])["duo_contained"].astype(bool)),
         cfg["gate"],
     )
     result["split_by_qlp_cotrending_information_only"] = split_gate(table, z_by_object, cfg["gate"])
@@ -3249,6 +3249,8 @@ def gate_report_command(
         "fit_failures": sum(n for s, n in complete["job_status"].items() if s != "done"),
         "no_limb_darkening": int(fit_jobs[0]["no_limb_darkening"]) if fit_jobs else 0,
         "duo_cases": int(table["duo_case"].astype(bool).sum()),
+        "duo_cases_counted": len(duo_rows(table, cfg["gate"])),
+        "duo_denominator": str(cfg["gate"]["duo_denominator"]),
     }
     gate.write_record(root / "gate_record.json", current, fold, attempt, result)
     (root / f"gate_fold{fold}_report.json").write_text(

@@ -45,6 +45,68 @@ def qlp_category(
     return "QLP uncotrended" if len(left) == len(qlp) else "QLP mixed"
 
 
+def epoch_detectable(
+    obj: Mapping[str, Any],
+    lc: StarLightCurve,
+    covered: tuple[Sequence[float], Sequence[tuple[float, float]]],
+    uncotrended: set[int],
+    cfgs: tuple[Mapping[str, Any], Mapping[str, Any]],
+) -> list[bool]:
+    """Return, per covered epoch, whether its own expected SNR clears its own threshold.
+
+    ``covered``: the epochs and their (noise, cadence) from ``point_sigma``.
+    Each epoch takes the threshold of its sector's product, with the number
+    of covered epochs, uncotrended when its sector was left uncotrended
+    (``promotion_threshold``); ``cfgs`` is (search, [expected_snr]).
+    """
+    search_cfg, expected_cfg = cfgs
+    epochs, sigmas = covered
+    by_sector = lc.product_by_sector()
+    depth = float(obj["depth"])
+    duration = float(obj["duration_hours"]) / HOURS_PER_DAY
+    out = []
+    for sector, (sigma, cadence) in zip(epoch_sectors(lc, epochs), sigmas, strict=True):
+        if not (np.isfinite(sigma) and sigma > 0 and np.isfinite(depth) and np.isfinite(duration)):
+            out.append(False)
+            continue
+        snr = evaluate.expected_snr(
+            depth, duration, sigma, cadence, float(expected_cfg["snr_calibration"])
+        )
+        threshold = evaluate.promotion_threshold(
+            by_sector[sector],
+            len(epochs),
+            search_cfg,
+            expected_cfg,
+            uncotrended=sector in uncotrended,
+        )
+        out.append(threshold is not None and snr >= threshold)
+    return out
+
+
+def duo_rows(group: pd.DataFrame, cfg: Mapping[str, Any]) -> pd.DataFrame:
+    """Return the objects that count in the duo containment test (``[gate] duo_denominator``).
+
+    "flagged": every duo test case of the frozen fold; "recoverable": those
+    with ``duo_recoverable`` (``object_row``).
+
+    Raises
+    ------
+    ValueError
+        An unknown denominator, or "recoverable" on a table without the column.
+    """
+    duo = group[group["duo_case"].astype(bool)]
+    rule = str(cfg["duo_denominator"])
+    if rule == "flagged":
+        return duo
+    if rule != "recoverable":
+        msg = f"unknown [gate] duo_denominator {rule!r}"
+        raise ValueError(msg)
+    if "duo_recoverable" not in group.columns:
+        msg = "the object table has no duo_recoverable column (written before 2026-12-02)"
+        raise ValueError(msg)
+    return duo[duo["duo_recoverable"].astype(bool)]
+
+
 def object_row(
     obj: Mapping[str, Any],
     lc: StarLightCurve,
@@ -95,6 +157,13 @@ def object_row(
         else None
     )
     detectable = bool(epochs) and threshold is not None and np.isfinite(snr) and snr >= threshold
+    each = epoch_detectable(
+        obj, lc, (epochs, sigmas), {int(s) for s in uncotrended}, (search_cfg, expected_cfg)
+    )
+    seasons = evaluate.epoch_seasons(lc, epochs, float(cfg["duo_cases"]["season_gap_days"]))
+    recoverable = bool(
+        obj.get("duo_case") and len(epochs) == 2 and len(set(seasons)) == 2 and all(each)  # noqa: PLR2004 - a duo has two epochs
+    )
     matched = evaluate.match(epochs, tces, duration, float(gate_cfg["match_duration_fraction"]))
     contained = bool(
         obj.get("duo_case")
@@ -117,6 +186,9 @@ def object_row(
         "snr_calibration": float(expected_cfg["snr_calibration"]),
         "threshold": threshold,
         "expected_detectable": detectable,
+        "epoch_seasons": seasons,
+        "epoch_detectable": each,
+        "duo_recoverable": recoverable,
         "recovered": matched is not None,
         "matched_tce": None if matched is None else str(matched.get("tce_id")),
         "matched_kind": None if matched is None else str(matched["kind"]),
@@ -302,7 +374,7 @@ def _statistics(
     detectable = group[group["expected_detectable"].astype(bool)]
     fitted = [z_by_object[int(i)] for i in group.index if int(i) in z_by_object]
     z = {p: pd.Series([f[p] for f in fitted if p in f], dtype=float) for p in cfg["parameters"]}
-    duo = group[group["duo_case"].astype(bool)]
+    duo = duo_rows(group, cfg)
     return {
         "n_objects": len(group),
         "n_fitted": len(fitted),

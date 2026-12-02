@@ -49,6 +49,24 @@ def covered_epochs(
     return out
 
 
+def epoch_seasons(lc: StarLightCurve, epochs: Sequence[float], season_gap_days: float) -> list[int]:
+    """Return the season of each epoch's sector in our light curve.
+
+    Seasons group sectors whose first cadences are within ``season_gap_days``
+    of the previous sector's, as the gate pool groups sector windows
+    (``golge.validation.pool.windows``).
+    """
+    starts = sorted((float(lc.time[lc.sector == s].min()), int(s)) for s in np.unique(lc.sector))
+    season_of: dict[int, int] = {}
+    season, last = -1, None
+    for start, sector in starts:
+        if last is None or start - last > season_gap_days:
+            season += 1
+        season_of[sector] = season
+        last = start
+    return [season_of[int(lc.sector[int(np.argmin(np.abs(lc.time - e)))])] for e in epochs]
+
+
 def point_sigma(lc: StarLightCurve, near: float, window_days: float) -> tuple[float, float]:
     """Return the per-point noise and cadence (s) of the data around a time.
 
