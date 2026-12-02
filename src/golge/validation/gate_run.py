@@ -255,6 +255,67 @@ def fit_events(tce: Mapping[str, Any], time: np.ndarray) -> list[float]:
     return events
 
 
+def refine_tce(
+    tce: Mapping[str, Any],
+    events: pd.DataFrame | None,
+    fit_cfg: Mapping[str, Any],
+    step_fraction: float,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return a periodic TCE with its ephemeris refined on the search's events, and a record.
+
+    ``events``: the star's recorded single events (``tic<ID>_events.parquet``),
+    or None. Search-pass events carry no mid-time error; theirs is then the
+    standard deviation of a uniform error over one box-centre step,
+    ``step_fraction`` x duration / sqrt(12) (``golge.search.single``). The
+    TCE is returned unchanged, with the reason, when ``[fit] period_refine``
+    is false, it is not periodic, or fewer than two epochs have an event.
+    """
+    from golge.validation.fits import Start, refine_ephemeris  # noqa: PLC0415
+
+    out = {str(k): v for k, v in tce.items()}
+    if str(tce["kind"]) != "periodic" or not bool(fit_cfg["period_refine"]):
+        return out, {"status": "not applied"}
+    if events is None or events.empty:
+        return out, {"status": "no recorded events; search prior kept"}
+    errors = (
+        events["t0_err_days"].to_numpy(dtype=float)
+        if "t0_err_days" in events.columns
+        else np.full(len(events), np.nan)
+    )
+    grid = step_fraction * events["duration_days"].to_numpy(dtype=float) / np.sqrt(12.0)
+    errors = np.where(np.isfinite(errors) & (errors > 0), errors, grid)
+    start = Start(
+        kind="periodic",
+        t0=float(tce["t0_btjd"]),
+        t14=float(tce["duration_days"]),
+        depth=float(tce.get("depth", np.nan)),
+        period=float(tce["period_days"]),
+        period_err=float(tce.get("period_err_days", np.nan)),
+    )
+    found = refine_ephemeris(
+        (events["t0_btjd"].to_numpy(dtype=float), errors, events["snr"].to_numpy(dtype=float)),
+        start,
+        fit_cfg,
+        step_fraction,
+    )
+    if found is None:
+        return out, {"status": "fewer than two epochs with an event; search prior kept"}
+    out.update({"t0_btjd": found.t0, "period_days": found.period})
+    record = {
+        "status": "refined",
+        "search_t0_btjd": start.t0,
+        "search_period_days": start.period,
+        "search_period_err_days": start.period_err,
+        "t0_btjd": found.t0,
+        "period_days": found.period,
+        "period_err_days": found.period_err,
+        "prior_half_width_days": found.half_width,
+        "epochs": list(found.epochs),
+        "event_times_btjd": list(found.times),
+    }
+    return out, record
+
+
 def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
     """Fit one recovered archive-confirmed object's TCE and write its fit (P3.3, decision Q2).
 
@@ -262,7 +323,9 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
     excluded from the detrending and cotrending fits), within two durations
     of it, with the light curve's per-point errors or, with ``[fit] noise =
     "measured"``, each sector's measured scatter inflated for red noise
-    (``golge.validation.fits.measured_error``). ``job`` is the star's
+    (``golge.validation.fits.measured_error``). A periodic TCE's ephemeris
+    and period prior are first refined on the search's recorded events
+    (``refine_tce``, ``[fit] period_refine``). ``job`` is the star's
     search job plus ``tce`` (the matched row), ``ld_prior``, ``fit_cfg`` and
     ``fit_path``.
     """
@@ -288,7 +351,13 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
     from golge.validation.injection import apply_job_injections  # noqa: PLC0415
 
     detrend_cfg, search_cfg = load_config("detrend"), load_config("search")
-    tce = job["tce"]
+    events_path = Path(job["out_dir"]) / f"tic{int(job['tic_id'])}_events.parquet"
+    tce, refinement = refine_tce(
+        job["tce"],
+        pd.read_parquet(events_path) if events_path.is_file() else None,
+        job["fit_cfg"],
+        float(search_cfg["single"]["step_fraction"]),
+    )
     lc = load_star(
         Path(job["lightcurve_dir"]), int(job["tic_id"]), search_cfg["stitch"]["priority"]
     )
@@ -342,7 +411,11 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
             noise_rows.append({"sector": sector, "t0_btjd": float(t0), **(noise or {})})
         keep = (np.abs(time - t0) < half) & np.isfinite(flux) & np.isfinite(err)
         pieces.append((time[keep], flux[keep], err[keep]))
-    out: dict[str, Any] = {"tic_id": int(job["tic_id"]), "tce_id": str(tce.get("tce_id"))}
+    out: dict[str, Any] = {
+        "tic_id": int(job["tic_id"]),
+        "tce_id": str(tce.get("tce_id")),
+        "period_refinement": refinement,
+    }
     if not pieces or sum(p[0].size for p in pieces) < 10:  # noqa: PLR2004 - too few points to fit
         out["status"] = "no data around the events"
     else:
@@ -357,6 +430,7 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
             if str(tce["kind"]) == "periodic"
             else None,
             t0_2=float(tce["t0_2_btjd"]) if str(tce["kind"]) == "duo" else None,
+            period_half_width=refinement.get("prior_half_width_days"),
         )
         result = fit_transit(data, start, job["ld_prior"], job["fit_cfg"])  # type: ignore[arg-type]
         out.update(

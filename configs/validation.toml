@@ -254,6 +254,42 @@ baseline_durations = 2.0
 # (duration), 0.89 (period): an estimate; the validation rerun measures it.
 # The factor is the standard one, not tuned on these fits.
 noise = "measured"
+# Period refinement before a periodic fit (fix b1 of the fold 1 post-mortem,
+# docs/reports/p3-gate-fold1-postmortem.md, section 3). The search's periodic
+# TCE comes from one season; its period prior, +-5 search errors (0.24-0.37 d
+# on fold 1), is about 10,000 times the posterior width, and on fold 1 the
+# sampler settled on a smeared mode: our ephemerides drifted by 58-203 min
+# from the search's own events and T14 came out 0.9-2.1 h long. With
+# period_refine = true the period and T0 are first refined by a weighted
+# linear fit of the search's own per-epoch single-event times (epoch number
+# against time; golge.validation.fits.refine_ephemeris), and the period
+# prior is centred on the refined period. With fewer than two epochs, or
+# false, the start and prior are the search's, as before.
+period_refine = true
+# An event belongs to an epoch when it lies within this many T14 of the
+# current ephemeris, plus period_refine_window_sigmas x |epoch| x sigma_P
+# for the ephemeris' own uncertainty, and never more than half a period: one
+# T14 keeps events whose time is off by up to a duration (the search's box
+# centres step by step_fraction x T14) and excludes events clear of the
+# transit; 3 sigma is the usual coverage of a prediction.
+period_refine_window_durations = 1.0
+period_refine_window_sigmas = 3.0
+# An event selected by the first, wide windows can belong to something else
+# (another object, a systematic). After each fit the event farthest from the
+# line is dropped while it is more than this many of its own errors away,
+# one at a time, keeping at least two: 5, so that a real event is not lost
+# to an error that is too small (search-pass events carry only the grid
+# resolution as their error, golge.validation.gate_run.refine_tce).
+period_refine_clip_sigmas = 5.0
+# Prior half-width: this many sigma_P of the linear fit, the multiple the
+# present prior applies to the search's error, so only the error changes.
+period_prior_sigmas = 5.0
+# Floor of the half-width, so that a two-epoch fit (no scatter to measure)
+# or underestimated event errors cannot give a vanishing width: the period
+# change that moves the outermost event by this many search grid steps
+# (configs/search.toml [single] step_fraction x T14), the resolution of the
+# per-epoch times.
+period_refine_floor_steps = 1.0
 
 [gate]
 # Minimum detection fraction of expected-detectable objects (operator,

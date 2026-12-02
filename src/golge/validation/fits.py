@@ -79,6 +79,134 @@ class Start:
     period: float | None = None
     period_err: float | None = None
     t0_2: float | None = None
+    period_half_width: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Ephemeris:
+    """A linear ephemeris fitted to per-epoch event times (``refine_ephemeris``).
+
+    ``t0`` is at epoch 0 of the start; ``half_width`` is the period prior's
+    half-width; ``epochs`` and ``times`` are the events used.
+    """
+
+    t0: float
+    period: float
+    period_err: float
+    half_width: float
+    epochs: tuple[int, ...]
+    times: tuple[float, ...]
+
+
+# Passes of select-then-fit in refine_ephemeris: a cap against a selection
+# that alternates between two sets; a stable selection ends the loop sooner.
+MAX_REFINE_PASSES = 10
+
+
+def linear_ephemeris(
+    epochs: np.ndarray, times: np.ndarray, errors: np.ndarray
+) -> tuple[float, float, float]:
+    """Return (T0, P, sigma_P) of the weighted least-squares line time = T0 + epoch x P.
+
+    The covariance is scaled by the reduced chi-square when it exceeds 1 and
+    there are more than two epochs, so a scatter larger than the stated
+    errors widens sigma_P; it is never narrowed.
+    """
+    weights = 1.0 / errors**2
+    design = np.column_stack([np.ones(epochs.size), epochs.astype(float)])
+    cov = np.linalg.inv(design.T @ (design * weights[:, None]))
+    coef = cov @ (design.T @ (weights * times))
+    dof = epochs.size - 2
+    if dof > 0:
+        chi2 = float(np.sum(weights * (times - design @ coef) ** 2))
+        cov = cov * max(1.0, chi2 / dof)
+    return float(coef[0]), float(coef[1]), float(np.sqrt(cov[1, 1]))
+
+
+def _clipped_fit(
+    n: np.ndarray, data: tuple[np.ndarray, np.ndarray], index: list[int], clip: float
+) -> tuple[list[int], tuple[float, float, float]]:
+    """Fit the line, dropping the worst event while it lies beyond ``clip`` of its errors.
+
+    One event at a time, and never below two; returns the kept indices and the fit.
+    """
+    times, errors = data
+    while True:
+        at = np.asarray(index)
+        fit = linear_ephemeris(n[at], times[at], errors[at])
+        if len(index) <= 2:  # noqa: PLR2004 - a line needs two epochs
+            return index, fit
+        off = np.abs(times[at] - fit[0] - n[at] * fit[1]) / errors[at]
+        worst = int(np.argmax(off))
+        if off[worst] <= clip:
+            return index, fit
+        index = [i for k, i in enumerate(index) if k != worst]
+
+
+def refine_ephemeris(
+    events: tuple[np.ndarray, np.ndarray, np.ndarray],
+    start: Start,
+    cfg: Mapping[str, Any],
+    step_fraction: float,
+) -> Ephemeris | None:
+    """Return a periodic start's ephemeris refined on the search's own per-epoch events.
+
+    ``events``: (mid-time, mid-time error, SNR) of the search's recorded
+    single events. An event belongs to the epoch n nearest it on the current
+    ephemeris when it lies within ``period_refine_window_durations`` x T14 +
+    ``period_refine_window_sigmas`` x |n| x sigma_P of it (at most half a
+    period); per epoch the highest-SNR event is kept. The line is fitted
+    (``linear_ephemeris``), events beyond ``period_refine_clip_sigmas`` of
+    their errors from it dropped one at a time, and the selection repeated on the new ephemeris
+    until it no longer changes. The prior half-width is
+    ``period_prior_sigmas`` x sigma_P, floored at ``period_refine_floor_steps``
+    search grid steps (``step_fraction`` x T14) over the epoch span, the
+    period change that moves the outermost event by that much. None with
+    fewer than two epochs: the start's prior is then kept.
+    """
+    times, errors, snrs = (np.asarray(a, dtype=float) for a in events)
+    usable = np.isfinite(times) & np.isfinite(errors) & (errors > 0) & np.isfinite(snrs)
+    times, errors, snrs = times[usable], errors[usable], snrs[usable]
+    if start.period is None or times.size < 2:  # noqa: PLR2004 - a line needs two points
+        return None
+    t0, period = start.t0, float(start.period)
+    period_err = float(start.period_err) if start.period_err is not None else 0.0
+    period_err = period_err if np.isfinite(period_err) else 0.0
+    chosen: tuple[int, ...] = ()
+    kept: list[int] = []
+    for _ in range(MAX_REFINE_PASSES):
+        n = np.round((times - t0) / period)
+        window = np.minimum(
+            float(cfg["period_refine_window_durations"]) * start.t14
+            + float(cfg["period_refine_window_sigmas"]) * np.abs(n) * period_err,
+            0.5 * period,
+        )
+        best: dict[int, int] = {}
+        for i in np.flatnonzero(np.abs(times - t0 - n * period) < window):
+            epoch = int(n[i])
+            if epoch not in best or snrs[i] > snrs[best[epoch]]:
+                best[epoch] = int(i)
+        selection = tuple(sorted(best.values()))
+        if len(selection) < 2:  # noqa: PLR2004 - a line needs two epochs
+            return None
+        if selection == chosen:
+            break
+        chosen = selection
+        kept, (t0, period, period_err) = _clipped_fit(
+            n, (times, errors), list(chosen), float(cfg["period_refine_clip_sigmas"])
+        )
+    index = np.asarray(kept)
+    epochs = np.round((times[index] - t0) / period).astype(int)
+    span = int(epochs.max() - epochs.min())
+    floor = float(cfg["period_refine_floor_steps"]) * step_fraction * start.t14 / span
+    return Ephemeris(
+        t0=t0,
+        period=period,
+        period_err=period_err,
+        half_width=max(float(cfg["period_prior_sigmas"]) * period_err, floor),
+        epochs=tuple(int(e) for e in epochs),
+        times=tuple(float(t) for t in times[index]),
+    )
 
 
 def window_durations(cfg: Mapping[str, Any]) -> float:
@@ -192,6 +320,9 @@ def prior_transform(
     k_max = 2.0 * math.sqrt(max(start.depth, 1e-8))
     period = float(start.period) if start.period is not None else 0.0
     period_err = float(start.period_err) if start.period_err is not None else 0.01 * period
+    half_width = (
+        float(start.period_half_width) if start.period_half_width is not None else 5.0 * period_err
+    )
     second = float(start.t0_2) if start.t0_2 is not None else 0.0
     centre = start.t0 + n_ref * period
 
@@ -204,7 +335,7 @@ def prior_transform(
         x[4] = norm.ppf(cube[4], *ld_prior["u1"])
         x[5] = norm.ppf(cube[5], *ld_prior["u2"])
         if start.kind == "periodic":
-            x[6] = period + (cube[6] - 0.5) * 10.0 * period_err
+            x[6] = period + (cube[6] - 0.5) * 2.0 * half_width
         if start.kind == "duo":
             x[6] = second + (cube[6] - 0.5) * start.t14
         return x
@@ -239,7 +370,8 @@ def fit_transit(
     log-uniform within the factor ``cfg`` t14_prior_factor of the start's;
     k uniform in (0, 2 sqrt(depth)); b uniform in [0, 1); u1, u2 Gaussian
     (``ld_prior``); the period of a periodic TCE uniform within 5 of its
-    search errors. A duo's period is not fitted: its alias set comes from the
+    search errors, or within ``start.period_half_width`` when it is set
+    (``refine_ephemeris``). A duo's period is not fitted: its alias set comes from the
     search.
 
     Sampler (``cfg``, optional): ``sample`` is dynesty's sampling method
