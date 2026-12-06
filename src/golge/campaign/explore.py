@@ -49,6 +49,19 @@ def campaign_config(name: str | None = None) -> dict[str, Any]:
     }
 
 
+def regular_sectors(sectors: Sequence[int], non_regular: Sequence[int]) -> list[int]:
+    """Return the sectors of a field without the non-regular entries of the sector table.
+
+    non_regular is configs/selection.toml [baseline] non_regular_sectors
+    (1751: the 3I/ATLAS observations of 2026 Jan 15-22, a week of data that is
+    not a survey sector; excluded from baselines since Phase 1b). The field
+    query (TESScut) and the bulk-script pages list such entries like sectors,
+    so the indexed path drops them here.
+    """
+    skip = {int(s) for s in non_regular}
+    return sorted(int(s) for s in sectors if int(s) not in skip)
+
+
 def novelty_columns(
     tce_sectors: Sequence[int],
     tess_spoc_sectors: Sequence[int],
@@ -423,6 +436,18 @@ def edge_distance(time: np.ndarray, t0: float, gap_days: float) -> float:
     return float(min(t0 - starts[inside][0], ends[inside][0] - t0))
 
 
+def bad_flux_fraction(quality: np.ndarray, flux: np.ndarray, floor: float) -> float:
+    """Return the share of a segment's unflagged cadences whose flux is unusable.
+
+    Of the cadences with quality 0, those whose normalised flux is not a
+    number or is at or below ``floor``. NaN when no cadence is unflagged.
+    """
+    values = np.asarray(flux, dtype=float)[np.asarray(quality) == 0]
+    if values.size == 0:
+        return float("nan")
+    return float(np.mean(~(values > floor)))
+
+
 def event_triage(
     points: pd.DataFrame,
     chosen: Mapping[int, str],
@@ -438,12 +463,16 @@ def event_triage(
     set when it is below ``[triage.edge] edge_days`` plus half a duration (an
     epoch with no such sector counts as distance 0). ``min_flux`` is the
     smallest unflagged normalised flux of those segments and
-    ``triage_bad_flux`` is set when it is at or below ``[triage.bad_flux]
-    floor``.
+    ``bad_flux_fraction`` the largest share of their unflagged cadences whose
+    flux is not a number or at or below ``[triage.bad_flux] floor``
+    (:func:`bad_flux_fraction`); ``triage_bad_flux`` is set when that share
+    reaches ``[triage.bad_flux] max_fraction``.
     """
-    clean = points[(points["quality"] == 0) & np.isfinite(points["flux_norm"])]
+    unflagged = points[points["quality"] == 0]
+    clean = unflagged[np.isfinite(unflagged["flux_norm"])]
     reach = 1.0 + duration_days
-    distances, minima = [], []
+    floor = float(cfg["bad_flux"]["floor"])
+    distances, minima, shares = [], [], []
     for t0 in epochs:
         near = clean[np.abs(clean["time_btjd"] - float(t0)) <= reach]
         sectors = [
@@ -462,13 +491,21 @@ def event_triage(
                 )
             )
             minima.append(float(own["flux_norm"].min()))
+            whole = unflagged[
+                (unflagged["sector"] == sector) & (unflagged["source_product"] == chosen[sector])
+            ]
+            shares.append(
+                bad_flux_fraction(whole["quality"].to_numpy(), whole["flux_norm"].to_numpy(), floor)
+            )
     edge = min(distances, default=0.0)
     lowest = min(minima, default=float("nan"))
+    share = max(shares, default=float("nan"))
     return {
         "edge_days": edge,
         "triage_edge": bool(edge < float(cfg["edge"]["edge_days"]) + 0.5 * duration_days),
         "min_flux": lowest,
-        "triage_bad_flux": bool(lowest <= float(cfg["bad_flux"]["floor"])),
+        "bad_flux_fraction": share,
+        "triage_bad_flux": bool(share >= float(cfg["bad_flux"]["max_fraction"])),
     }
 
 
@@ -493,11 +530,62 @@ def distinct_events(epochs: Sequence[float], separation_days: float) -> int:
     return count
 
 
+def coincidence(
+    star: int,
+    t0: float,
+    tolerance_days: float,
+    events: Sequence[tuple[int, float]],
+    span_days: float,
+) -> tuple[int, float]:
+    """Return how many other stars have an event at the same time, and how many are expected.
+
+    ``events`` holds (star, event time) for the single-event detections of
+    the stars of one CCD-sector. The count is the number of stars other than
+    ``star`` with a detection within ``tolerance_days`` of ``t0``. The
+    expected number is what detections placed uniformly over the
+    ``span_days`` of the sector would give: the sum over the other stars of
+    min(1, k x 2 x tolerance / span) for a star with k detections.
+    """
+    per_star: dict[int, int] = {}
+    hits: set[int] = set()
+    for other, when in events:
+        if int(other) == star:
+            continue
+        per_star[int(other)] = per_star.get(int(other), 0) + 1
+        if abs(float(when) - t0) <= tolerance_days:
+            hits.add(int(other))
+    share = 2.0 * tolerance_days / span_days if span_days > 0 else 1.0
+    return len(hits), float(sum(min(1.0, k * share) for k in per_star.values()))
+
+
+def same_time_triage(
+    coincidences: Sequence[tuple[int, float]], cfg: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Return the same-time columns of a TCE from its events' coincidences ([triage.same_time]).
+
+    ``coincidences`` holds one :func:`coincidence` result per event of the
+    TCE; the one with the largest count over its expected number is reported.
+    ``triage_same_time`` is set when it counts at least ``min_other_stars``
+    other stars and at least ``min_ratio`` times the expected number.
+    """
+    count, expected = max(
+        coincidences, key=lambda c: (c[0] / max(c[1], 1e-9), c[0]), default=(0, 0.0)
+    )
+    return {
+        "same_time_stars": int(count),
+        "same_time_expected": float(expected),
+        "triage_same_time": bool(
+            count >= int(cfg["min_other_stars"]) and count >= float(cfg["min_ratio"]) * expected
+        ),
+    }
+
+
 TRIAGE_REASONS = (
     ("set_aside", "many TCEs"),
     ("triage_repeating", "repeating events"),
     ("triage_bad_flux", "bad flux"),
     ("triage_edge", "edge"),
+    ("triage_same_time", "same time on other stars"),
     ("triage_stellar_depth", "stellar depth"),
     ("cross_product_sign", "second product shows no dimming"),
     ("flux_background_flag", "flux follows background"),

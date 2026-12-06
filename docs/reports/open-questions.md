@@ -357,3 +357,46 @@ Exploratory, validation incomplete. The triage is `scripts/p3_campaign_triage.py
 - **An eclipsing binary passes the repeating-events rule** when the search promotes only two of its eclipses as singles (TIC 386838610, 13.77 d): the rule counts promoted event times, not the dips in the light curve.
 - **The edge limit (1 day) is a first choice.** It removes the one event read as worth a closer look (TIC 63015614, Sector 46, 0.98 d before the orbit gap) and 14 others that fail no other rule in campaign 2.
 
+## Open items for the next pipeline revision (operator decision of 2026-12-02; nothing changed now)
+
+Recorded from the first triage of the two exploratory campaigns. None is implemented; each changes the search or the triage and waits for the next revision.
+
+1. **The non-positive-flux mask rule must count not-a-number and near-zero cadences.** `configs/detrend.toml nonpositive_segment_limit` counts only cadences with flux <= 0 among the finite ones, so a QLP segment whose bad cadences are not numbers is kept (campaign 2: TIC 54233891, TIC 358115075). The revision has to define the fraction over all otherwise good cadences, including not-a-number ones, and a near-zero level, and re-measure what it removes on the pilot (the rule was set there: 6 of 111 TGLC segments, no QLP or TESS-SPOC segment).
+2. **A same-time-across-stars rule for the triage.** Campaign 2, Sector 71, BTJD 3252.7-3253.0: three stars show the same dip in both products. A report column that counts the stars of the same CCD-sector with an event at the same time would mark them; the time tolerance and the count need a rationale.
+3. **The edge rule needs calibration.** `[triage.edge] edge_days = 1.0` is a first choice; in campaign 2 it is the only rule set on 14 TCEs for review, among them TIC 63015614. To be calibrated on the injections (the recovered fraction against the distance to an edge) before it is used for anything but a report.
+
+## Sector 1751 is a non-regular entry and is now excluded from the indexed path (2026-12-02)
+
+Confirmed on the official sector table (https://heasarc.gsfc.nasa.gov/docs/tess/sector.html, read 2026-12-02T18:10Z): entry "s1751", pointing "Ecliptic", 2026 Jan 15 to 2026 Jan 22, comment "3I/ATLAS observations". It is the entry Phase 1b excluded from baselines (`configs/selection.toml [baseline] non_regular_sectors = [1751]`). The indexed path did not apply that list: TESScut returned 1751 for the field of campaign 2 and the TESS-SPOC bulk page has a script for it, so 189 TESS-SPOC files were fetched and searched.
+
+- **Fixed for later campaigns:** `explore-select` drops the non-regular entries from the field's sectors (`golge.campaign.explore.regular_sectors`, with a test). Campaign 2 was not rerun: its outputs keep the 189 files.
+- **Effect on campaign 2:** 3 of its 7,506 promoted TCEs have their event in Sector 1751, all singles: TIC 19067736 (SNR 60.2) and TIC 17814605 (SNR 18.9), both on stars set aside for more than 20 TCEs, and TIC 67394414 (SNR 11.8), left for review and removed by the triage. None is among the triage survivors, the twelve confirmed TCEs or the figures read by hand. Whether the 189 files changed any other TCE of those stars (the detrending is per sector, the periodic search is not) was not examined.
+- Campaign 1's field has no such entry.
+
+
+## The Gaia DR3 fallback is broken; Gaia DR4 is public: proposal, nothing implemented (2026-12-06)
+
+**What was measured** (TAP_SCHEMA of the two documented services, `configs/endpoints.toml`, read 2026-12-06T00:35Z; on 2026-12-02 the ESA archive answered every query with HTTP 429):
+
+| Service | `gaiadr3` tables | `gaiadr4` tables | Tables the adapter needs |
+|---|---|---|---|
+| ESA (`gaia_esa`) | 91 | 120 | `gaiadr3.gaia_source`, `gaiadr3.dr2_neighbourhood`, `gaiadr3.astrophysical_parameters`: present. `gaiadr4.gaia_source`, `gaiadr4.dr3_neighbourhood`: present |
+| ARI (`gaia_ari`) | 0 | 58 | `gaiadr4.gaia_source` (123 columns), `gaiadr4.dr3_neighbourhood`: present. No DR3 table |
+
+- **The fallback is broken.** `golge.catalog.gaia.GaiaDR3` names `gaiadr3.gaia_source` and `gaiadr3.dr2_neighbourhood` in its queries; `_validation_fetch` falls back to `gaia_ari` when the ESA archive fails, and ARI no longer has those tables. A fetch that needs the DR3 match while the ESA archive refuses now fails instead of falling back. The comment in `configs/catalogs.toml [gaia]` ("gaia_ari is the documented fallback") is no longer true for DR3.
+- **Today the configured path works:** the ESA archive answered a DR3 cone query and a DR3 parameter query on 2026-12-06 (one of five metadata queries got HTTP 503, so it is still loaded).
+- **DR4 at both services:** the ten columns of `[gaia] source_columns` (`source_id`, `ra`, `dec`, `parallax`, `parallax_error`, `pmra`, `pmdec`, `phot_g_mean_mag`, `bp_rp`, `ruwe`) exist under the same names in `gaiadr4.gaia_source` at ARI. `gaiadr4.dr3_neighbourhood` has `source_id`, `dr3_source_id`, `angular_distance`, `magnitude_difference`, `proper_motion_propagation`, `probable_match`. No table named `gaiadr4.astrophysical_parameters` was seen at either service, and no `dr2_neighbourhood` in `gaiadr4`. The DR4 documentation was not read: the meaning of the columns, the reference epoch and whether the definitions (RUWE, the photometry) match DR3 are UNVERIFIED.
+- One star as an example of what a release change does (TIC 63015614): parallax 4.305 +/- 0.023 mas (DR3) against 4.2556 +/- 0.0076 mas (DR4), 2.0 of their combined uncertainty; RUWE 1.39 (DR3) against 1.07 (DR4), which lies on either side of a limit of 1.25 or 1.3 if one were used.
+
+**Proposal for the `CatalogRelease` adapter (not implemented; needs the operator's decision):**
+
+1. **One Gaia adapter, the release in the configuration.** `GaiaDR3` becomes a release-parameterised class (`release`, `schema`, the source table, the cross-match table with the names of its two identifier columns), with one table per release in `configs/catalogs.toml` (`[gaia.releases.DR3]`: `gaiadr3`, `dr2_neighbourhood`, `dr2_source_id` -> `dr3_source_id`; `[gaia.releases.DR4]`: `gaiadr4`, `dr3_neighbourhood`, `dr3_source_id` -> `source_id`). `[gaia] release` chooses one; `provenance_url` and `release` are recorded with every match as now. This keeps the promise of `CatalogRelease` ("a change of release is a configuration change only"), which the hard-coded schema breaks today.
+2. **The identifier chain.** The TIC carries DR2 identifiers. To DR4 there are two hops, DR2 -> DR3 (`gaiadr3.dr2_neighbourhood`, ESA only) and DR3 -> DR4 (`gaiadr4.dr3_neighbourhood`, both services), or the stored `gaia_dr3_id` of a selection as the starting point (the pilot, gate and injection selections have it). The choice of the counterpart (today the smallest angular distance, `best_dr3_match`) would need its DR4 form decided: `probable_match` if the documentation defines it as the recommended counterpart, else the same smallest-distance rule. The selection columns stay named by release (`gaia_dr3_id`, new `gaia_dr4_id`); none is overwritten.
+3. **The fallback per release.** A fallback endpoint is valid only if it serves the configured release: DR3 -> ESA only (no fallback; a refused ESA archive stops the step with a clear message instead of failing inside ARI); DR4 -> ESA, then ARI. The fallback list moves from the code (`_validation_fetch`) to `[gaia.releases.<release>] endpoints`.
+4. **Which DR3 source remains for reproducing earlier results:**
+   - the stored selections: the `selection.parquet` of the pilot, the gate and the injection campaign holds `gaia_dr3_id`, the match distance and `gaia_endpoint`, so those results are reproduced without any Gaia query (campaigns 1 and 2 never used Gaia);
+   - the ESA archive, which still serves the whole `gaiadr3` schema (91 tables on 2026-12-06), as the one live DR3 source;
+   - a third source would have to be added from a documentation page first (the VizieR mirror in `configs/endpoints.toml` was unreachable on 2026-12-02 and was never used for Gaia in the pipeline). Proposed only if the ESA archive drops DR3 or stays unreliable: then a local extract of the DR3 rows of every star ever selected (a few thousand rows, fetched once from ESA, kept under `<data>/catalogs/` with its query, date and checksum) is the simplest durable source.
+5. **Before any switch to DR4:** a comparison on the stars already selected, as Phase 1b compared the two archives (`docs/reports/p1b-gaia-archives.md`): how many DR3 identifiers have no or several DR4 counterparts, and how the Gaia-based selection columns change, in units of their uncertainties. The gate's selection rules are pre-registered with DR3, so the folds stay on DR3; DR4 would start with a new pipeline revision or a new exploratory campaign, by decision.
+
+Nothing was changed: `[gaia] release = "DR3"`, `endpoint = "gaia_esa"`. The exploratory campaigns are not affected: they draw their targets from the TIC and the product indexes and fetch through the indexed path, with no Gaia query (the selection of campaign 2 has no Gaia column). The match is used by the pilot, gate and injection fetches (`_validation_fetch`).

@@ -9,8 +9,9 @@ campaign's fetched light curves, and writes into
 ``<data>/previews/<campaign>/triage/``:
 
 - ``triage_tces.csv``: every promoted TCE with the triage columns (edge, bad
-  flux, stellar depth, repeating events, next to the set-aside mark and the
-  two report flags), the rules it fails and whether it survives;
+  flux, the same time on other stars, stellar depth, repeating events, next
+  to the set-aside mark and the two report flags), the rules it fails and
+  whether it survives;
 - ``survivors.csv`` and ``figures/``: the surviving TCEs, by kind and SNR,
   with a figure for the first [review] top_figures x 2 of them;
 - ``triage.json`` and ``triage.md``: the counts and a summary in Turkish; the
@@ -41,9 +42,11 @@ import pandas as pd
 from golge.campaign.explore import (
     TRIAGE_REASONS,
     campaign_config,
+    coincidence,
     companion_radius_rjup,
     distinct_events,
     event_triage,
+    same_time_triage,
     triage_reasons,
 )
 from golge.campaign.store import campaign_dir
@@ -67,6 +70,11 @@ SHOWN = [
     "companion_radius_rjup",
     "edge_days",
     "min_flux",
+    "bad_flux_fraction",
+    "same_time_stars",
+    "same_time_expected",
+    "star_in_hawthorn_sample",
+    "star_flag",
     "cross_product_state",
     "cross_product_sigma",
     "flux_background_correlation",
@@ -92,12 +100,52 @@ def load_star(root: Path, tic: int) -> tuple[pd.DataFrame, dict[int, str]]:
     return points, {int(k): str(v) for k, v in choose_products(segments, priority).items()}
 
 
+Place = tuple[tuple[int, int, int], float, float]
+
+
+def event_places(points: pd.DataFrame, epochs: list[float], reach: float) -> list[Place]:
+    """Return, per event with data around it, its (sector, camera, CCD), that sector's span and its time."""
+    out: list[Place] = []
+    for t0 in epochs:
+        apart = (points["time_btjd"] - t0).abs()
+        if not (apart <= reach).any():
+            continue
+        row = points.loc[apart.idxmin()]
+        sector = points.loc[points["sector"] == row["sector"], "time_btjd"]
+        key = (int(row["sector"]), int(row["camera"]), int(row["ccd"]))
+        out.append((key, float(sector.max() - sector.min()), float(t0)))
+    return out
+
+
+def detections(root: Path) -> dict[tuple[int, int, int], list[tuple[int, float]]]:
+    """Return (star, time) of every single-event detection of the campaign, by (sector, camera, CCD)."""
+    pool: dict[tuple[int, int, int], list[tuple[int, float]]] = {}
+    for path in sorted((root / "search" / "observed").glob("tic*_events.parquet")):
+        events = pd.read_parquet(path)
+        if events.empty or "t0_btjd" not in events.columns:
+            continue
+        star = int(path.name[3:].split("_")[0])
+        segments = pd.read_parquet(
+            root / "lightcurves" / f"tic{star}_segments.parquet",
+            columns=["sector", "camera", "ccd"],
+        )
+        place = {
+            int(r["sector"]): (int(r["camera"]), int(r["ccd"])) for r in segments.to_dict("records")
+        }
+        for sector, when in zip(events["sector"], events["t0_btjd"], strict=True):
+            if int(sector) in place:
+                pool.setdefault((int(sector), *place[int(sector)]), []).append((star, float(when)))
+    return pool
+
+
 def triage(root: Path, table: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     """Return ``table`` with the triage columns."""
     stellar = pd.read_parquet(root / "tic_params.parquet").set_index("ID")
     stellar.index = stellar.index.astype(int)
     out = table.copy()
     rows: list[dict[str, Any]] = []
+    pool = detections(root)
+    tolerance = float(cfg["same_time"]["tolerance_days"])
     for tic, group in out.groupby("tic_id", sort=False):
         star = int(str(tic))
         points, chosen = load_star(root, star)
@@ -123,6 +171,15 @@ def triage(root: Path, table: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame
                     "triage_stellar_depth": bool(size > float(cfg["depth"]["max_radius_rjup"])),
                     "distinct_events_on_star": events,
                     "triage_repeating": repeating,
+                    **same_time_triage(
+                        [
+                            coincidence(star, t0, tolerance, pool.get(key, []), span)
+                            for key, span, t0 in event_places(
+                                points, epochs_of(tce), 1.0 + float(tce["duration_days"])
+                            )
+                        ],
+                        cfg["same_time"],
+                    ),
                 }
             )
     extra = pd.DataFrame(rows).set_index("_label")
@@ -236,11 +293,39 @@ def write_set(
     return shown
 
 
+def truth(value: Any) -> bool:  # noqa: ANN401 - a table cell
+    """Return a table cell read as a truth value (missing: False)."""
+    return bool(value) if pd.notna(value) and str(value) != "False" else False
+
+
+def tags(s: dict[str, Any]) -> str:
+    """Return the novelty tags of a shown TCE as text."""
+    return "; ".join(
+        (
+            "olay Hawthorn dışı sektörde"
+            if truth(s["event_outside_hawthorn_sectors"])
+            else "olay Hawthorn sektöründe",
+            "yıldız Hawthorn örnekleminde"
+            if truth(s["star_in_hawthorn_sample"])
+            else "yıldız Hawthorn örnekleminde değil",
+            "TESS-SPOC var" if truth(s["star_has_tess_spoc"]) else "yalnızca QLP",
+        )
+    )
+
+
+def search_flags(s: dict[str, Any]) -> str:
+    """Return the search's own flags of a shown TCE as text (a dash when none is set)."""
+    out = ["arka plan"] if truth(s["background_flag"]) else []
+    if pd.notna(s["star_flag"]) and str(s["star_flag"]).strip():
+        out.append(f"yıldız: {s['star_flag']}")
+    return "; ".join(out) or "-"
+
+
 def table_lines(shown: list[dict[str, Any]]) -> list[str]:
     """Return the Markdown table of the shown TCEs, the reading left empty."""
     lines = [
-        "| # | TIC | tür | SNR | olay (BTJD) | derinlik (ppt) | süre (saat) | Tmag | Teff (K) | R (R☉) | sınıf | eşlik eden ≥ (R_Jüp) | kenara uzaklık (gün) | ikinci ürün (sigma) | akı-arka plan r | okuma |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| # | TIC | tür | SNR | olay (BTJD) | derinlik (ppt) | süre (saat) | Tmag | Teff (K) | R (R☉) | sınıf | eşlik eden ≥ (R_Jüp) | kenara uzaklık (gün) | ikinci ürün (sigma) | akı-arka plan r | bozuk kadans payı | aynı anda başka yıldız (beklenen) | yenilik etiketleri | arama bayrakları | okuma |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for s in shown:
         when = number(s["t0_btjd"], ".2f") + (
@@ -255,7 +340,8 @@ def table_lines(shown: list[dict[str, Any]]) -> list[str]:
             f"| {s['rank']} | {int(s['tic_id'])} | {s['kind']} | {number(s['snr'], '.1f')} | {when} | {1e3 * float(s['depth']):.2f} | "
             f"{24 * float(s['duration_days']):.1f} | {number(s['tmag'], '.2f')} | {number(s['teff_k'], '.0f')} | {number(s['radius_rsun'], '.2f')} | "
             f"{s['lumclass'] if pd.notna(s['lumclass']) else '-'} | {number(s['companion_radius_rjup'], '.2f')} | {number(s['edge_days'], '.2f')} | "
-            f"{second} | {number(s['flux_background_correlation'], '.2f')} |  |"
+            f"{second} | {number(s['flux_background_correlation'], '.2f')} | {number(s['bad_flux_fraction'], '.3f')} | "
+            f"{number(s['same_time_stars'], '.0f')} ({number(s['same_time_expected'], '.1f')}) | {tags(s)} | {search_flags(s)} |  |"
         )
     return lines
 
@@ -350,6 +436,8 @@ def main() -> None:
         *table_lines(shown),
         "",
         "Şekiller `survivors/figures/` içinde: üstte her sektör (aranan ürün), ortada her olayın çevresi iki ürünle (yerel ortancaya bölünmüş), altta aranan ürünün arka planı.",
+        "",
+        "Sütunlar: *bozuk kadans payı* olayın sektöründe bayraksız kadanslardan akısı sayı olmayan ya da sıfıra yakın olanların payı; *aynı anda başka yıldız* aynı CCD-sektörde aynı anda tekil olay saptaması olan başka yıldız sayısı ve rastlantıyla beklenen sayı; *yenilik etiketleri* ve *arama bayrakları* ilk bakış tablosundan.",
     ]
     (out / "triage.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     lines = [

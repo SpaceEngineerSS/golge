@@ -3582,7 +3582,7 @@ def explore_select_command() -> None:
     with the reason it is not eligible), ``files.parquet`` (the light-curve
     files of the selected stars) and ``tic_params.parquet``.
     """
-    from golge.campaign.explore import draw, evaluate  # noqa: PLC0415
+    from golge.campaign.explore import draw, evaluate, regular_sectors  # noqa: PLC0415
     from golge.campaign.jobs import STELLAR_COLUMNS  # noqa: PLC0415
     from golge.data import bulk_index, target_lists  # noqa: PLC0415
 
@@ -3591,7 +3591,11 @@ def explore_select_command() -> None:
     field, targets = cfg["field"], cfg["targets"]
     label = _explore_label(root)
     digest = record_run(root, "explore-select")
-    sectors = _explore_sectors(root, field)
+    # Non-regular entries of the sector table (1751) are not searched.
+    sectors = regular_sectors(
+        _explore_sectors(root, field),
+        load_config("selection")["baseline"]["non_regular_sectors"],
+    )
     indexed: dict[str, list[int]] = {}
     for product in bulk_index.TABLES:
         links = bulk_index.page_links(product)

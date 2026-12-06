@@ -8,7 +8,9 @@ import pandas as pd
 import pytest
 
 from golge.campaign.explore import (
+    bad_flux_fraction,
     campaign_config,
+    coincidence,
     companion_radius_rjup,
     distinct_events,
     draw,
@@ -19,7 +21,9 @@ from golge.campaign.explore import (
     header_lookup,
     novelty_columns,
     placements,
+    regular_sectors,
     ring_points,
+    same_time_triage,
     set_aside,
     triage_reasons,
 )
@@ -293,26 +297,85 @@ def test_edge_distance_counts_sector_ends_and_gaps() -> None:
     assert edge_distance(np.array([]), 5.0, 0.5) == 0.0
 
 
-def test_triage_flags_an_event_at_an_edge_and_a_segment_whose_flux_reaches_zero() -> None:
+def test_triage_flags_an_event_at_an_edge() -> None:
     cfg = campaign_config()["triage"]
     points = _synthetic_points(spoc_dip=0.02, qlp_change=-0.02, background_rise=0.0)
     chosen = {31: "TESS-SPOC"}
     middle = event_triage(points, chosen, [10.0], 0.25, cfg)
     assert not middle["triage_edge"]
     assert not middle["triage_bad_flux"]
+    assert middle["bad_flux_fraction"] == 0.0
     assert middle["edge_days"] == pytest.approx(10.0, abs=0.05)
-    assert event_triage(points, chosen, [0.6], 0.25, cfg)["triage_edge"]
+    assert event_triage(points, chosen, [0.5], 0.25, cfg)["triage_edge"]
     assert event_triage(points, chosen, [19.5], 0.25, cfg)["triage_edge"]
     assert event_triage(points, chosen, [10.0, 19.5], 0.25, cfg)["triage_edge"]
     assert event_triage(points, chosen, [40.0], 0.25, cfg)["triage_edge"]
     gap = points[(points["time_btjd"] < 9.0) | (points["time_btjd"] > 9.8)]
     assert event_triage(gap, chosen, [10.0], 0.25, cfg)["triage_edge"]
-    # Like TIC 54233891 (labelled synthetic): the searched product's flux runs down to zero.
+    # Like TIC 63015614 (labelled synthetic): a 4.8 h event 0.98 d before a gap is kept.
+    before_gap = points[(points["time_btjd"] < 10.98) | (points["time_btjd"] > 12.0)]
+    assert not event_triage(before_gap, chosen, [10.0], 0.2, cfg)["triage_edge"]
+
+
+def test_bad_flux_counts_cadences_that_are_not_numbers_or_near_zero() -> None:
+    quality = np.array([0, 0, 0, 0, 8, 8, 0, 0, 0, 0, 0, 0])
+    flux = np.array([1.0, np.nan, 0.05, 1.0, np.nan, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+    # Ten unflagged cadences: one not a number, one near zero; the flagged ones do not count.
+    assert bad_flux_fraction(quality, flux, 0.1) == pytest.approx(0.2)
+    assert bad_flux_fraction(quality, flux, 0.01) == pytest.approx(0.1)
+    assert np.isnan(bad_flux_fraction(np.array([8, 8]), np.array([1.0, 1.0]), 0.1))
+    cfg = campaign_config()["triage"]
+    points = _synthetic_points(spoc_dip=0.02, qlp_change=-0.02, background_rise=0.0)
+    chosen = {31: "TESS-SPOC"}
+    spoc = points["source_product"] == "TESS-SPOC"
+    # Like TIC 54233891 (labelled synthetic): a third of the cadences are not
+    # numbers and the flux runs down to zero; the rule on flux <= 0 sees none.
     broken = points.copy()
-    ramp = (broken["source_product"] == "TESS-SPOC") & (broken["time_btjd"] > 15.0)
+    broken.loc[spoc & (broken["time_btjd"] > 13.0), "flux_norm"] = np.nan
+    ramp = spoc & (broken["time_btjd"] > 12.0) & (broken["time_btjd"] <= 13.0)
     broken.loc[ramp, "flux_norm"] = np.linspace(1.0, 0.001, int(ramp.sum()))
-    assert event_triage(broken, chosen, [10.0], 0.25, cfg)["triage_bad_flux"]
+    result = event_triage(broken, chosen, [10.0], 0.25, cfg)
+    assert result["triage_bad_flux"]
+    assert result["bad_flux_fraction"] == pytest.approx(0.355, abs=0.01)
     assert not event_triage(broken, {31: "QLP"}, [10.0], 0.25, cfg)["triage_bad_flux"]
+    # A short common gap (labelled synthetic; 15 of 852 cadences in Sector 5 of
+    # campaign 1) and a single near-zero cadence do not set the rule.
+    short = points.copy()
+    short.loc[spoc & (short["time_btjd"] > 5.0) & (short["time_btjd"] <= 5.3), "flux_norm"] = np.nan
+    short.loc[
+        spoc & (short["time_btjd"] == short.loc[spoc, "time_btjd"].iloc[700]), "flux_norm"
+    ] = 0.01
+    result = event_triage(short, chosen, [10.0], 0.25, cfg)
+    assert 0.01 < result["bad_flux_fraction"] < cfg["bad_flux"]["max_fraction"]
+    assert result["min_flux"] == pytest.approx(0.01)
+    assert not result["triage_bad_flux"]
+
+
+def test_an_event_at_the_time_of_many_other_stars_is_flagged() -> None:
+    cfg = campaign_config()["triage"]["same_time"]
+    rng = np.random.default_rng(11)
+    # Labelled synthetic CCD-sector of 27 days: 300 stars with two detections
+    # each at random times, and a pile-up at t = 13 on 80 of them, like Sector
+    # 71 of campaign 2.
+    events = [(star, float(t)) for star in range(300) for t in rng.uniform(0.0, 27.0, 2)]
+    events += [(star, 13.0 + float(rng.normal(0.0, 0.08))) for star in range(80)]
+    count, expected = coincidence(1000, 13.0, cfg["tolerance_days"], events, 27.0)
+    assert count >= 80
+    assert expected == pytest.approx(300 * 2 * 2 * cfg["tolerance_days"] / 27.0, rel=0.25)
+    assert same_time_triage([(count, expected)], cfg)["triage_same_time"]
+    # An isolated event of the same sector: the count is near the expected number.
+    alone = coincidence(1000, 21.0, cfg["tolerance_days"], events, 27.0)
+    assert not same_time_triage([alone], cfg)["triage_same_time"]
+    # A duo is flagged when either of its events is; the star's own detections do not count.
+    both = same_time_triage([alone, (count, expected)], cfg)
+    assert both["triage_same_time"]
+    assert both["same_time_stars"] == count
+    assert coincidence(5, 13.0, 0.25, [(5, 13.0), (5, 13.1)], 27.0) == (0, 0.0)
+    # A few coincidences in an almost empty CCD-sector are not "many stars".
+    few = coincidence(1000, 13.0, 0.25, [(1, 13.0), (2, 13.1), (3, 12.9)], 27.0)
+    assert few[0] == 3
+    assert not same_time_triage([few], cfg)["triage_same_time"]
+    assert not same_time_triage([], cfg)["triage_same_time"]
 
 
 def test_companion_radius_and_distinct_events() -> None:
@@ -332,3 +395,10 @@ def test_triage_reasons_list_every_rule_that_is_set() -> None:
     assert triage_reasons({"triage_edge": False, "set_aside": False}) == []
     row = {"triage_edge": True, "cross_product_sign": True, "triage_stellar_depth": False}
     assert triage_reasons(row) == ["edge", "second product shows no dimming"]
+    row = {"triage_same_time": True, "triage_bad_flux": True}
+    assert triage_reasons(row) == ["bad flux", "same time on other stars"]
+
+
+def test_non_regular_sectors_are_dropped_from_a_field() -> None:
+    assert regular_sectors([72, 44, 1751, 45], [1751]) == [44, 45, 72]
+    assert regular_sectors([44, 45], []) == [44, 45]

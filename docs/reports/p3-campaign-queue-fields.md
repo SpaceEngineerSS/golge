@@ -1,0 +1,95 @@
+# Fields of the campaign queue after campaign 2 (2026-12-06)
+
+**Label of everything these campaigns produce: exploratory, validation incomplete.** Written before any fetch of campaign 3. The rule is the operator's (2026-12-06); the numbers are in `configs/exploratory.toml [field_rule]`, the script is `scripts/p3_campaign_fields.py`, and its output of 2026-12-06T00:50Z is the table below.
+
+## The field rule
+
+1. At least two seasons of QLP sectors, all outside the sectors Hawthorn et al. (2024) used (1-13, 27-39, 42; `configs/selection.toml [novelty] hawthorn_sectors`).
+2. |galactic latitude| of at least 15 deg; not in a continuous viewing zone; no overlap with campaigns 1 and 2.
+3. At least 600 QLP targets per CCD-sector where possible.
+4. Among the qualifying candidates, the fewest CCD-sectors with a recorded "no basis" decision first, then the most sectors.
+
+The campaigns themselves follow the rules of campaign 2: FFI-only by the official target lists, Tmag 10-13.5, about 2,000 stars, the label and the locks, the cap of 20 promoted TCEs per star, the non-regular sector entries excluded (`non_regular_sectors`), bases by the existing policy, the global MAST limit and the 20 GB raw budget.
+
+## How the candidate list was built
+
+Deterministic: the same configuration and the same service answers give the same list. **Not fully offline**, stated plainly: no pointing model is installed, so which sectors cover a position comes from a service.
+
+- **The grid (computed, no service):** field centres every 30 deg in RA at declinations -15 to 75 deg in steps of 15 deg: 84 candidates.
+- **Cuts computed without a service:** galactic latitude; the continuous viewing zones (a centre within 12 + 4 deg of an ecliptic pole); ecliptic latitude below -6 deg (the southern survey of Sectors 1-13 and 27-39, all Hawthorn-used: such a field cannot pass rule 1 and was not queried); overlap with (60, -30) radius 4 deg and (120, +20) radius 3 deg; the RA 0/360 boundary, which the TIC box query does not handle.
+- **One TESScut sector query per remaining centre** (the query the campaign itself uses) for the (sector, camera, CCD) placements of the centre; the QLP bulk-script page for which sectors have QLP light curves; the sector table for the seasons; the bases directory for recorded decisions. No light curve was read.
+- **One filtered TIC query per field that passed rules 1 and 2:** the stars of Tmag 10-13.5 within 1.5 deg. QLP extracts every such star on silicon, so the count stands for the QLP targets of rule 3; the exact number per CCD-sector is known only from a sector's QLP index, which the campaign builds when it draws its targets.
+- **Ranking:** rule 4, ties broken by the larger star count, then RA, then Dec. A field overlapping one ranked above it would be skipped (none was).
+- **Radius:** the smallest multiple of 0.5 deg expected to hold the 2,000 targets, taking 47 % of the TIC stars as eligible (3,497 of 7,401 in campaign 2), at most 4 deg.
+
+Limits of the table: the placements are those of the field centre, not of every star (a field of 2 to 4 deg reaches neighbouring CCDs and sometimes further sectors); a "no basis" decision is counted only on the centre's CCD-sectors; the eligible count is an expectation, not a measurement.
+
+## Candidates that do not qualify
+
+| Reason | Candidates |
+|---|---|
+| a QLP sector among the Hawthorn-used sectors | 4 |
+| continuous viewing zone | 6 |
+| fewer TIC stars in the count radius than the QLP target minimum | 4 |
+| fewer than two seasons of QLP sectors | 6 |
+| galactic latitude | 18 |
+| on the RA 0/360 boundary or at a pole (the TIC box query) | 4 |
+| overlaps an earlier campaign | 0 |
+| southern survey (Hawthorn-used sectors); not queried | 10 |
+
+## The ranked list
+
+| Rank | RA, Dec (deg) | Gal. lat. | Ecl. lat. | QLP sectors | Sectors | Seasons | Recorded "no basis" | CCD-sectors with a basis / undecided | TIC stars within 1.5 deg | Radius (deg) | Expected eligible |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 330, +75 | +15.8 | +69.7 | 17, 18, 19, 24, 25, 52, 57, 58, 59, 73, 77, 78, 79, 84, 85, 86 | 16 | 7 | 0 | 0 / 16 | 2164 | 2.5 | 2825 |
+| 2 | 210, +75 | +41.3 | +69.7 | 14, 15, 20, 21, 22, 40, 41, 47, 48, 53, 60, 74, 75 | 13 | 7 | 0 | 0 / 13 | 966 | 3.5 | 2472 |
+| 3 | 270, +45 | +27.5 | +68.4 | 25, 26, 40, 52, 53, 54, 74, 79, 80, 81 | 10 | 5 | 0 | 0 / 10 | 1893 | 2.5 | 2471 |
+| 4 | 90, +75 | +22.9 | +51.6 | 19, 20, 26, 40, 53, 59, 60, 73, 79, 86 | 10 | 8 | 0 | 0 / 10 | 1816 | 2.5 | 2371 |
+| 5 | 180, +75 | +41.7 | +62.4 | 14, 20, 21, 40, 41, 47, 48, 60, 74, 75 | 10 | 6 | 0 | 0 / 10 | 980 | 3.5 | 2508 |
+| 6 | 60, +75 | +16.5 | +52.9 | 19, 25, 26, 52, 53, 59, 73, 79, 86 | 9 | 7 | 0 | 0 / 9 | 2532 | 2.0 | 2116 |
+| 7 | 150, +75 | +37.5 | +56.6 | 14, 20, 21, 40, 41, 47, 53, 60, 74 | 9 | 7 | 0 | 0 / 9 | 1087 | 3.0 | 2044 |
+| 8 | 120, +75 | +30.6 | +52.9 | 20, 26, 40, 47, 53, 60, 73, 74 | 8 | 7 | 0 | 0 / 8 | 1427 | 3.0 | 2683 |
+| 9 | 240, +45 | +48.6 | +63.2 | 23, 24, 25, 50, 51, 77, 78 | 7 | 3 | 0 | 0 / 7 | 934 | 3.5 | 2390 |
+| 10 | 210, +60 | +55.1 | +63.4 | 15, 16, 22, 48, 49, 75, 76 | 7 | 4 | 0 | 0 / 7 | 762 | 4.0 | 2547 |
+| 11 | 270, +30 | +23.5 | +53.4 | 26, 40, 52, 53, 79, 80 | 6 | 4 | 0 | 0 / 6 | 2500 | 2.0 | 2089 |
+| 12 | 60, +30 | -17.2 | +9.2 | 18, 43, 44, 70, 71, 86 | 6 | 4 | 0 | 0 / 6 | 1972 | 2.5 | 2575 |
+| 13 | 180, +60 | +56.0 | +52.6 | 14, 15, 21, 41, 48, 75 | 6 | 5 | 0 | 0 / 6 | 750 | 4.0 | 2507 |
+| 14 | 210, +45 | +67.5 | +52.1 | 16, 23, 49, 50, 76, 77 | 6 | 4 | 0 | 0 / 6 | 622 | 4.0 | 2079 |
+| 15 | 150, +60 | +46.1 | +44.0 | 21, 47, 48, 74, 75 | 5 | 3 | 0 | 0 / 5 | 848 | 3.5 | 2170 |
+| 16 | 330, +30 | -19.7 | +39.1 | 15, 56, 82, 83 | 4 | 3 | 0 | 0 / 4 | 2838 | 2.0 | 2371 |
+| 17 | 90, +60 | +17.2 | +36.6 | 19, 59, 60, 73 | 4 | 3 | 0 | 0 / 4 | 2462 | 2.0 | 2057 |
+| 18 | 120, +60 | +31.7 | +38.5 | 20, 47, 60, 74 | 4 | 4 | 0 | 0 / 4 | 1266 | 3.0 | 2380 |
+| 19 | 240, +30 | +48.8 | +49.2 | 24, 25, 51, 78 | 4 | 3 | 0 | 0 / 4 | 881 | 3.5 | 2254 |
+| 20 | 270, +15 | +18.0 | +38.4 | 26, 53, 80 | 3 | 3 | 0 | 0 / 3 | 3693 | 2.0 | 3086 |
+| 21 | 30, +30 | -30.6 | +16.6 | 17, 58, 85 | 3 | 3 | 0 | 0 / 3 | 1420 | 3.0 | 2670 |
+| 22 | 120, +45 | +30.5 | +23.9 | 20, 47, 60 | 3 | 3 | 0 | 0 / 3 | 1319 | 3.0 | 2480 |
+| 23 | 150, +15 | +48.4 | +2.6 | 45, 46, 72 | 3 | 3 | 0 | 0 / 3 | 812 | 3.5 | 2078 |
+| 24 | 300, +0 | -15.2 | +20.2 | 54, 81 | 2 | 2 | 0 | 0 / 2 | 4809 | 1.5 | 2260 |
+| 25 | 330, +15 | -30.8 | +25.4 | 55, 82 | 2 | 2 | 0 | 0 / 2 | 1749 | 2.5 | 2283 |
+| 26 | 150, +45 | +51.6 | +30.5 | 21, 48 | 2 | 2 | 0 | 0 / 2 | 758 | 4.0 | 2533 |
+| 27 | 210, +0 | +58.3 | +11.5 | 50, 91 | 2 | 2 | 0 | 0 / 2 | 726 | 4.0 | 2426 |
+| 28 | 150, +30 | +52.5 | +16.6 | 21, 48 | 2 | 2 | 0 | 0 / 2 | 700 | 4.0 | 2340 |
+| 29 | 210, +15 | +70.0 | +25.4 | 23, 50 | 2 | 2 | 0 | 0 / 2 | 646 | 4.0 | 2159 |
+| 30 | 30, +45 | -16.2 | +30.5 | 18, 58, 85 | 3 | 3 | 1 | 0 / 2 | 3183 | 2.0 | 2660 |
+| 31 | 120, +30 | +27.1 | +9.2 | 20, 44, 45, 46, 47, 60, 71, 72 | 8 | 5 | 2 | 3 / 3 | 1583 | 2.5 | 2067 |
+
+## The choice and the queue
+
+- **campaign-3: (330, +75)**, radius 2.5 deg: rank 1; 16 QLP sectors in 7 seasons, none Hawthorn-used; galactic latitude +15.8 deg, ecliptic latitude +69.7 deg (20.3 deg from the pole, outside the 12 deg zone); 2164 TIC stars within 1.5 deg; no recorded "no basis" decision, 0 of its 16 centre CCD-sectors with a basis.
+- **campaign-4: (210, +75)**, radius 3.5 deg: rank 2; 13 QLP sectors in 7 seasons, none Hawthorn-used; galactic latitude +41.3 deg, ecliptic latitude +69.7 deg (20.3 deg from the pole, outside the 12 deg zone); 966 TIC stars within 1.5 deg; no recorded "no basis" decision, 0 of its 13 centre CCD-sectors with a basis.
+- **campaign-5: (270, +45)**, radius 2.5 deg: rank 3; 10 QLP sectors in 5 seasons, none Hawthorn-used; galactic latitude +27.5 deg, ecliptic latitude +68.4 deg (21.6 deg from the pole, outside the 12 deg zone); 1893 TIC stars within 1.5 deg; no recorded "no basis" decision, 0 of its 10 centre CCD-sectors with a basis.
+- **campaign-6: (90, +75)**, radius 2.5 deg: rank 4; 10 QLP sectors in 8 seasons, none Hawthorn-used; galactic latitude +22.9 deg, ecliptic latitude +51.6 deg (38.4 deg from the pole, outside the 12 deg zone); 1816 TIC stars within 1.5 deg; no recorded "no basis" decision, 0 of its 10 centre CCD-sectors with a basis.
+- **Queued behind them, in rank order:** (180, +75) rank 5; (60, +75) rank 6; (150, +75) rank 7; (120, +75) rank 8; (240, +45) rank 9; (210, +60) rank 10. Only campaigns 3 to 6 have a `[fields.campaign-N]` entry; a later one is added from this table when the queue reaches it.
+
+What the rule costs, stated plainly:
+
+- **Rule 4 prefers the most sectors, so the first fields are the largest campaigns.** campaign-3 has 16 sectors against the 5 of campaign 2, whose 2,000 stars took 5.5 h (fetch 1.5 h for 11,456 files, nine bases 2.5 h, search 1.3 h). The fetch and the search grow with the number of star-sectors (about three times), and every QLP CCD-sector with at least 100 campaign stars and no basis gets one (15 to 30 min each; none of the centre CCD-sectors of campaigns 3 and 4 has a basis). **campaign-3 is expected to take most of a day, not a night**; campaign-4 then does not start before the deadline of `[queue] start_deadline_utc`.
+- **No field of the list has a recorded "no basis" decision except ranks 30 and 31,** so rule 4 is decided by the number of sectors almost everywhere. Fields without any basis rank the same as fields with all bases: the rule counts refusals, not the bases still to build.
+- **High ecliptic latitude.** The first eight fields lie 20 to 38 deg from the ecliptic pole: outside the continuous viewing zone, but observed in 8 to 16 sectors. The search time per star grows slowly with the sector count (`docs/reports/p3-injection-interim.md`: median 7 s for 9-16 sectors); its heavy tail (single stars of hours) is not bounded and is a risk for these campaigns.
+- **campaign-4 and (180, +75)** have about 970 TIC stars within 1.5 deg, hence the radius of 3.5 deg: their stars spread over more CCDs.
+
+## Queue rules (`configs/exploratory.toml [queue]`, `scripts/p3_campaign_chain.sh`)
+
+- One chain, one lock and one watcher per campaign; campaign N starts when campaign N-1's chain has ended (done or failed with its last line written) and its watcher has written the reports.
+- A campaign that has not begun does not start after 2026-12-06 09:00 local time (06:00Z), nor with less than 25 GB free on the data disk; its chain then ends with "not started", and so does every chain queued behind it.
+- Each watcher writes the first-look report and the triage into `<data>/previews/campaign-N/` without a session.
