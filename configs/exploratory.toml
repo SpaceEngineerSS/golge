@@ -184,6 +184,13 @@ flag = ""
 # 2026-12-06; scripts/p3_campaign_chain.sh). Operational: not read by the
 # search.
 [queue]
+# Whether any chain of the queue may run. false: the project was paused by the
+# operator on 2026-12-06 for an indefinite time ("nothing may restart on its
+# own: disable the queue"). While false, scripts/p3_campaign_chain.sh ends
+# before its first step, for a campaign that has begun (campaign 3) as for
+# one that has not. To resume: set true, commit, then launch
+# (docs/reports/resume-note.md).
+enabled = false
 # A campaign that has not begun does not start after this time: 09:00 local
 # time (UTC+3) of 2026-12-06, the operator's limit for that night. A new
 # night needs a new value.

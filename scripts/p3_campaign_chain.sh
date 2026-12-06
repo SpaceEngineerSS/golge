@@ -17,7 +17,9 @@
 #     "### CHAIN DONE campaign-N not started (...)", which also holds back
 #     the campaigns queued behind it (each makes the same test);
 #   - a campaign that has begun (its c00_select.log exists) is resumed by a
-#     rerun whatever the hour.
+#     rerun whatever the hour;
+#   - with [queue] enabled = false no chain runs any step: it ends with
+#     "### CHAIN DONE campaign-N not run (the queue is disabled ...)".
 #
 # usage: scripts/p3_campaign_chain.sh <N>   (rerun after any stop: done steps are skipped)
 #        GOLGE_CHAIN_NIGHT=1 scripts/p3_campaign_chain.sh <N>
@@ -206,9 +208,16 @@ from golge.config import load_config
 cfg = load_config('exploratory')
 queue = cfg['queue']
 when = datetime.datetime.fromisoformat(str(queue['start_deadline_utc']).replace('Z', '+00:00'))
-print(int(when.timestamp()), queue['start_deadline_utc'], int(queue['min_free_disk_gb']), int(sys.argv[1] in cfg['fields']))
+print(int(when.timestamp()), queue['start_deadline_utc'], int(queue['min_free_disk_gb']), int(sys.argv[1] in cfg['fields']), int(bool(queue.get('enabled', True))))
 " "$name") || finish FAILED "at the queue rules ([queue] of configs/exploratory.toml)" 1
-read -r deadline deadline_text min_free has_field <<< "$rules"
+read -r deadline deadline_text min_free has_field enabled <<< "$rules"
+
+# A disabled queue runs nothing, not even a campaign that has begun
+# (operator pause of 2026-12-06). The line is no "searched" line, so no
+# watcher writes a report after it.
+if [ "$enabled" != "1" ]; then
+    finish DONE "$name not run (the queue is disabled: [queue] enabled = false in configs/exploratory.toml)" 0
+fi
 
 # may_start: return when the campaign may run; otherwise end the chain.
 may_start() {
