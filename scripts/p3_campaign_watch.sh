@@ -62,11 +62,13 @@ fi
 start=$(date +%s)
 beat=0
 while :; do
-    last=$(grep -a "### CHAIN " "$chain" 2>/dev/null | tail -n 1)
+    # A marker line begins, after its time, with "### CHAIN"; a note of the
+    # chain that only quotes one is not a marker.
+    last=$(grep -a -E "^[^ ]+ ### CHAIN " "$chain" 2>/dev/null | tail -n 1)
     case "$last" in
         *"$SEARCHED") break ;;
         *"### CHAIN FAILED"*|*"### CHAIN DONE"*)
-            note "### WATCH END nothing started: the chain ended with: $last"
+            note "### WATCH END nothing started: the chain ended with: $(echo "$last" | cut -d' ' -f3-)"
             exit 0 ;;
     esac
     waited=$(( $(date +%s) - start ))

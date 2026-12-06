@@ -212,8 +212,18 @@ may_start() {
     return 0
 }
 
+# The last marker line of the previous chain: a line that begins, after its
+# time, with "### CHAIN". A note that only quotes such a line is not one
+# (2026-12-06: this chain's own note "campaign 2 ended: ... ### CHAIN DONE"
+# was read as the end of campaign 3 and started campaigns 4 and 5 at once).
 previous_last() {
-    grep -a "### CHAIN " "$runs/p3_campaign${previous}_chain.log" 2>/dev/null | tail -n 1
+    grep -a -E "^[^ ]+ ### CHAIN " "$runs/p3_campaign${previous}_chain.log" 2>/dev/null | tail -n 1
+}
+
+# previous_reported: 0 when the last marker line of the previous watcher is
+# its end (an earlier run of that watcher may have ended before a restart).
+previous_reported() {
+    grep -a -E "^[^ ]+ ### WATCH " "$runs/p3_campaign${previous}_watch.log" 2>/dev/null | tail -n 1         | grep -q "### WATCH END"
 }
 
 waited=0
@@ -223,10 +233,10 @@ until previous_last | grep -q "### CHAIN \(DONE\|FAILED\)"; do
     sleep 60
     waited=$((waited + 60))
 done
-note "campaign $previous ended: $(previous_last | cut -c1-160)"
+note "campaign $previous ended: $(previous_last | cut -d' ' -f3- | cut -c1-160)"
 if previous_last | grep -q "### CHAIN DONE campaign-$previous searched"; then
     waited=0
-    until grep -a -q "### WATCH END" "$runs/p3_campaign${previous}_watch.log" 2>/dev/null; do
+    until previous_reported; do
         if [ "$waited" -ge "$WATCH_WAIT_S" ]; then
             note "campaign $previous: no end of its watcher after ${waited}s; going on"
             break
