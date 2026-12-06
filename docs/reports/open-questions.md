@@ -416,3 +416,19 @@ Nothing was changed: `[gaia] release = "DR3"`, `endpoint = "gaia_esa"`. The expl
 - **"No deletion" and "the 20 GB raw budget" together.** The budget is enforced by the pipeline's own eviction of re-fetchable raw FITS (ADR 0006). Campaign 3 passes the budget, so the pipeline evicts during its fetch and bases. I took the instruction to mean that I delete nothing and the campaigns run as campaign 2 did. If no eviction at all was meant, the budget has to be raised for these campaigns (about 45 to 50 GiB of raw files for campaign 3).
 - **Rule 4 of the field rule ranks by the most sectors.** The first fields therefore have 16, 13 and 10 sectors and no basis at all: each is a campaign of about a day, not of a night, and the bases dominate. If several campaigns a night are wanted, the rule needs a term for cost (for example the most sectors among fields with at most N sectors, or the fewest bases to build).
 - **The same-time level** (2.4 times the expected count) separates the readings by a thin margin (2.09 against 2.74). It could be fixed more firmly on the injections, where the true events are known.
+
+## `explore-bases` takes an empty TIC answer as "no candidates" (2026-12-06; pipeline unchanged)
+
+**What happened.** In campaign 3 the one TIC query that `explore-bases` makes for the field (`_explore_field_tic`, a `tic.bright_cone` request to MAST) came back empty at 2026-12-06T05:35Z: a `NoResultsWarning` in the log, no error. The step went on with no candidate, recorded all 24 CCD-sectors of the addendum as "fewer than basis_min basis stars" with empty plans, and ended with exit 0; the search started without any basis. The same query repeated an hour later returned the 6,009 stars of the target draw. Details and the recovery are in the supervision log (2026-12-06T06:50Z).
+
+**Why it matters beyond that night.** A "no basis" summary is a recorded decision: `status` reads it from `gate_bases/retention/` and the CCD-sector is never built again, for any campaign. One empty answer from a service therefore turns into permanent decisions that look like measurements.
+
+**What was done (within the night's rules: tonight's scripts, nothing in the pipeline).** The false records were moved aside, not deleted, and the chain script now checks every `explore-bases` attempt (`scripts/p3_campaign_bases_check.py`): an attempt whose decisions all come from empty plans, or whose log holds the empty-answer warning, has those decisions withdrawn and is retried as a network failure.
+
+**Proposed for the next pipeline revision, not implemented:**
+
+1. `explore-bases` should stop with an error when the field's TIC query returns fewer stars than the campaign has selected stars (the selection was drawn from that same query, so fewer is impossible). The same test belongs wherever a catalogue answer is the denominator of a decision.
+2. A "no basis" summary should record how many candidates were available and how many were looked up, so that "no star on this CCD" and "no answer from the catalogue" cannot be confused afterwards. The 24 withdrawn summaries hold neither number.
+3. `gate-bases` uses a MAST cone query per CCD-sector instead of the field query; whether an empty cone answer can produce the same false decision there was not examined (the gate directory was not opened). It should be checked before the next `gate-bases` run. Whether any earlier "no basis" decision has an empty plan was not examined either.
+
+**Question for the operator:** whether the earlier "no basis" decisions (the frozen policy and the fold 1 addendum) should be audited for empty plans. It is a read-only check of `gate_bases/retention/*_plan.parquet` row counts and touches no sealed file; I have not run it because it was not asked for and the directory serves the gate.

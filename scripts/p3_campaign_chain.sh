@@ -164,6 +164,21 @@ sys.exit(0 if done and (states['state'] == 'ready').all() else 1)
 " "$(win "$campaigns/$name")"
 }
 
+# bases: explore-bases, then the check for an empty answer of the TIC query of
+# the field (scripts/p3_campaign_bases_check.py; 2026-12-06: campaign 3 got
+# one, every CCD-sector was recorded without a basis and the search ran on
+# that). After an empty answer the decisions of the attempt are moved aside
+# and the step fails as a network failure, which `run` retries.
+bases() {
+    local since rc
+    since=$(date +%s)
+    golge explore-bases > "$steps/c02_bases.attempt" 2>&1
+    rc=$?
+    cat "$steps/c02_bases.attempt"
+    py scripts/p3_campaign_bases_check.py "$name" "$since" "$(win "$steps/c02_bases.attempt")" || return $?
+    return "$rc"
+}
+
 # Search rounds allowed before the chain stops (a round reruns only failed
 # or unsearched stars), ROUND_WAIT_S apart.
 MAX_ROUNDS=6
@@ -252,7 +267,7 @@ run c00_select 0 golge explore-select
 note "$(tail -n 1 "$steps/c00_select.log" | cut -c1-400)"
 run c01_fetch 0 golge explore-fetch
 note "$(tail -n 1 "$steps/c01_fetch.log")"
-run c02_bases 0 golge explore-bases
+run c02_bases 0 bases
 note "$(grep -a 'addendum' "$steps/c02_bases.log" | tail -n 1 | cut -c1-300)"
 
 round=$(find "$steps" -name "round_*_search.log" | wc -l)
