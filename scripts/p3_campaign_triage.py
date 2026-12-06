@@ -415,7 +415,7 @@ def main() -> None:
     lines = [
         f"# {name}: ilk triyaj ({counts['written_utc']})",
         "",
-        f"**Etiket: {label}.** Triyaj yalnızca rapor sütunlarıdır: arama bunları görmez, hiçbir veri ya da TCE çıkarılmaz, hiçbir eşik değişmez. Kurallar ve gerekçeleri `configs/exploratory.toml [triage]` ve `[flags]` içindedir; değerler kalibre edilmemiştir. Hayatta kalan bir TCE doğrulanmış bir tespit değildir; hiçbir olaya gezegen denmez.",
+        f"**Etiket: {label}.** Triyaj yalnızca rapor sütunlarıdır: arama bunları görmez, hiçbir veri ya da TCE çıkarılmaz, hiçbir eşik değişmez. Kurallar ve gerekçeleri `configs/exploratory.toml [triage]` ve `[flags]` içindedir; kenar, bozuk akı ve aynı-anda düzeyleri kampanya 1 ve 2'nin 32 elle okumasına dayanan bir ilk kalibrasyondur (`docs/reports/p3-triage-calibration.md`), ötekiler kalibre edilmemiştir. Hayatta kalan bir TCE doğrulanmış bir tespit değildir; hiçbir olaya gezegen denmez.",
         "",
         f"- Yükseltilmiş TCE: {counts['promoted']} ({counts['promoted_by_kind']}); bilinen nesne tablolarıyla eşleşen: {counts['known_object']}.",
         "",

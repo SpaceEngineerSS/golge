@@ -400,3 +400,19 @@ Confirmed on the official sector table (https://heasarc.gsfc.nasa.gov/docs/tess/
 5. **Before any switch to DR4:** a comparison on the stars already selected, as Phase 1b compared the two archives (`docs/reports/p1b-gaia-archives.md`): how many DR3 identifiers have no or several DR4 counterparts, and how the Gaia-based selection columns change, in units of their uncertainties. The gate's selection rules are pre-registered with DR3, so the folds stay on DR3; DR4 would start with a new pipeline revision or a new exploratory campaign, by decision.
 
 Nothing was changed: `[gaia] release = "DR3"`, `endpoint = "gaia_esa"`. The exploratory campaigns are not affected: they draw their targets from the TIC and the product indexes and fetch through the indexed path, with no Gaia query (the selection of campaign 2 has no Gaia column). The match is used by the pilot, gate and injection fetches (`_validation_fetch`).
+
+## Night of 2026-12-06: three open items now have report columns; three points for the operator
+
+**Report-level forms of the open items of 2026-12-02** (`configs/exploratory.toml [triage]`, `docs/reports/p3-triage-calibration.md`). The pipeline itself is unchanged, so the items stay open for the next revision:
+
+1. *Not-a-number and near-zero cadences.* The triage column `bad_flux_fraction` counts them among the unflagged cadences of the event's segment (2 % or more sets the rule). The mask rule `nonpositive_segment_limit` still does not see them: of the 14,581 QLP segments of campaigns 1 and 2, 40 have 2 % to 99 % such cadences and are searched; 174 are entirely not-a-number.
+2. *Same time across stars.* The column counts the other stars of the CCD-sector with a single-event detection within 0.25 d and compares with the number expected for uniform times. It marks 886 of the 7,506 promoted TCEs of campaign 2 and 471 of the 2,677 of campaign 1. It misses a TCE whose fitted time lies off the centre of the pile-up (TIC 408813027, ratio 1.95 against the level of 2.4).
+3. *Edge.* 0.45 d from the readings, not from injections.
+
+**A finding of the same-time count, for the masks:** the largest pile-ups are not the systematic that motivated the rule but the orbit boundaries. In Sector 71, camera 4, CCD 3, about 380 of the 909 stars with a detection have one within 0.2 d after the gap between the orbits, and about 270 at the end of the sector. The 6 h the masks trim at an edge (`configs/detrend.toml edge_trim_hours`) do not remove these ramps in that CCD-sector. Not examined further; nothing changed.
+
+**Points that need the operator's decision:**
+
+- **"No deletion" and "the 20 GB raw budget" together.** The budget is enforced by the pipeline's own eviction of re-fetchable raw FITS (ADR 0006). Campaign 3 passes the budget, so the pipeline evicts during its fetch and bases. I took the instruction to mean that I delete nothing and the campaigns run as campaign 2 did. If no eviction at all was meant, the budget has to be raised for these campaigns (about 45 to 50 GiB of raw files for campaign 3).
+- **Rule 4 of the field rule ranks by the most sectors.** The first fields therefore have 16, 13 and 10 sectors and no basis at all: each is a campaign of about a day, not of a night, and the bases dominate. If several campaigns a night are wanted, the rule needs a term for cost (for example the most sectors among fields with at most N sectors, or the fewest bases to build).
+- **The same-time level** (2.4 times the expected count) separates the readings by a thin margin (2.09 against 2.74). It could be fixed more firmly on the injections, where the true events are known.
