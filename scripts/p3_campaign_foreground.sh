@@ -115,5 +115,6 @@ fi
 sleep 2
 kill "$tail_pid" 2> /dev/null
 echo "campaign-$number: $(last_chain | cut -d' ' -f2- | cut -c1-200)"
-echo "watcher: $(grep -a -E '^[^ ]+ ### WATCH ' "$watch_log" 2>/dev/null | tail -n 1 | cut -d' ' -f2- | cut -c1-200)"
+watch_last=$(grep -a -E '^[^ ]+ ### WATCH ' "$watch_log" 2> /dev/null | tail -n 1 | cut -d' ' -f2- | cut -c1-200)
+echo "watcher: ${watch_last:-not run}"
 exit "$chain_rc"
