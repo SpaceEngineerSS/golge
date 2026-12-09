@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 from astropy.coordinates import BarycentricMeanEcliptic, SkyCoord
 
+from golge.data.atomic import replacing, write_text
+
 Key = tuple[int, int, int]
 
 
@@ -423,9 +425,8 @@ def basis_job(job: Mapping[str, Any]) -> dict[str, Any]:
     out = Path(job["out_dir"])
     out.mkdir(parents=True, exist_ok=True)
     name = f"s{key[0]:04d}_c{key[1]}_{key[2]}"
-    kept.assign(sector=key[0], camera=key[1], ccd=key[2]).to_parquet(
-        out / f"{name}_retention.parquet", index=False
-    )
+    with replacing(out / f"{name}_retention.parquet") as partial:
+        kept.assign(sector=key[0], camera=key[1], ccd=key[2]).to_parquet(partial, index=False)
     result = retention_verdict(paired_losses(kept), float(cfg["max_retention_loss"]))
     enough = len(basis_paths) >= int(cfg["basis_min"])
     summary: dict[str, Any] = {
@@ -457,7 +458,8 @@ def basis_job(job: Mapping[str, Any]) -> dict[str, Any]:
             },
         )
         summary["basis"] = True
-    (out / f"{name}_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    # The summary is the recorded decision: whole or not at all.
+    write_text(out / f"{name}_summary.json", json.dumps(summary, indent=2))
     return summary
 
 

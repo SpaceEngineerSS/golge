@@ -20,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from golge.cotrend.basis import fit
+from golge.data.atomic import replacing, write_text
 from golge.search.stitch import StarLightCurve
 
 Key = tuple[int, int, int]
@@ -37,8 +38,12 @@ def save_basis(
     """Write one basis and its sidecar; return the basis path."""
     directory.mkdir(parents=True, exist_ok=True)
     path = basis_file(directory, key)
-    np.savez_compressed(path, time=time, vectors=vectors)
-    path.with_suffix(".json").write_text(json.dumps(dict(meta), indent=2), encoding="utf-8")
+    # The basis file marks the CCD-sector as having a basis
+    # (golge.cotrend.stream_bases.status): the sidecar first, the basis last,
+    # each whole or not at all.
+    write_text(path.with_suffix(".json"), json.dumps(dict(meta), indent=2))
+    with replacing(path) as partial, partial.open("wb") as handle:
+        np.savez_compressed(handle, time=time, vectors=vectors)
     return path
 
 

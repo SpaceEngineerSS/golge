@@ -26,6 +26,7 @@ from typing import Any
 import pandas as pd
 
 from golge.cotrend.apply import basis_file
+from golge.data.atomic import replacing, write_text
 from golge.data.budget import evict, refetchable
 from golge.data.retention import check_paths, qlp_key
 
@@ -159,15 +160,16 @@ def build_key(key: Key, steps: Steps, cfg: Mapping[str, Any], work: Path) -> dic
     n_retention = int((plan["role"] == "retention").sum()) if len(plan) else 0
     out = work / "retention"
     out.mkdir(parents=True, exist_ok=True)
-    plan.assign(sector=key[0]).to_parquet(out / f"{key_name(key)}_plan.parquet", index=False)
+    with replacing(out / f"{key_name(key)}_plan.parquet") as partial:
+        plan.assign(sector=key[0]).to_parquet(partial, index=False)
     if n_basis < int(cfg["basis_min"]):
         summary = no_basis_summary(key, n_basis, n_retention, "fewer than basis_min basis stars")
-        (out / f"{key_name(key)}_summary.json").write_text(
-            json.dumps(summary, indent=2), encoding="utf-8"
-        )
+        # The summary is the recorded decision (status): whole or not at all.
+        write_text(out / f"{key_name(key)}_summary.json", json.dumps(summary, indent=2))
         return summary
     sample = fetch(plan)
-    sample.to_parquet(out / f"{key_name(key)}_sample.parquet", index=False)
+    with replacing(out / f"{key_name(key)}_sample.parquet") as partial:
+        sample.to_parquet(partial, index=False)
     return run(key, sample.dropna(subset=["path"]))
 
 

@@ -17,12 +17,14 @@ libraries already loaded.
 """
 
 import contextlib
+import logging
 import os
 from collections.abc import Mapping
 from typing import Any
 
 import psutil
 
+_LOG = logging.getLogger(__name__)
 THREAD_VARIABLES = (
     "OMP_NUM_THREADS",
     "OPENBLAS_NUM_THREADS",
@@ -46,10 +48,33 @@ def _priority_value(name: str) -> int:
     return int(value) if value is not None else NICE[name]
 
 
+def lower_priority(process: psutil.Process, name: str) -> bool:
+    """Set the CPU priority ``name``; return whether the process now runs at it or lower.
+
+    Outside Windows the priority is a nice value, and a process without
+    privileges may only raise it: when the process is already nicer than
+    asked (a chain reniced it to 19, the configuration asks for 10) nothing
+    is changed, because the call would be refused (EPERM) and the process
+    is already further in the background. A refusal for any other reason is
+    logged and not fatal: a search must not stop because a host forbids a
+    priority change.
+    """
+    wanted = _priority_value(name)
+    posix = getattr(psutil, WINDOWS_CLASSES[name], None) is None
+    try:
+        if posix and int(process.nice()) >= wanted:
+            return True
+        process.nice(wanted)
+    except (psutil.AccessDenied, PermissionError) as error:
+        _LOG.warning("CPU priority %r not set (%s); running at %s", name, error, process.nice())
+        return False
+    return True
+
+
 def background(cfg: Mapping[str, Any]) -> None:
     """Lower this process's CPU and I/O priority and limit its library threads."""
     process = psutil.Process()
-    process.nice(_priority_value(str(cfg["priority"])))
+    lower_priority(process, str(cfg["priority"]))
     if str(cfg.get("io_priority", "normal")) == "low":
         with contextlib.suppress(AttributeError, psutil.Error, OSError):
             low = getattr(psutil, "IOPRIO_LOW", None)
@@ -65,4 +90,8 @@ def background(cfg: Mapping[str, Any]) -> None:
 
 def is_background(cfg: Mapping[str, Any]) -> bool:
     """Return whether this process runs at the configured priority."""
-    return int(psutil.Process().nice()) == _priority_value(str(cfg["priority"]))
+    wanted = _priority_value(str(cfg["priority"]))
+    current = int(psutil.Process().nice())
+    if getattr(psutil, WINDOWS_CLASSES[str(cfg["priority"])], None) is None:
+        return current >= wanted
+    return current == wanted

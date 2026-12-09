@@ -1,3 +1,4 @@
+import multiprocessing
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -134,18 +135,75 @@ def test_workers_run_at_background_priority_with_one_blas_thread(tmp_path: Path)
     assert {o["summary"]["blas"] for o in outcomes} == {str(cfg["blas_threads"])}
 
 
-def test_background_lowers_and_reports_this_process() -> None:
+def _lowered(queue: "multiprocessing.Queue[tuple[bool, int, int]]") -> None:
     import psutil  # noqa: PLC0415
 
     from golge.process import _priority_value, background, is_background  # noqa: PLC0415
 
-    before = psutil.Process().nice()
-    try:
-        background({"priority": "below_normal", "io_priority": "low", "blas_threads": 1})
-        assert is_background({"priority": "below_normal"})
-        assert psutil.Process().nice() == _priority_value("below_normal")
-    finally:
-        psutil.Process().nice(before)
+    cfg = {"priority": "below_normal", "io_priority": "low", "blas_threads": 1}
+    background(cfg)
+    queue.put((is_background(cfg), int(psutil.Process().nice()), _priority_value("below_normal")))
+
+
+def test_background_lowers_and_reports_this_process() -> None:
+    # In a child process: outside Windows a process without privileges cannot
+    # raise its priority again, so the test must not lower its own (on a
+    # JupyterHub the restore failed with psutil.AccessDenied, 2026-12-09).
+    context = multiprocessing.get_context("spawn")
+    queue = context.Queue()
+    child = context.Process(target=_lowered, args=(queue,))
+    child.start()
+    reported, nice, wanted = queue.get(timeout=120)
+    child.join(timeout=60)
+    assert reported
+    assert nice == wanted
+
+
+def test_priority_is_left_alone_when_the_process_is_already_lower(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import psutil  # noqa: PLC0415
+
+    from golge import process  # noqa: PLC0415
+
+    class Reniced:
+        """A process at nice 19 that may not raise its priority (synthetic)."""
+
+        def __init__(self) -> None:
+            self.calls: list[int] = []
+
+        def nice(self, value: int | None = None) -> int:
+            if value is None:
+                return 19
+            self.calls.append(value)
+            raise psutil.AccessDenied
+
+    # As outside Windows: no priority classes, nice values.
+    for name in process.WINDOWS_CLASSES.values():
+        monkeypatch.delattr(psutil, name, raising=False)
+    fake = Reniced()
+    assert process.lower_priority(fake, "below_normal")  # type: ignore[arg-type]
+    assert fake.calls == []
+
+
+def test_a_refused_priority_change_is_reported_and_not_fatal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import psutil  # noqa: PLC0415
+
+    from golge import process  # noqa: PLC0415
+
+    class Refused:
+        """A process at nice 0 on a host that forbids any change (synthetic)."""
+
+        def nice(self, value: int | None = None) -> int:
+            if value is None:
+                return 0
+            raise psutil.AccessDenied
+
+    for name in process.WINDOWS_CLASSES.values():
+        monkeypatch.delattr(psutil, name, raising=False)
+    assert not process.lower_priority(Refused(), "idle")  # type: ignore[arg-type]
 
 
 def test_manifest_open_waits_for_another_holder(
@@ -167,3 +225,64 @@ def test_manifest_open_waits_for_another_holder(
     calls.clear()
     with pytest.raises(duckdb.IOException):
         runner.open_manifest(tmp_path / "held.duckdb", 0.0)
+
+
+def _cgroup(root: Path, files: Mapping[str, str]) -> Path:
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="ascii")
+    return root
+
+
+def test_container_memory_limit_version_2(tmp_path: Path) -> None:
+    gib = 2**30
+    root = _cgroup(
+        tmp_path,
+        {
+            "memory.max": f"{15 * gib}\n",
+            "memory.current": f"{6 * gib}\n",
+            "memory.stat": f"anon 1\ninactive_file {2 * gib}\nactive_file 5\n",
+        },
+    )
+    # 15 GiB allowed, 6 in use of which 2 are droppable page cache: 11 left.
+    assert runner.container_free_bytes(root) == 11 * gib
+
+
+def test_container_memory_limit_version_1_and_no_limit(tmp_path: Path) -> None:
+    gib = 2**30
+    one = _cgroup(
+        tmp_path / "v1",
+        {
+            "memory/memory.limit_in_bytes": f"{8 * gib}\n",
+            "memory/memory.usage_in_bytes": f"{3 * gib}\n",
+        },
+    )
+    assert runner.container_free_bytes(one) == 5 * gib
+    unlimited = _cgroup(
+        tmp_path / "none", {"memory.max": "max\n", "memory.current": f"{3 * gib}\n"}
+    )
+    assert runner.container_free_bytes(unlimited) is None
+    huge = _cgroup(
+        tmp_path / "huge",
+        {
+            "memory/memory.limit_in_bytes": "9223372036854771712\n",
+            "memory/memory.usage_in_bytes": "1\n",
+        },
+    )
+    assert runner.container_free_bytes(huge) is None
+    assert runner.container_free_bytes(tmp_path / "absent") is None
+
+
+def test_free_memory_is_the_smaller_of_the_host_and_the_container(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import psutil  # noqa: PLC0415
+
+    class Host:
+        available = 60 * 2**30
+
+    monkeypatch.setattr(psutil, "virtual_memory", Host)
+    monkeypatch.setattr(runner, "container_free_bytes", lambda: 11 * 2**30)
+    assert runner.free_memory_gb() == pytest.approx(11.0)
+    monkeypatch.setattr(runner, "container_free_bytes", lambda: None)
+    assert runner.free_memory_gb() == pytest.approx(60.0)

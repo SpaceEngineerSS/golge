@@ -484,6 +484,32 @@ def test_export_refuses_without_a_passing_gate_record(
     assert "refusing to export" in result.output
 
 
+def test_code_without_a_git_checkout_is_a_refusal_not_a_crash(tmp_path: Path) -> None:
+    # Code unpacked from an archive (no .git): the state cannot be established.
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.txt").write_text("unpacked", encoding="utf-8")
+    with pytest.raises(gate.GateError, match="not a git checkout"):
+        gate.tree_hash(tmp_path, "src")
+
+
+def test_export_refuses_when_the_code_state_cannot_be_established(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner  # noqa: PLC0415
+
+    from golge.cli import app  # noqa: PLC0415
+
+    def no_checkout(*_args: object, **_kwargs: object) -> str:
+        message = "the tree hash of src/ cannot be computed (not a git checkout)"
+        raise gate.GateError(message)
+
+    monkeypatch.setenv("GOLGE_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(gate, "tree_hash", no_checkout)
+    result = CliRunner().invoke(app, ["export-candidates"])
+    assert result.exit_code == 3
+    assert "refusing to export" in result.output
+
+
 def test_tree_hash_of_a_frozen_copy_uses_the_repository_git_dir(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     copy = tmp_path / "frozen"

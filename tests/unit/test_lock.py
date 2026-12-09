@@ -70,3 +70,52 @@ def test_a_locked_command_refuses_to_start(tmp_path: Path, monkeypatch: pytest.M
     assert result.exit_code == 3
     assert "refusing to start" in result.output
     assert "another run" in result.output
+
+
+def _other_session(host: str, seconds_earlier: float) -> dict[str, object]:
+    from golge.campaign.lock import session_started  # noqa: PLC0415
+
+    return {"host": host, "started": session_started() - seconds_earlier}
+
+
+def test_a_lock_records_the_session_it_was_taken_in(tmp_path: Path) -> None:
+    from golge.campaign.lock import lock_reason, session  # noqa: PLC0415
+
+    with RunLock(tmp_path, "first"):
+        record = read_lock(tmp_path)
+        assert record["session"]["host"] == session()["host"]
+        assert lock_reason(record)[0] == "held"
+
+
+def test_a_lock_of_an_earlier_session_of_this_host_is_stale_whatever_its_pid() -> None:
+    from golge.campaign.lock import lock_reason  # noqa: PLC0415
+
+    host = __import__("socket").gethostname()
+    # A live process number (this one): after a restart the number says nothing.
+    record = {"pid": os.getpid(), "host": host, "session": _other_session(host, 3600.0)}
+    state, reason = lock_reason(record)
+    assert state == "stale"
+    assert "earlier session" in reason
+    # Within the tolerance of the clock it is the same session, and the process is alive.
+    record["session"] = _other_session(host, 5.0)
+    assert lock_reason(record)[0] == "held"
+
+
+def test_a_lock_of_another_host_is_stale_only_when_single_session_is_declared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from golge.campaign.lock import SINGLE_SESSION_ENV, lock_reason  # noqa: PLC0415
+
+    record = {"pid": 1, "host": "jupyter-old", "session": _other_session("jupyter-old", 3600.0)}
+    monkeypatch.delenv(SINGLE_SESSION_ENV, raising=False)
+    state, reason = lock_reason(record)
+    assert state == "foreign"
+    assert SINGLE_SESSION_ENV in reason
+    monkeypatch.setenv(SINGLE_SESSION_ENV, "1")
+    state, reason = lock_reason(record)
+    assert state == "stale"
+    assert "jupyter-old" in reason
+    # A lock without a session record, or of a session that is not earlier, stays foreign.
+    assert lock_reason({"pid": 1, "host": "jupyter-old"})[0] == "foreign"
+    later = {"pid": 1, "host": "elsewhere", "session": _other_session("elsewhere", -3600.0)}
+    assert lock_reason(later)[0] == "foreign"

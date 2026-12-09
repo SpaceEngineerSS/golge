@@ -12,6 +12,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from golge.data import mast
+from golge.data.atomic import replacing
 from golge.data.cache import fetch_mast_file, fetch_script_file, fetch_url
 from golge.data.readers import READERS, FileProvenance
 from golge.data.schema import POINT_SCHEMA, SEGMENT_SCHEMA, Segment
@@ -72,8 +73,12 @@ def write_tables(
     point_table = pa.concat_tables(points) if points else POINT_SCHEMA.empty_table()
     segment_table = pa.concat_tables(summaries) if summaries else SEGMENT_SCHEMA.empty_table()
     out_dir.mkdir(parents=True, exist_ok=True)
-    pq.write_table(point_table, out_dir / f"tic{tic_id}_points.parquet")
-    pq.write_table(segment_table, out_dir / f"tic{tic_id}_segments.parquet")
+    # The segments table marks the star as fetched (fetch_indexed_in_batches):
+    # it is written last, and both tables whole or not at all.
+    with replacing(out_dir / f"tic{tic_id}_points.parquet") as partial:
+        pq.write_table(point_table, partial)
+    with replacing(out_dir / f"tic{tic_id}_segments.parquet") as partial:
+        pq.write_table(segment_table, partial)
     return segment_table, point_table, failures
 
 
@@ -245,6 +250,10 @@ def reingest_star(tic_id: int, src_dir: Path, out_dir: Path) -> int:
     point_table = pa.concat_tables(points) if points else POINT_SCHEMA.empty_table()
     segment_table = pa.concat_tables(summaries) if summaries else SEGMENT_SCHEMA.empty_table()
     out_dir.mkdir(parents=True, exist_ok=True)
-    pq.write_table(point_table, out_dir / f"tic{tic_id}_points.parquet")
-    pq.write_table(segment_table, out_dir / f"tic{tic_id}_segments.parquet")
+    # The segments table marks the star as fetched (fetch_indexed_in_batches):
+    # it is written last, and both tables whole or not at all.
+    with replacing(out_dir / f"tic{tic_id}_points.parquet") as partial:
+        pq.write_table(point_table, partial)
+    with replacing(out_dir / f"tic{tic_id}_segments.parquet") as partial:
+        pq.write_table(segment_table, partial)
     return int(segment_table.num_rows)

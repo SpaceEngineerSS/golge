@@ -204,21 +204,33 @@ def tree_hash(repo: Path, path: str, git_dir: Path | None = None) -> str:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env["GIT_INDEX_FILE"] = str(Path(tmp) / "index")
         where = [] if git_dir is None else ["--git-dir", str(git_dir), "--work-tree", str(repo)]
-        subprocess.run(  # noqa: S603 - fixed git arguments
-            [git, *where, "add", "--all", "--", path],
-            cwd=repo,
-            env=env,
-            check=True,
-            capture_output=True,
-        )
-        out = subprocess.run(  # noqa: S603 - fixed git arguments
-            [git, *where, "write-tree", f"--prefix={path}/"],
-            cwd=repo,
-            env=env,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        try:
+            subprocess.run(  # noqa: S603 - fixed git arguments
+                [git, *where, "add", "--all", "--", path],
+                cwd=repo,
+                env=env,
+                check=True,
+                capture_output=True,
+            )
+            out = subprocess.run(  # noqa: S603 - fixed git arguments
+                [git, *where, "write-tree", f"--prefix={path}/"],
+                cwd=repo,
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        except subprocess.CalledProcessError as error:
+            # Code unpacked from an archive has no .git: the state the gate
+            # record must match cannot be established, which is a refusal
+            # (2026-12-09: on such a copy the export stopped with a git
+            # traceback and exit 1 instead of its refusal, exit 3).
+            detail = error.stderr if isinstance(error.stderr, str) else error.stderr.decode()
+            msg = (
+                f"the tree hash of {path}/ cannot be computed in {repo} "
+                f"(not a git checkout, and no git directory was given): {detail.strip()[:200]}"
+            )
+            raise GateError(msg) from error
     return out.stdout.strip()
 
 

@@ -60,9 +60,70 @@ NIGHT_MODE_ENV = "GOLGE_NIGHT_MODE"
 WORKER_PEAK_ENV = "GOLGE_WORKER_PEAK_GB"
 
 
+CGROUP_ROOT = Path("/sys/fs/cgroup")
+# A cgroup v1 limit at or above this is "no limit" (the kernel writes a
+# number near 2**63 rounded to the page size).
+NO_LIMIT_BYTES = 2**60
+
+
+def _number(path: Path) -> int | None:
+    try:
+        text = path.read_text(encoding="ascii").strip()
+    except OSError:
+        return None
+    return int(text) if text.isdigit() else None
+
+
+def _inactive_file(path: Path) -> int:
+    try:
+        lines = path.read_text(encoding="ascii").splitlines()
+    except OSError:
+        return 0
+    for line in lines:
+        name, _, value = line.partition(" ")
+        if name in {"inactive_file", "total_inactive_file"} and value.strip().isdigit():
+            return int(value)
+    return 0
+
+
+def container_free_bytes(root: Path = CGROUP_ROOT) -> int | None:
+    """Return the memory a container may still take, or None without a memory limit.
+
+    In a container ``psutil.virtual_memory`` describes the node, not the
+    container: a 15 GiB JupyterHub server on a 64 GiB node would be planned
+    as if it had the node's memory and then be killed at its own limit. The
+    limit and the use are read from the control group, version 2
+    (``memory.max``, ``memory.current``) or version 1
+    (``memory/memory.limit_in_bytes``, ``memory/memory.usage_in_bytes``).
+    Page cache the kernel can drop (``inactive_file`` of ``memory.stat``) is
+    not counted as use, as in the working-set figure of container runtimes.
+    """
+    for limit_path, used_path, stat_path in (
+        (root / "memory.max", root / "memory.current", root / "memory.stat"),
+        (
+            root / "memory" / "memory.limit_in_bytes",
+            root / "memory" / "memory.usage_in_bytes",
+            root / "memory" / "memory.stat",
+        ),
+    ):
+        limit, used = _number(limit_path), _number(used_path)
+        if limit is None or used is None or limit >= NO_LIMIT_BYTES:
+            continue
+        return max(0, limit - max(0, used - _inactive_file(stat_path)))
+    return None
+
+
 def free_memory_gb() -> float:
-    """Return the available physical memory in GiB."""
-    return float(psutil.virtual_memory().available) / GIB
+    """Return the memory available to this process in GiB.
+
+    The available physical memory, or what the container's memory limit
+    leaves when that is less (``container_free_bytes``).
+    """
+    free = float(psutil.virtual_memory().available)
+    inside = container_free_bytes()
+    if inside is not None:
+        free = min(free, float(inside))
+    return free / GIB
 
 
 class WorkerPlan(NamedTuple):
