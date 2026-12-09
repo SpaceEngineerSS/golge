@@ -24,22 +24,22 @@ case "${1:-}" in
     ''|*[!0-9]*) echo "usage: $0 <campaign number>" >&2; exit 2 ;;
 esac
 number=$1
-# Frozen code, as in the chains: run from <data>/code/<commit>.
+# Frozen code, as in the chains: run from <data>/code/<commit>
+# (scripts/lib_platform.sh: with or without a git checkout).
+. "$(cd "$(dirname "$0")" && pwd)/lib_platform.sh"
+golge_load_env
 if [ -z "${GOLGE_WATCH_FROZEN:-}" ]; then
     repo=$(cd "$(dirname "$0")/.." && pwd)
-    data=${GOLGE_DATA_DIR:-$(cygpath -u "$LOCALAPPDATA")/golge/Cache}
-    commit=$(git -C "$repo" rev-parse --short HEAD)
-    snap="$data/code/$commit"
-    if [ ! -d "$snap" ]; then
-        mkdir -p "$snap.partial" && git -C "$repo" archive HEAD | tar -x -C "$snap.partial" \
-            && mv "$snap.partial" "$snap"
-    fi
-    GOLGE_WATCH_FROZEN=1 GOLGE_WATCH_REPO="$repo" GOLGE_WATCH_COMMIT="$commit" \
+    data=$(golge_data_dir) || exit 2
+    snap=$(golge_freeze "$repo" "$data") || exit 2
+    GOLGE_WATCH_FROZEN=1 GOLGE_WATCH_REPO="$repo" GOLGE_WATCH_COMMIT="$(golge_commit "$repo")" \
         exec bash "$snap/scripts/$(basename "$0")" "$number"
 fi
-powershell.exe -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'Idle'" > /dev/null 2>&1
+golge_idle
 repo=$GOLGE_WATCH_REPO
-data=${GOLGE_DATA_DIR:-$(cygpath -u "$LOCALAPPDATA")/golge/Cache}
+data=$(golge_data_dir) || exit 2
+python=$(golge_python "${GOLGE_VENV:-$repo/.venv}")
+py() { PYTHONPATH="$repo/src" "$python" "$@"; }
 name="campaign-$number"
 chain="$data/runs/p3_campaign${number}_chain.log"
 steps="$data/runs/p3_campaign${number}_chain"
@@ -53,7 +53,7 @@ MAX_WAIT_S=345600   # 4 days: a queue of several campaigns, each of some hours
 
 note() { echo "$(date -u +%FT%TZ) $*" >> "$log"; }
 
-note "### WATCH START (code $GOLGE_WATCH_COMMIT, pid $(cat /proc/$$/winpid)); waiting for: $SEARCHED"
+note "### WATCH START (code $GOLGE_WATCH_COMMIT, pid $(golge_pid)); waiting for: $SEARCHED"
 if [ -d "$claim" ]; then
     note "### WATCH END nothing started: the start was already claimed ($claim)"
     exit 0
@@ -87,17 +87,48 @@ note "seen: $last"
 
 # The chain has written its last line and is exiting; let it go.
 sleep 60
-branch=$(git -C "$repo" rev-parse --abbrev-ref HEAD)
+# The reports run from main. In a git checkout that is the current branch;
+# code unpacked from an archive names its branch in ARCHIVE_COMMIT. An
+# archive of another branch is accepted only when the operator has named
+# that branch for this machine (GOLGE_ALLOW_BRANCH), and the log says so.
+branch=$(golge_branch "$repo")
 if [ "$branch" != "main" ]; then
-    note "### WATCH END nothing started: the repository is on '$branch', not main"
-    exit 0
+    if [ ! -e "$repo/.git" ] && [ -n "$branch" ] && [ "${GOLGE_ALLOW_BRANCH:-}" = "$branch" ]; then
+        note "the code is an archive of branch '$branch', not main; allowed for this machine by GOLGE_ALLOW_BRANCH"
+    else
+        note "### WATCH END nothing started: the code is on '$branch', not main"
+        exit 0
+    fi
 fi
+# Exactly once: the claim. A claim whose watcher did not finish and is dead
+# (the server was restarted under it) is taken over, and the log says so;
+# the two reports only rewrite their own files.
+owner() {
+    py -c "
+import json, sys
+from golge.campaign.lock import session
+print(json.dumps({'pid': int(sys.argv[1]), 'host': session()['host'], 'session': session()}))
+" "$(golge_pid)"
+}
 if ! mkdir "$claim" 2>/dev/null; then
-    note "### WATCH END nothing started: the start was already claimed ($claim)"
-    exit 0
+    verdict=""
+    if [ ! -f "$claim/done" ] && [ -f "$claim/owner.json" ]; then
+        verdict=$(py -c "
+import json, sys
+from pathlib import Path
+from golge.campaign.lock import lock_reason
+print('|'.join(lock_reason(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8')))))
+" "$(golge_native "$claim/owner.json")" 2>/dev/null)
+    fi
+    if [ "${verdict%%|*}" != "stale" ]; then
+        note "### WATCH END nothing started: the start was already claimed ($claim)"
+        exit 0
+    fi
+    note "taking over the claim of a watcher that did not finish (${verdict#*|})"
 fi
-head=$(git -C "$repo" rev-parse --short HEAD)
-echo "$(date -u +%FT%TZ) claimed by the watcher of $GOLGE_WATCH_COMMIT; reports started from main at $head" > "$claim/claim.txt"
+owner > "$claim/owner.json"
+head=$(golge_commit "$repo")
+echo "$(date -u +%FT%TZ) claimed by the watcher of $GOLGE_WATCH_COMMIT; reports started from $branch at $head" >> "$claim/claim.txt"
 for script in p3_campaign1_first_look.py p3_campaign_triage.py; do
     if [ ! -f "$repo/scripts/$script" ]; then
         note "### WATCH END scripts/$script is not in the repository at $head"
@@ -106,8 +137,8 @@ for script in p3_campaign1_first_look.py p3_campaign_triage.py; do
 done
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 cd "$repo" || exit 1
-note "start: scripts/p3_campaign1_first_look.py $name from main at $head"
-PYTHONPATH="$repo/src" "$repo/.venv/Scripts/python.exe" scripts/p3_campaign1_first_look.py "$name" \
+note "start: scripts/p3_campaign1_first_look.py $name from $branch at $head"
+py scripts/p3_campaign1_first_look.py "$name" \
     > "$steps/first_look.log" 2>&1
 first=$?
 note "first look exit $first; $(tail -n 1 "$steps/first_look.log" | cut -c1-200)"
@@ -116,8 +147,9 @@ if [ "$first" -ne 0 ]; then
     exit "$first"
 fi
 note "start: scripts/p3_campaign_triage.py $name"
-PYTHONPATH="$repo/src" "$repo/.venv/Scripts/python.exe" scripts/p3_campaign_triage.py "$name" \
+py scripts/p3_campaign_triage.py "$name" \
     > "$steps/triage.log" 2>&1
 triage=$?
+[ "$triage" -eq 0 ] && date -u +%FT%TZ > "$claim/done"
 note "### WATCH END first look exit $first, triage exit $triage; $(tail -n 1 "$steps/triage.log" | cut -c1-200)"
 exit "$triage"

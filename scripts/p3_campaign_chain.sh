@@ -7,6 +7,11 @@
 # ("exploratory, validation incomplete"): nothing is fitted, evaluated or
 # exported here. Day mode (2 workers) unless GOLGE_CHAIN_NIGHT=1.
 #
+# The same script runs on the development machine (Windows, Git Bash) and on
+# a Linux host: what differs is in scripts/lib_platform.sh (data directory,
+# interpreter, priority, frozen copy with or without a git checkout), and a
+# machine's settings come from its environment file (read there).
+#
 # Campaigns run one after another, each with its own chain, logs and locks:
 #   - campaign N waits for the last "### CHAIN DONE|FAILED" line of campaign
 #     N-1's chain, then (when that campaign was searched) for the end of its
@@ -19,12 +24,19 @@
 #   - a campaign that has begun (its c00_select.log exists) is resumed by a
 #     rerun whatever the hour;
 #   - with [queue] enabled = false no chain runs any step: it ends with
-#     "### CHAIN DONE campaign-N not run (the queue is disabled ...)".
+#     "### CHAIN DONE campaign-N not run (the queue is disabled ...)", unless
+#     the operator starts it with GOLGE_QUEUE_ENABLED=1 (an explicit start,
+#     written into the log);
+#   - GOLGE_QUEUE_STANDALONE=1 (a machine that runs campaigns on their own):
+#     no wait for campaign N-1 and no start deadline; the free-disk rule
+#     stays.
+#
+# Start or continue a campaign with scripts/p3_campaign_continue.sh <N>.
 #
 # usage: scripts/p3_campaign_chain.sh <N>   (rerun after any stop: done steps are skipped)
 #        GOLGE_CHAIN_NIGHT=1 scripts/p3_campaign_chain.sh <N>
 #
-# Logs (data = GOLGE_DATA_DIR, or %LOCALAPPDATA%\golge\Cache):
+# Logs (data = GOLGE_DATA_DIR; on Windows, when unset, %LOCALAPPDATA%\golge\Cache):
 #   <data>/runs/p3_campaign<N>_chain.log          one line per step, then "### CHAIN DONE" or "FAILED"
 #   <data>/runs/p3_campaign<N>_chain/<step>.log   the full output of each step
 #   <data>/runs/p3_campaign<N>_chain/<step>.done  marker holding the exit code
@@ -36,25 +48,28 @@ number=$1
 # Frozen code: the chain runs from a copy of the commit it was started at
 # (<data>/code/<commit>, from git archive), so later edits to the working
 # tree never reach a running step. The main environment's Python imports
-# golge from that copy (PYTHONPATH precedes the editable install).
+# golge from that copy (PYTHONPATH precedes the editable install). Code
+# unpacked from an archive has no git checkout: the copy is then made from
+# the unpacked files and named by the archive's commit file
+# (scripts/lib_platform.sh, golge_freeze).
+. "$(cd "$(dirname "$0")" && pwd)/lib_platform.sh"
+golge_load_env
 if [ -z "${GOLGE_FROZEN:-}" ]; then
     repo=$(cd "$(dirname "$0")/.." && pwd)
-    data=${GOLGE_DATA_DIR:-$(cygpath -u "$LOCALAPPDATA")/golge/Cache}
-    commit=$(git -C "$repo" rev-parse --short HEAD)
-    snap="$data/code/$commit"
-    if [ ! -d "$snap" ]; then
-        mkdir -p "$snap.partial" && git -C "$repo" archive HEAD | tar -x -C "$snap.partial" \
-            && mv "$snap.partial" "$snap"
-    fi
-    GOLGE_FROZEN=1 GOLGE_VENV="$repo/.venv" GOLGE_GIT_DIR="$repo/.git" \
+    data=$(golge_data_dir) || exit 2
+    snap=$(golge_freeze "$repo" "$data") || exit 2
+    git_dir=""
+    [ -d "$repo/.git" ] && git_dir="$repo/.git"
+    GOLGE_FROZEN=1 GOLGE_VENV="${GOLGE_VENV:-$repo/.venv}" GOLGE_GIT_DIR="$git_dir" \
         exec bash "$snap/scripts/$(basename "$0")" "$number"
 fi
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 unset GOLGE_NIGHT_MODE GOLGE_WORKER_PEAK_GB
 [ "${GOLGE_CHAIN_NIGHT:-}" = "1" ] && export GOLGE_NIGHT_MODE=1
-powershell.exe -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'Idle'" > /dev/null 2>&1
+golge_idle
 repo=$(cd "$(dirname "$0")/.." && pwd)
-data=${GOLGE_DATA_DIR:-$(cygpath -u "$LOCALAPPDATA")/golge/Cache}
+data=$(golge_data_dir) || exit 2
+python=$(golge_python "$GOLGE_VENV")
 name="campaign-$number"
 previous=$((number - 1))
 runs="$data/runs"
@@ -64,87 +79,43 @@ campaigns="$data/campaigns"
 mkdir -p "$steps"
 cd "$repo" || exit 1
 
-note() { echo "$(date -u +%FT%TZ) $*" >> "$main"; }
+# note, finish, network_failure and run (the step runner, with its markers).
+. "$repo/scripts/lib_chain.sh"
 
-finish() {
-    note "### CHAIN $1 $2"
-    exit "$3"
-}
-
-# Move run.lock files of dead processes aside (the lock module never removes them).
+# Move run.lock files of dead runs aside (the lock module never removes
+# them). Which lock is stale, and why, is decided by golge.campaign.lock
+# (a dead process of this host; an earlier session of this host; or, where
+# GOLGE_SINGLE_SESSION=1 is declared, an earlier session on another host
+# name); the reason is written into the log with every lock moved.
 clear_stale() {
     local lock
     while IFS= read -r lock; do
-        local state
-        state=$(py -c "
+        local verdict state reason
+        verdict=$(py -c "
 import json, sys
 from pathlib import Path
-from golge.campaign.lock import lock_state
-print(lock_state(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))))
-" "$(cygpath -m "$lock")" 2>/dev/null)
+from golge.campaign.lock import lock_reason
+print('|'.join(lock_reason(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8')))))
+" "$(golge_native "$lock")" 2>/dev/null)
+        state=${verdict%%|*}
+        reason=${verdict#*|}
         if [ "$state" = "stale" ]; then
             local dir; dir=$(dirname "$lock")
             mkdir -p "$dir/stages/stale_locks"
             mv "$lock" "$dir/stages/stale_locks/run.lock.$(date -u +%Y%m%dT%H%M%SZ)"
-            note "stale lock moved aside: $lock (its process no longer exists)"
+            note "stale lock moved aside: $lock ($reason)"
+        elif [ "$state" = "foreign" ]; then
+            note "lock left in place: $lock ($reason)"
         fi
     done < <(find "$campaigns" -maxdepth 3 -name run.lock 2>/dev/null)
 }
 
-# Whether a step's log ends in a transient network failure (MAST or AWS):
-# HTTP 429/500/502/503/504, a dropped or reset connection, or a timeout. The
-# calls themselves already retry for about 2 h (configs/runtime.toml [network]).
-network_failure() {
-    grep -v -i "warning" "$1" | tail -n 40 | grep -E -q \
-        "HTTP (429|500|502|503|504)|(429|500|502|503|504) (Server|Client) Error|Bad Gateway|Service Unavailable|Gateway Time-?out|Internal Server Error|Too Many Requests|ConnectionError|ConnectionResetError|RemoteDisconnected|Connection aborted|Read timed out|ReadTimeout|ConnectTimeout|TimeoutError|Timeout limit of|no response from|RemoteServiceError"
-}
-
-# Chain-level retries of a step that failed on a network error, NET_WAIT_S apart.
-NET_RETRIES=3
-NET_WAIT_S=1800
-
-# run <step> <ok-codes> <command...>: run once, log, mark; stop the chain on
-# an exit code not in <ok-codes> (comma-separated). A failure classified as a
-# network failure is rerun after NET_WAIT_S, at most NET_RETRIES times (the
-# step resumes its own work); each attempt's log is kept as <step>.log.<n>.
-run() {
-    local step=$1 ok=$2; shift 2
-    if [ -f "$steps/$step.done" ]; then
-        note "skip  $step (done earlier)"
-        return 0
-    fi
-    local tries=0
-    while :; do
-        clear_stale
-        note "start $step: $*"
-        local start; start=$(date +%s)
-        "$@" > "$steps/$step.log" 2>&1
-        local rc=$?
-        local took=$(( $(date +%s) - start ))
-        if [[ ",$ok," == *",$rc,"* ]]; then
-            echo "$rc" > "$steps/$step.done"
-            note "done  $step (exit $rc, ${took}s)"
-            return 0
-        fi
-        if network_failure "$steps/$step.log" && [ "$tries" -lt "$NET_RETRIES" ]; then
-            tries=$((tries + 1))
-            cp "$steps/$step.log" "$steps/$step.log.$tries"
-            note "network failure in $step (exit $rc, ${took}s): $(grep -v -i warning "$steps/$step.log" | grep -E -o "HTTP [0-9]{3}|[0-9]{3} (Server|Client) Error[^:]*|Bad Gateway|ConnectionError|ConnectionResetError|RemoteDisconnected|TimeoutError|Timeout limit of [0-9]+|no response from [^ ]*|RemoteServiceError" | tail -n 1); retry $tries of $NET_RETRIES in $((NET_WAIT_S / 60)) min (log kept as $step.log.$tries)"
-            sleep "$NET_WAIT_S"
-            continue
-        fi
-        note "FAILED $step (exit $rc, ${took}s); last lines:"
-        grep -v -i "warning\|nanmedian\|nanquantile\|warn(" "$steps/$step.log" | tail -n 5 >> "$main"
-        finish FAILED "at $step" "$rc"
-    done
-}
-
 golge() {
-    PYTHONPATH="$repo/src" "$GOLGE_VENV/Scripts/python.exe" -c \
+    PYTHONPATH="$repo/src" "$python" -c \
         "import sys; from golge.cli import app; sys.argv[0] = 'golge'; app()" --log-level WARNING "$@"
 }
-py() { PYTHONPATH="$repo/src" "$GOLGE_VENV/Scripts/python.exe" "$@"; }
-win() { cygpath -m "$1"; }
+py() { PYTHONPATH="$repo/src" "$python" "$@"; }
+win() { golge_native "$1"; }
 
 # complete: 0 when every selected star is ready and has a search summary.
 complete() {
@@ -211,6 +182,11 @@ when = datetime.datetime.fromisoformat(str(queue['start_deadline_utc']).replace(
 print(int(when.timestamp()), queue['start_deadline_utc'], int(queue['min_free_disk_gb']), int(sys.argv[1] in cfg['fields']), int(bool(queue.get('enabled', True))))
 " "$name") || finish FAILED "at the queue rules ([queue] of configs/exploratory.toml)" 1
 read -r deadline deadline_text min_free has_field enabled <<< "$rules"
+if [ "$enabled" != "1" ] && [ "${GOLGE_QUEUE_ENABLED:-}" = "1" ]; then
+    note "the queue is disabled in the configuration; started all the same by the operator (GOLGE_QUEUE_ENABLED=1)"
+    enabled=1
+fi
+standalone=${GOLGE_QUEUE_STANDALONE:-0}
 
 # A disabled queue runs nothing, not even a campaign that has begun
 # (operator pause of 2026-12-06). The line is no "searched" line, so no
@@ -225,7 +201,7 @@ may_start() {
     if [ "$has_field" != "1" ]; then
         finish DONE "$name not started (no [fields.$name] in configs/exploratory.toml)" 0
     fi
-    if [ "$(date +%s)" -ge "$deadline" ]; then
+    if [ "$standalone" != "1" ] && [ "$(date +%s)" -ge "$deadline" ]; then
         finish DONE "$name not started (after the start deadline $deadline_text)" 0
     fi
     local free
@@ -251,14 +227,18 @@ previous_reported() {
 }
 
 waited=0
-until previous_last | grep -q "### CHAIN \(DONE\|FAILED\)"; do
-    may_start
-    [ $((waited % 3600)) -eq 0 ] && note "waiting for campaign $previous (its chain)"
-    sleep 60
-    waited=$((waited + 60))
-done
-note "campaign $previous ended: $(previous_last | cut -d' ' -f3- | cut -c1-160)"
-if previous_last | grep -q "### CHAIN DONE campaign-$previous searched"; then
+if [ "$standalone" = "1" ]; then
+    note "standalone (GOLGE_QUEUE_STANDALONE=1): no wait for campaign $previous, no start deadline"
+else
+    until previous_last | grep -q "### CHAIN \(DONE\|FAILED\)"; do
+        may_start
+        [ $((waited % 3600)) -eq 0 ] && note "waiting for campaign $previous (its chain)"
+        sleep 60
+        waited=$((waited + 60))
+    done
+    note "campaign $previous ended: $(previous_last | cut -d' ' -f3- | cut -c1-160)"
+fi
+if [ "$standalone" != "1" ] && previous_last | grep -q "### CHAIN DONE campaign-$previous searched"; then
     waited=0
     until previous_reported; do
         if [ "$waited" -ge "$WATCH_WAIT_S" ]; then

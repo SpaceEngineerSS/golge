@@ -88,6 +88,29 @@ What the rule costs, stated plainly:
 - **High ecliptic latitude.** The first eight fields lie 20 to 38 deg from the ecliptic pole: outside the continuous viewing zone, but observed in 8 to 16 sectors. The search time per star grows slowly with the sector count (`docs/reports/p3-injection-interim.md`: median 7 s for 9-16 sectors); its heavy tail (single stars of hours) is not bounded and is a risk for these campaigns.
 - **campaign-4 and (180, +75)** have about 970 TIC stars within 1.5 deg, hence the radius of 3.5 deg: their stars spread over more CCDs.
 
+## The queue under the cost terms (2026-12-09; written before any fetch of campaign 4)
+
+Operator rule of 2026-12-09, added to the rule above: a field may have **at most 8 QLP sectors** and **at most a third of its QLP CCD-sectors at the 30-minute cadence** (Sectors 1 to 26). Reason: the first ranking preferred the most sectors, so campaign 3 has 18 sectors and 24 bases to build, about a day; and of its five 30-minute CCD-sectors decided by 2026-12-06 one got a basis and four had no measurable retention.
+
+**How the list was built.** Offline, by `scripts/p3_campaign_requeue.py` from the candidate table of 2026-12-06 (`<data>/runs/p3_campaign_fields_20261206.json`: the same 84 candidates, their sectors, CCD-sectors, basis decisions and star counts; no new query). Kept: the 31 qualifying fields that meet the two cost terms (`configs/exploratory.toml [field_rule] max_qlp_sectors`, `max_fraction_30min`, `last_30min_sector`); order as before (fewest "no basis" decisions, most sectors, most stars); a field that overlaps campaign 1, 2 or 3, or a field queued above it, is skipped. Output: `<data>/runs/p3_campaign_requeue_20261209.json`. **The counts are those of a field's centre**: the ring of a field can add sectors (campaign 3: 16 at the centre, 18 with the ring), so campaign 4 may be searched in 9 or 10 sectors; the target draw reports the number.
+
+| Place | Field (RA, Dec) | Radius | QLP sectors | CCD-sectors at 30 min | Seasons | TIC stars in 1.5 deg | Rank of 2026-12-06 |
+|---|---|---|---|---|---|---|---|
+| 1 | 120, +75 | 3.0 | 20, 26, 40, 47, 53, 60, 73, 74 | 2 of 8 | 7 | 1427 | 8 |
+| 2 | 270, +30 | 2.0 | 26, 40, 52, 53, 79, 80 | 1 of 6 | 4 | 2500 | 11 |
+| 3 | 60, +30 | 2.5 | 18, 43, 44, 70, 71, 86 | 1 of 6 | 4 | 1972 | 12 |
+| 4 | 210, +45 | 4.0 | 16, 23, 49, 50, 76, 77 | 2 of 6 | 4 | 622 | 14 |
+| 5 | 150, +60 | 3.5 | 21, 47, 48, 74, 75 | 1 of 5 | 3 | 848 | 15 |
+| 6 | 330, +30 | 2.0 | 15, 56, 82, 83 | 1 of 4 | 3 | 2838 | 16 |
+| 7 | 90, +60 | 2.0 | 19, 59, 60, 73 | 1 of 4 | 3 | 2462 | 17 |
+| 8 | 120, +60 | 3.0 | 20, 47, 60, 74 | 1 of 4 | 4 | 1266 | 18 |
+
+Nine more fields follow (2 or 3 sectors each, and the two with recorded "no basis" decisions last); the full list is in the output file.
+
+- **campaign-4 is now (120, +75)**, radius 3.0 deg: 8 QLP sectors in 7 seasons, none Hawthorn-used; galactic latitude +30.6 deg, ecliptic latitude +52.9 deg; no basis exists for any of its CCD-sectors, so 8 or more are to be built (about 10 min each on the development machine). **campaign-5 is (270, +30)** and **campaign-6 is (60, +30)**.
+- **The fields named campaign-4, 5 and 6 on 2026-12-06** ((210, +75), (270, +45), (90, +75)) were never drawn and nothing of them was fetched; they fail the cost terms (13, 10 and 10 sectors) and leave the queue. Campaign 3 keeps its field: it is drawn and fetched.
+- **Nothing is started by this change.** The queue stays disabled in the configuration (`[queue] enabled = false`); a campaign starts only by the operator's explicit command (`scripts/p3_campaign_continue.sh`).
+
 ## Queue rules (`configs/exploratory.toml [queue]`, `scripts/p3_campaign_chain.sh`)
 
 - One chain, one lock and one watcher per campaign; campaign N starts when campaign N-1's chain has ended (done or failed with its last line written) and its watcher has written the reports.
