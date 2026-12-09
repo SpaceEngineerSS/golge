@@ -33,9 +33,10 @@ running() { golge_processes "p3_campaign_$1\.sh $number( |\"|'|\$)" | grep -c . 
 # Settings a detached process must be given in its command where the
 # launcher does not pass the environment on (Windows).
 settings=""
-for name in GOLGE_CHAIN_NIGHT GOLGE_QUEUE_ENABLED GOLGE_QUEUE_STANDALONE GOLGE_SINGLE_SESSION; do
+for name in GOLGE_DATA_DIR GOLGE_VENV GOLGE_ENV_FILE GOLGE_CHAIN_NIGHT GOLGE_QUEUE_ENABLED \
+    GOLGE_QUEUE_STANDALONE GOLGE_SINGLE_SESSION GOLGE_ALLOW_BRANCH; do
     value=$(eval "printf '%s' \"\${$name:-}\"")
-    [ -n "$value" ] && settings="$settings$name=$value "
+    [ -n "$value" ] && settings="$settings$name='$value' "
 done
 
 echo "campaign-$number: code $(golge_commit "$repo") ($(golge_branch "$repo")), data $data"
@@ -44,12 +45,13 @@ if [ "$(running chain)" -gt 0 ]; then
 elif last_marker CHAIN "$chain_log" | grep -q "### CHAIN DONE campaign-$number searched"; then
     echo "chain: finished ($(last_marker CHAIN "$chain_log" | cut -c1-80)); not started again"
 else
-    before=$(grep -a -c "### CHAIN START" "$chain_log" 2>/dev/null)
+    starts() { local n; n=$(grep -a -c "### CHAIN START" "$chain_log" 2>/dev/null); echo "${n:-0}"; }
+    before=$(starts)
     echo "chain: starting (last line: $(tail -n 1 "$chain_log" 2>/dev/null | cut -c1-100))"
     golge_detach "$repo" "${settings}bash scripts/p3_campaign_chain.sh $number"
     # Wait for the chain's own start line, so the watcher reads the new run.
     waited=0
-    until [ "$(grep -a -c "### CHAIN START" "$chain_log" 2>/dev/null)" -gt "${before:-0}" ] || [ "$waited" -ge 180 ]; do
+    until [ "$(starts)" -gt "$before" ] || [ "$waited" -ge 180 ]; do
         sleep 3
         waited=$((waited + 3))
     done

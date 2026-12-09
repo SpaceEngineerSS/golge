@@ -150,7 +150,9 @@ if [ -n "$uv" ]; then
     say "uv: $($uv --version 2>&1)"
     start=$(date +%s)
     # The project needs Python 3.12 (pyproject.toml); uv fetches one if the image has none.
-    (cd "$repo" && UV_PROJECT_ENVIRONMENT="$venv" $uv sync --frozen --python 3.12) >> "$install_log" 2>&1
+    # only-managed: uv's own Python, with headers (a system python3.12 without
+    # Python.h could not build ultranest on TIKE, 2026-12-09).
+    (cd "$repo" && UV_PROJECT_ENVIRONMENT="$venv" $uv sync --frozen --python 3.12 --python-preference only-managed) >> "$install_log" 2>&1
     rc=$?
     say "uv sync --frozen: exit $rc, $(( $(date +%s) - start )) s (full log: $install_log)"
     [ "$rc" -eq 0 ] && installed="locked versions (uv sync --frozen)"

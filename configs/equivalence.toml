@@ -1,0 +1,78 @@
+# Platform equivalence of the search (operator instruction of 2026-12-09;
+# scripts/p3_platform_equivalence.py, golge.validation.equivalence).
+# Campaigns 1 and 2 were searched on Windows; before a campaign searched on
+# Linux is compared with them, the same stars are searched on both and the
+# TCE tables compared column by column. Not read by the search. Like every
+# file here except runtime.toml and run_overrides.toml it enters the
+# configuration hash (golge.config.search_config_hash), so the hash of a run
+# differs between commits that only touch such a file; that is one reason
+# the hash column is not compared.
+
+[stars]
+# The campaign whose results are the reference, and ten of its stars, fixed
+# here. Chosen on 2026-12-09 from the 2,000 searched stars of campaign 2 to
+# cover every kind of output with stars that are searched in seconds (the
+# ten took 35 s together on the development machine):
+#   63015614, 386838610, 408813027  the three stars of the four triage
+#                                   survivors (two products; single TCEs)
+#   17814605   duo, periodic and single TCEs (44), no cotrended sector
+#   19067735   one periodic TCE, QLP only
+#   17743474   one single TCE, QLP only, four cotrended sectors and one not
+#   17743506   no TCE at all, QLP only
+#   54234699   every sector cotrended (five), QLP only
+#   17772575   two products, one cotrended sector and one not
+#   19029621   TESS-SPOC only (never cotrended), two single TCEs
+# Each is the star of lowest TIC number with its property, except the first
+# three. The star with 5,566 TCEs (29 min) is left out on purpose.
+campaign = "campaign-2"
+tic_ids = [
+    17743474, 17743506, 17772575, 17814605, 19029621,
+    19067735, 54234699, 63015614, 386838610, 408813027,
+]
+
+[compare]
+# Columns that describe the run, not the result, and are not compared: the
+# run's hash (above), its identifier and the package version string.
+ignore = ["config_hash", "run_id", "golge_version"]
+# The tables whose comparison decides the verdict, and those compared and
+# reported beside it (the single-event tables hold every event above the
+# floor, hundreds per star, and are more sensitive than the TCEs).
+verdict_tables = ["tces"]
+reported_tables = ["events", "detections", "duo_candidates", "periodic"]
+# Keys of each star's summary that must be equal for the comparison to mean
+# anything: bases_tag is the hash of the bases the star was searched with.
+summary_keys = ["bases_tag", "products_searched", "cotrended_sectors", "uncotrended_sectors"]
+
+[tolerance]
+# The inputs (the same FITS files, bases and configuration) and the code are
+# identical, so the two platforms can differ only through the rounding of
+# their mathematics libraries (the C library's exp, log and trigonometry;
+# the BLAS build). Integer, text and true/false columns, and the number and
+# order of the rows, must be identical.
+#
+# A measured quantity that carries its own uncertainty is compared in units
+# of that uncertainty (the project's equivalence criterion: a time is
+# compared in units of its error, not by a relative tolerance): at most
+# max_z of the reference's uncertainty. 0.01 means a hundredth of a sigma:
+# far below anything that could move a result, far above rounding (a
+# rounding difference of 1e-12 relative on a depth known to 5 % is 2e-11
+# sigma).
+max_z = 0.01
+# Every other number: |a - b| <= atol + rtol * |a|. rtol 1e-6 leaves room
+# for a fit that stops an iteration earlier on one platform; statistics
+# such as the SNR are printed to two decimals in every report.
+rtol = 1.0e-6
+atol = 1.0e-9
+# NOT CALIBRATED: these limits are stated before the first comparison, from
+# the argument above. The rerun of the reference on the reference platform
+# itself (the self-test in docs/reports/p3-linux-port.md) shows what a
+# repeat on one platform gives.
+
+[tolerance.uncertainty_of]
+# column = the column holding its uncertainty.
+t0_btjd = "t0_err_days"
+period_days = "period_err_days"
+duration_days = "duration_err_days"
+depth = "depth_err"
+search_depth = "search_depth_err"
+masked_depth = "masked_depth_err"

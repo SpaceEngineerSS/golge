@@ -11,6 +11,12 @@ uv sync
 uv run golge info
 ```
 
+On a Linux host install the locked versions with uv's own Python (a system Python 3.12 without its headers cannot build one dependency, ultranest); `scripts/linux_install.sh` does this from an unpacked archive:
+
+```
+uv sync --frozen --python 3.12 --python-preference only-managed
+```
+
 ## Author
 
 Mehmet Gümüş, https://github.com/SpaceEngineerSS

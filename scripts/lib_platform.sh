@@ -134,10 +134,11 @@ golge_freeze() {
 golge_detach() {
     local repo=$1 command=$2
     if golge_windows; then
-        GOLGE_L_BASH="$(cygpath -w /)\\bin\\bash.exe" \
-            GOLGE_L_CMD="cd '$(cygpath -u "$repo")' && $command" \
+        # The whole command line is built here and handed over in one
+        # variable, so PowerShell parses no quote of it.
+        GOLGE_L_LINE="\"$(cygpath -w /)\\bin\\bash.exe\" -lc \"cd '$(cygpath -u "$repo")' && $command\"" \
             GOLGE_L_DIR="$(cygpath -w "$repo")" \
-            powershell.exe -NoProfile -Command '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ("\"{0}\" -lc \"{1}\"" -f $env:GOLGE_L_BASH, $env:GOLGE_L_CMD); CurrentDirectory = $env:GOLGE_L_DIR }; "launched: return $($r.ReturnValue), pid $($r.ProcessId)"'
+            powershell.exe -NoProfile -Command '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $env:GOLGE_L_LINE; CurrentDirectory = $env:GOLGE_L_DIR }; Write-Output ("launched: return {0}, pid {1}" -f $r.ReturnValue, $r.ProcessId)'
     else
         (
             cd "$repo" || exit 1
