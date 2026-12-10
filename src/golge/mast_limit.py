@@ -109,11 +109,33 @@ def mast_slot(directory: Path | None = None, slots: int | None = None) -> Iterat
         time.sleep(poll)
 
 
+def bound_clients() -> None:
+    """Give the astroquery MAST clients the configured connect and read timeouts.
+
+    Their requests carry no timeout of their own (``golge.net.DefaultTimeout``).
+    With one, a request the server does not answer ends as a timeout error,
+    which the callers retry and log as a transient failure
+    (``golge.net.retry_transient``). ``configs/runtime.toml [mast]``.
+    """
+    from astroquery.mast import Catalogs, Observations, Tesscut  # noqa: PLC0415
+
+    from golge.net import bound  # noqa: PLC0415
+
+    cfg = load_config("runtime")["mast"]
+    for client in (Catalogs, Observations, Tesscut):
+        bound(client._session, float(cfg["connect_timeout_s"]), float(cfg["read_timeout_s"]))  # noqa: SLF001
+
+
 def limited[T](func: Callable[[], T]) -> Callable[[], T]:
-    """Return ``func`` run inside a MAST slot (one attempt; retries take a new slot)."""
+    """Return ``func`` run inside a MAST slot (one attempt; retries take a new slot).
+
+    Every MAST query of the package goes through here, so this is also where
+    the clients are given their timeouts (``bound_clients``).
+    """
 
     @functools.wraps(func)
     def run() -> T:
+        bound_clients()
         with mast_slot():
             return func()
 

@@ -4,8 +4,10 @@ import logging
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import requests
+from requests.adapters import HTTPAdapter
 
 _LOG = logging.getLogger(__name__)
 
@@ -104,6 +106,36 @@ def get(  # noqa: PLR0913 - one request and its two retry modes
             _LOG.warning("Attempt %d/%d failed (%s); retrying", attempt, policy.attempts, error)
             time.sleep(policy.pause_s)
     raise error
+
+
+class DefaultTimeout(HTTPAdapter):
+    """Send every request that carries no timeout with one (connect, read), in seconds.
+
+    ``requests`` waits without limit when a request has no timeout, and a
+    client library that passes none (astroquery's MAST classes, 0.4.11)
+    blocks for as long as the server sends nothing: explore-select of
+    campaign 5 waited 70 minutes in one read without a line in its log
+    (2026-12-10). The read limit is the longest silence accepted between two
+    pieces of an answer, not a limit on the whole answer.
+    """
+
+    def __init__(self, connect_s: float, read_s: float) -> None:
+        self.limits = (float(connect_s), float(read_s))
+        super().__init__()
+
+    def send(self, request: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401, D102
+        if kwargs.get("timeout") is None:
+            kwargs["timeout"] = self.limits
+        return super().send(request, *args, **kwargs)
+
+
+def bound(session: requests.Session, connect_s: float, read_s: float) -> None:
+    """Give a session the default timeout (``DefaultTimeout``); repeating it changes nothing."""
+    wanted = (float(connect_s), float(read_s))
+    for prefix in ("https://", "http://"):
+        current = session.get_adapter(prefix)
+        if not (isinstance(current, DefaultTimeout) and current.limits == wanted):
+            session.mount(prefix, DefaultTimeout(*wanted))
 
 
 TRANSIENT_STATUS = _RETRY_STATUS

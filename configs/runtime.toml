@@ -146,6 +146,31 @@ raw_budget_gb = 20.0
 # unchanged. Operational only; not part of the search config hash.
 max_concurrent = 3
 slot_poll_s = 0.2
+# Timeouts of every MAST query made through astroquery (golge.mast_limit
+# .bound_clients; golge.net.DefaultTimeout). astroquery 0.4.11 passes no
+# timeout to its HTTP session, so a request the server never answers waited
+# without limit and without a log line: explore-select of campaign 5 on
+# TIKE, 2026-12-10, 70 minutes in one read of the TIC box query; reproduced
+# on the development machine the same day (docs/reports/p3-tic-query-stall.md).
+# [http] timeout_s never applied to these calls. read_timeout_s is the
+# longest silence accepted between two pieces of an answer: the MAST portal
+# answers a running query with a short "EXECUTING" status, so a healthy
+# request is never silent for minutes. A timeout is a transient failure:
+# logged and retried with the [network] backoff.
+connect_timeout_s = 30.0
+read_timeout_s = 300.0
+# The field's TIC rows (golge.catalog.tic.bright_cone) come from one
+# filtered query (ranges on ra, dec and Tmag). On 2026-12-10 that query gave
+# no answer, not even for a box of 0.05 deg, while cone queries and queries
+# by identifier answered in seconds. After tic_box_budget_s of failed tries
+# (three with the timeout above and the [network] pauses) the same rows are
+# read through the cone service in cones of tic_cone_tile_deg and cut to the
+# magnitude range locally; the log says so. A cone of 0.4 deg at galactic
+# latitude +23.5 deg returned 10,474 rows in 56 s (196 of them in Tmag
+# 10-13.5); a cone of 1.0 deg exceeded the service's job limit (2026-11-22).
+# The rows do not depend on these two values. Operational only.
+tic_box_budget_s = 900.0
+tic_cone_tile_deg = 0.4
 
 [injection]
 # Injection stars left out of injection-recovery for run time (operator
