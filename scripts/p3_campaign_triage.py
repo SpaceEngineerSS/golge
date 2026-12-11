@@ -227,6 +227,8 @@ def triage(
                     **same_time,
                     "triage_same_time_excess": bool(
                         same_time["same_time_stars"] >= int(cfg["same_time"]["min_other_stars"])
+                        and same_time["same_time_expected"]
+                        > float(cfg["same_time_excess"]["min_expected"])
                         and same_time["same_time_sigma"]
                         >= float(cfg["same_time_excess"]["min_sigma"])
                     ),

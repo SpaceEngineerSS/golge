@@ -62,6 +62,26 @@ Every level below is in `configs/exploratory.toml [triage]`, with `adopted = fal
 
 ---
 
+## Part A2. Second pre-registration (2026-12-12, after the first measurement, before any further look)
+
+The first measurement (Part B) put two rules above the level of A3: the background excursion at 5 (4.6 %) and the same-time excess (6.9 %). Under A3 neither is adopted, and each may be proposed again only as a new pre-registration. This is that pre-registration. It was committed after the shares of Part B were seen and **before** the distribution of either measure among the injected events was looked at; the campaigns on TIKE were not seen.
+
+**Background excursion: a level chosen on one half and tested on the other.**
+
+- The measured events are split by star: **calibration half, even TIC numbers; test half, odd TIC numbers.**
+- The level is the **smallest** value of the grid **6, 8, 10, 12, 15, 20, 30** at which the rule is set on **at most 1 %** of the calibration half (half the acceptance level, for margin). If none of the grid does, the rule is not proposed again.
+- That level is then judged on the **test half alone** with the level of A3 (at most 2 %, upper end of the 95 % interval at most 4 %). If it passes, `[triage.background_excursion] min_sigma` is set to it and the rule is adopted; if not, it is not adopted.
+- Whatever the level, the two-cadence spikes read in campaign 4 (2 to 3.5 % of the background) are caught only if they exceed it; that is seen on TIKE, not here.
+
+**Same-time excess: only where it is the less demanding of the two same-time rules.**
+
+- The first rule asks for 2.4 times the expected number, the excess rule for the expected number plus 5 times its square root. Below an expected number of (5 / 1.4)^2 = 12.8 the first rule is the less demanding one and already applies; above it the excess rule is. The excess rule is therefore proposed again **only for an expected number above 12.8** (`[triage.same_time_excess] min_expected`), with the same level of 5. Nothing is tuned: 12.8 follows from the two levels.
+- It is judged on **all** measured events with the level of A3.
+
+**Not proposed again:** the no-basis rule. It was set on 52 of 2,597 events (2.002 %), a hair above the 2 % share, and it removes every event of such a sector whatever the event looks like. It stays a flag, as A4 expected.
+
+---
+
 ## Part B. Results
 
 *Not run yet at the time of the pre-registration commit.*

@@ -469,6 +469,13 @@ min_ratio = 1.0
 # against the distance the measurement reports; its level is not changed here.
 adopted = false
 min_sigma = 5.0
+# Second pre-registration (2026-12-12; docs/reports/p3-triage-recovery.md,
+# Part A2): the rule applies only where the expected number is above this,
+# (5 / 1.4)^2: there the excess rule is the less demanding of the two
+# same-time rules (below it the first rule is, and already applies). As first
+# written, for every expected number, it was set on 6.9 % of the recovered
+# injected events and was not adopted.
+min_expected = 12.8
 
 [triage.no_basis]
 # Kind C. The event lies in a QLP sector the star was searched in without a
