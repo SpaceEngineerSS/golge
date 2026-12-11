@@ -82,6 +82,143 @@ The first measurement (Part B) put two rules above the level of A3: the backgrou
 
 ---
 
-## Part B. Results
+## Part B. Results (2026-12-12)
 
-*Not run yet at the time of the pre-registration commit.*
+**Label: exploratory, validation incomplete; synthetic (injected transits).** Everything here was run on the PC from data already on it. Nothing was run on TIKE, no sealed fold was opened, the search, its thresholds and the TCE tables were not touched.
+
+### B1. What was run
+
+- Code `24620eb` as a frozen copy, detached, idle priority, 2 workers: `scripts/p3_triage_recovery.sh run measure report`. 2,256 injected searches (campaign 1: 382 stars, 1,146 jobs; campaign 2: 376 stars, 1,110 jobs), 0 failed, 44 minutes; plus the finished jobs of the existing injection campaign (265 stars). Ended 2026-12-11T21:07Z, exit 0.
+- Injected: campaign 1, 1,580 single and 764 duo events; campaign 2, 2,294 and 734; injection campaign, 4,986 and 4,120.
+- **Recovered and promoted: 2,601 events.** 4 lie on stars that match a known object and are left out. **Measured: 2,597** (campaign 1: 692 single, 415 duo; campaign 2: 380, 182; injection campaign: 438, 490).
+- Outputs: `<data>/triage_recovery/` (`events.parquet`, `recovery.md`, `recovery.json`, and `recovery_a2.json` for Part A2).
+
+### B2. What the triage in force costs (Task 1)
+
+| Set | survive / events | share | 95 % interval |
+|---|---|---|---|
+| all recovered and promoted injected events | 1,439 / 2,597 | 55.4 % | 53.5 to 57.3 % |
+| companion of at most 2 Jupiter radii | 1,439 / 1,873 | 76.8 % | 74.8 to 78.7 % |
+
+The second row is the one that speaks of planets: 724 of the injected events are deeper than a companion of 2 Jupiter radii allows on their star, and the depth rule sets them aside by design. **Of the injected transits of planetary size that the search finds and promotes, the triage in force removes about one in four.**
+
+| Rule in force | set / 2,597 | share | the only rule set | share |
+|---|---|---|---|---|
+| many TCEs on the star | 7 | 0.3 % | 0 | 0.0 % |
+| repeating events | 114 | 4.4 % | 58 | 2.2 % |
+| bad flux | 0 | 0.0 % | 0 | 0.0 % |
+| edge | 419 | 16.1 % | 161 | 6.2 % |
+| same time on other stars | 225 | 8.7 % | 60 | 2.3 % |
+| stellar depth | 724 | 27.9 % | 533 | 20.5 % |
+| second product shows no dimming | 24 | 0.9 % | 9 | 0.3 % |
+| flux follows background | 50 | 1.9 % | 5 | 0.2 % |
+
+Surviving share against the four quantities asked for:
+
+| Distance to the sector edge minus half the duration (d) | survive / events | share | 95 % interval |
+|---|---|---|---|
+| under 0.45 | 0 / 419 | 0.0 % | 0.0 to 0.9 % |
+| 0.45 to 1 | 248 / 399 | 62.2 % | 57.2 to 66.9 % |
+| 1 to 2 | 397 / 625 | 63.5 % | 59.6 to 67.3 % |
+| 2 to 4 | 551 / 823 | 67.0 % | 63.6 to 70.2 % |
+| 4 and more | 243 / 331 | 73.4 % | 68.3 to 78.1 % |
+
+| Duration (h) | survive / events | share | 95 % interval |
+|---|---|---|---|
+| under 2 | 11 / 40 | 27.5 % | 14.6 to 43.9 % |
+| 2 to 4 | 166 / 250 | 66.4 % | 60.2 to 72.2 % |
+| 4 to 8 | 623 / 941 | 66.2 % | 63.1 to 69.2 % |
+| 8 to 16 | 493 / 934 | 52.8 % | 49.5 to 56.0 % |
+| 16 and more | 146 / 432 | 33.8 % | 29.3 to 38.5 % |
+
+| Depth (ppt) | survive / events | share | 95 % interval |
+|---|---|---|---|
+| under 1 | 1 / 2 | 50.0 % | 1.3 to 98.7 % |
+| 1 to 2 | 7 / 11 | 63.6 % | 30.8 to 89.1 % |
+| 2 to 5 | 178 / 219 | 81.3 % | 75.5 to 86.2 % |
+| 5 to 10 | 324 / 442 | 73.3 % | 68.9 to 77.4 % |
+| 10 and more | 929 / 1,923 | 48.3 % | 46.1 to 50.6 % |
+
+| Cotrending state of the event's sector(s) | survive / events | share | 95 % interval |
+|---|---|---|---|
+| basis | 135 / 268 | 50.4 % | 44.2 to 56.5 % |
+| not a cotrended product (TESS-SPOC) | 1,159 / 1,974 | 58.7 % | 56.5 to 60.9 % |
+| not a cotrended product (TGLC) | 60 / 122 | 49.2 % | 40.0 to 58.4 % |
+| TESS-SPOC and basis (duo over two sectors) | 74 / 160 | 46.2 % | 38.3 to 54.3 % |
+| any state with a "no basis" sector | 8 / 52 | 15.4 % | 6.9 to 28.1 % |
+| other mixed states | 3 / 21 | 14.3 % | 3.0 to 36.3 % |
+
+By mode: single 870 / 1,510 (57.6 %), duo 569 / 1,087 (52.3 %). By source: campaign 1 62.3 %, campaign 2 49.1 %, injection campaign 51.0 %. The full tables are in `recovery.md`.
+
+What the numbers say, and no more:
+
+- **The edge rule is a wall, not a slope.** Every one of the 419 events within 0.45 d of an edge is removed, and for 161 it is the only rule set (6.2 % of all). Beyond 0.45 d the surviving share is flat (62 to 67 %) up to 4 d. The third reading of kind C (0.63 d from an edge) lies where two injected transits in three survive; a wider edge zone would cost about 15 % of the events (399 of 2,597 lie between 0.45 and 1 d). **The edge level is not changed.**
+- **Short events are few and fare badly:** 11 of 40 under two hours survive. The sample is small (interval 15 to 44 %).
+- **Long events** (16 h and more) survive in one case in three; most of those are the deep, long events of large companions.
+- **Sectors without a basis:** 8 of 52 survive, against about one in two elsewhere. The numbers are small, but they point the same way as the operator's reading of sector 26.
+- The three largest costs are rules already in force: depth (by design, see above), edge and same time. Whether those levels are right is the operator's decision; this report only measures them.
+
+### B3. The proposed rules against the level (Task 2, first pre-registration)
+
+Level (A3): set on at most 2 % of the measured events, upper end of the 95 % interval at most 4 %.
+
+| Rule | set / 2,597 | share | 95 % interval | set on events that survive today (of 1,439) | within the level |
+|---|---|---|---|---|---|
+| background excursion at the event, level 5 | 120 | 4.6 % | 3.8 to 5.5 % | 15 | **no** |
+| overshoot after the event | 17 | 0.7 % | 0.4 to 1.0 % | 3 | **yes** |
+| brightening beside the event | 23 | 0.9 % | 0.6 to 1.3 % | 13 | **yes** |
+| same-time excess, any expected number | 178 | 6.9 % | 5.9 to 7.9 % | 0 | **no** |
+| sector searched without a basis | 52 | 2.002 % | 1.5 to 2.6 % | 8 | **no** |
+
+### B4. The second pre-registration (Part A2), evaluated as written
+
+Evaluated on the same measured events with `recovery_a2.json`; the levels of 5 reproduce the columns of the first run (120 and 178), so the recomputation reads the same quantities.
+
+**Background excursion.** Calibration half (even TIC numbers, 1,235 events):
+
+| Level | set | share |
+|---|---|---|
+| 6 | 45 | 3.6 % |
+| 8 | 36 | 2.9 % |
+| 10 | 32 | 2.6 % |
+| 12 | 31 | 2.5 % |
+| 15 | 27 | 2.2 % |
+| 20 | 27 | 2.2 % |
+| 30 | 25 | 2.0 % |
+
+No level of the grid comes under 1 %. **As written in A2 the rule is not proposed again; the test half was not evaluated; the rule is not adopted.** The share does not fall with the level: about 2 % of the injected events sit on background excursions of 30 times the local scatter and more. Seen after the fact, and therefore an observation and not a result: over both halves 46 events (46 different stars) are at 30 and above, and none of the 46 survives the rules in force; at the level of 5, 15 of the 1,439 events that survive today are set. So the rule's cost falls almost entirely on events the triage already removes, but A3 judges a rule on all measured events, and by that it fails. A rule judged on today's survivors would be a third pre-registration; it is not made here.
+
+**Same-time excess, only for an expected number above 12.8.** Set on 29 of 2,597 (1.1 %, interval 0.7 to 1.6 %): **within the level.** 24 of the 29 are set aside by the first same-time rule as well; none of the 29 survives the other rules in force.
+
+The weakness of this second round is stated plainly: it used the same events as the first, after their shares were known. The split by halves guards the background level against that; the same-time form has no free level, but its form was chosen after a failure.
+
+### B5. Decisions
+
+| Rule | Decision | In `configs/exploratory.toml` |
+|---|---|---|
+| A: background excursion | **not adopted.** The columns (`background_excursion_state`, `_sigma`, `_fraction`) stay in the triage table for the reader | `[triage.background_excursion] adopted = false` |
+| A: overshoot after the event | **adopted** | `[triage.overshoot] adopted = true` |
+| B: brightening beside the event | **adopted** | `[triage.adjacent_brightening] adopted = true` |
+| C: same-time excess | **adopted only above an expected number of 12.8** | `[triage.same_time_excess] adopted = true`, `min_expected = 12.8` |
+| C: no basis | **a flag, not a rule**; columns `event_basis_state`, `event_no_basis` | `[triage.no_basis] adopted = false` |
+| C: edge level | unchanged (B2) | |
+| C: orbit phase | columns only: `orbit_days_from_start`, `orbit_days_to_end` | |
+
+With the three adopted rules together, 69 of the 2,597 measured events have at least one of them set, 16 of them among today's 1,439 survivors: **the surviving share goes from 55.4 % to 54.8 % (1,423 / 2,597), among planetary sizes from 76.8 % to 76.0 % (1,423 / 1,873).**
+
+### B6. What the adopted rules do to an observed campaign (campaign 2, on the PC)
+
+`scripts/p3_campaign_retriage.sh 2` on code `1c1300b` (12 minutes; report in `<data>/previews/campaign-2@1c1300b`, the first report untouched): 7,506 promoted, the same four survivors as before (TIC 63015614, TIC 386838610 twice, TIC 408813027). That run had no new rule in force; its columns show what the adopted ones will do:
+
+- overshoot: set on 7 promoted TCEs, brightening beside: on 34; **neither on any of the four survivors.**
+- same-time excess: **set on the survivor TIC 408813027** (110 other stars against 56.3 expected, 7.2 scatters, expected above 12.8), which the earlier reading had called a systematic. TIC 63015614 (3.6) is not set. **With the adopted rules campaign 2 therefore goes from four survivors to three.** This was not run again with the final configuration.
+- background excursion (not adopted): set on 4,814 of the 7,506 promoted TCEs. On observed TCEs it is anything but rare.
+
+### B7. Limits
+
+- **Whether the adopted rules catch the twelve survivors of campaigns 4, 5 and 6 is not known.** Their data are on TIKE only. Of the six readings of kind A, the two with an overshoot (campaign 5) can be caught by the adopted overshoot rule; the two-cadence spikes of campaign 4 and the bump of campaign 6 were aimed at by the background rule, which was not adopted, and will show in its columns only. The re-triage on TIKE answers this.
+- Injected transits are clean box-like dips multiplied into real light curves. They measure what a rule does to a real transit on real noise; they say nothing about how many artefacts a rule removes.
+- The level of A3 was met by each adopted rule singly; together they remove 0.6 % of all measured events, also within it.
+- Fields near the ecliptic (kind B, +9 deg) are not in campaigns 1 and 2. The brightening rule's cost was measured where moving objects are rare.
+- Events under two hours: 40 in the sample. Kind A of campaign 4 (1.0 to 1.2 h) lies where the measurement is thinnest.
+- The stars were drawn from those searched in under 60 s (A2); stars with many sectors are under-represented.

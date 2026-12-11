@@ -411,6 +411,11 @@ duos_per_star = 2
 # read in campaigns 4 to 6 were 2 to 20 % of the background where its
 # cadence-to-cadence scatter is a fraction of a percent. The real level of
 # false removals is what the measurement gives: backgrounds are not normal.
+# Result (2026-12-12, docs/reports/p3-triage-recovery.md, Part B): set on
+# 120 of 2,597 recovered injected events (4.6 %), above the level; in the
+# second pre-registration no level up to 30 came under 1 % on the calibration
+# half. NOT adopted; the columns stay. Not to be switched on without a new
+# dated pre-registration.
 adopted = false
 min_sigma = 5.0
 # Beside: from one cadence beyond the event out to side_durations durations,
@@ -440,7 +445,9 @@ min_far_points = 8
 # followed by an overshoot of equal size" (ratio about 1); 0.5 leaves room for
 # an overshoot half the dip, and 3 sigma keeps noise on a shallow dip out. A
 # transit has no overshoot; a star's own variability can give one.
-adopted = false
+# Result (2026-12-12, Part B of the report): set on 17 of 2,597 recovered
+# injected events (0.7 %, interval 0.4 to 1.0 %), within the level. Adopted.
+adopted = true
 min_sigma = 3.0
 min_ratio = 0.5
 
@@ -452,7 +459,9 @@ min_ratio = 0.5
 # the aperture and its background annulus). 5 sigma in about six adjacent
 # cadences is rare for noise; a ratio of 1 asks for a brightening as large as
 # the dimming itself. A flare next to a real transit would set it too.
-adopted = false
+# Result (2026-12-12, Part B of the report): set on 23 of 2,597 recovered
+# injected events (0.9 %, interval 0.6 to 1.3 %), within the level. Adopted.
+adopted = true
 min_sigma = 5.0
 min_ratio = 1.0
 
@@ -467,7 +476,11 @@ min_ratio = 1.0
 # second reading from it; 5 takes the first and leaves both. The third
 # reading (0.63 d from an edge) is a question of the edge rule, whose curve
 # against the distance the measurement reports; its level is not changed here.
-adopted = false
+# Result (2026-12-12, Part B of the report): with min_expected below, set on
+# 29 of 2,597 recovered injected events (1.1 %, interval 0.7 to 1.6 %), within
+# the level; 24 of the 29 are set aside by the first same-time rule as well,
+# none of the 29 survives the other rules. Adopted in that form only.
+adopted = true
 min_sigma = 5.0
 # Second pre-registration (2026-12-12; docs/reports/p3-triage-recovery.md,
 # Part A2): the rule applies only where the expected number is above this,
@@ -484,4 +497,6 @@ min_expected = 12.8
 # every event of such a sector, real or not, so it is adopted only if the
 # share of recovered injected events in such sectors is within the level,
 # which is not expected; otherwise it stays a flag.
+# Result (2026-12-12, Part B of the report): 52 of 2,597 (2.002 %), above the
+# share of 2 %. A flag, not a rule.
 adopted = false
