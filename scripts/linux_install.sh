@@ -87,7 +87,7 @@ else
     # machine since) is never overwritten by the archive's copy.
     tar -xzf "$archive" -C "$data" --skip-old-files || exit 1
     echo "unpacked into $data:"
-    for part in campaigns/cotrend/bases campaigns/cotrend/gate_bases campaigns/cotrend/adopt known catalogs equivalence/reference; do
+    for part in campaigns/cotrend/bases campaigns/cotrend/gate_bases campaigns/cotrend/adopt known catalogs equivalence; do
         printf '  %-36s %s files\n' "$part" "$(find "$data/$part" -type f 2>/dev/null | wc -l)"
     done
 fi

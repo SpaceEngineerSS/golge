@@ -8,6 +8,20 @@
 # differs between commits that only touch such a file; that is one reason
 # the hash column is not compared.
 
+[reference]
+# The reference in force. With a tag, `p3_platform_equivalence.py reference`
+# searches the ten stars on the reference platform with the code as it is and
+# writes <data>/equivalence/reference-<tag>; `run` on another platform then
+# searches into campaigns/equivalence-<tag> and compares with that package.
+# Without a tag the package is the campaign's stored outputs
+# (<data>/equivalence/reference: the comparison of 2026-12-09).
+# 20261211: the mid-time uncertainty of an event whose ramps are not sampled
+# is reported as missing (golge.search.single.fit_t0;
+# docs/reports/p3-platform-equivalence.md). The stored outputs of campaigns 1
+# to 6 hold the earlier values, so a comparison with them would show that
+# change, not a platform difference.
+tag = "20261211"
+
 [stars]
 # The campaign whose results are the reference, and ten of its stars, fixed
 # here. Chosen on 2026-12-09 from the 2,000 searched stars of campaign 2 to

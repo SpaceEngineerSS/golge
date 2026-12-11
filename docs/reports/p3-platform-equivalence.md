@@ -73,3 +73,16 @@ The verdict EQUIVALENT stands for what it compared: on the ten stars the TCE tab
 3. **`bls_period_days`:** nothing reads it. Either leave it out of the comparison with this section as the reason, or break the tie in the search (the shortest period among powers within 1e-9 of the largest; **test:** a two-transit synthetic season gives the same period after the 1e-15 scaling). The first is enough.
 4. **To settle the inferences without any run on TIKE:** copy back `equivalence_report.json` and the ten `tic*_detections.parquet` and `tic*_periodic.parquet` of the equivalence campaign directory; they are compared here with the reference.
 5. **Until item 1 is decided:** reports of any campaign should flag single TCEs with `t0_err_days` above one duration and duos with such an event (a reporting rule, no change to the search).
+
+---
+
+## 7. The degenerate mid-time uncertainty: fixed (2026-12-11)
+
+**Label: exploratory, validation incomplete.** The operator's decision of 2026-12-11, campaigns 4 to 6 being finished: item 1 of section 6 goes in as a versioned change of the search code, in a commit of its own.
+
+- **The change** (`golge.search.single.fit_t0`): an uncertainty larger than the bound the fit itself puts on the mid-time, one duration, is returned as missing, exactly as a failed inverse already was. `refine` then applies its existing rule for a missing uncertainty, half the box step (0.125 of the duration). No new number: the bound is the fit's own, and the substitute is the one already in force for the same case when the matrix happened to be exactly singular.
+- **What it changes:** `masked_t0_err_days` of the detections with a degenerate value (40 of 443 in campaign 1 and 136 of 3,807 in campaign 2 were above ten durations), the `t0_err_days` of their single TCEs, and the alias pruning of a duo with such an event, which is no longer switched off. Nothing else: no event, SNR, depth, duration or threshold reads this value.
+- **Open with the operator, unchanged:** whether half the box step is the right uncertainty when the ramps are not sampled, or a value from the cadence. It is the value the search has always used for this case.
+- **The stored outputs of campaigns 1 to 6 hold the earlier values.** They are not rewritten. A report of those campaigns should still flag a single TCE with `t0_err_days` above one duration and a duo with such an event (item 5 of section 6).
+- **Tests** (`tests/unit/test_t0_degenerate.py`, synthetic events): of 300 one-hour events at the 10-minute cadence none returns an uncertainty above one duration (before, one in six returned thousands of days); the same events with the flux changed in its last digits stay within the bound; a well-sampled event keeps its uncertainty.
+- **The equivalence reference.** The package of 2026-12-09 is campaign 2's stored outputs, made by the earlier code: compared with it, the new code would show this change as a difference. `configs/equivalence.toml [reference] tag = "20261211"` therefore names a new package, `<data>/equivalence/reference-20261211`, which `p3_platform_equivalence.py reference` makes by searching the ten stars on the reference platform with the code as it is; a platform compares into `campaigns/equivalence-20261211`. The earlier package and comparison stay where they are.

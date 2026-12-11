@@ -42,14 +42,19 @@ from golge.paths import data_dir
 from golge.validation.equivalence import compare_tables
 
 LABEL = "exploratory, validation incomplete"
-NAME = "equivalence"
 EQUIVALENT, DIFFERENT, INVALID = 0, 1, 2
 NL = chr(10)
+# The tag of the reference in force (configs/equivalence.toml [reference]):
+# it names the package and the campaign directory of a comparison, so that a
+# reference made with newer search code lies beside the earlier one and a
+# platform that compared against the earlier one searches again.
+TAG = str(load_config("equivalence").get("reference", {}).get("tag", ""))
+NAME = f"equivalence-{TAG}" if TAG else "equivalence"
 
 
 def package_dir() -> Path:
     """Return the directory of the reference package."""
-    return data_dir() / "equivalence" / "reference"
+    return data_dir() / "equivalence" / (f"reference-{TAG}" if TAG else "reference")
 
 
 def where() -> dict[str, str]:
@@ -84,6 +89,21 @@ def reference() -> int:
     params = pd.read_parquet(source / "tic_params.parquet")
     params[params["ID"].astype(int).isin(stars)].to_parquet(out / "tic_params.parquet", index=False)
     shutil.copy2(source / "veto_intervals.parquet", out / "veto_intervals.parquet")
+    # A tagged reference is searched here, now, with the code as it is: the
+    # campaign's stored outputs belong to the search code of their day.
+    note = "search outputs copied from the campaign as it was searched; no search was run"
+    if TAG:
+        root = campaign_dir(NAME)
+        prepare(root)
+        failures = fetch(root)
+        if failures or search(root):
+            print(NL.join(failures) or f"a search job failed; see the logs under {root / 'logs'}")
+            return INVALID
+        source = root
+        note = (
+            f"the ten stars searched on this platform with the code in force for tag {TAG}; "
+            f"inputs from {cfg['stars']['campaign']}"
+        )
     copied = 0
     for tic in stars:
         found = sorted((source / "search" / "observed").glob(f"tic{tic}_*"))
@@ -98,7 +118,8 @@ def reference() -> int:
         "campaign": str(cfg["stars"]["campaign"]),
         "tic_ids": stars,
         "platform": where(),
-        "note": "search outputs copied from the campaign as it was searched; no search was run",
+        "tag": TAG,
+        "note": note,
     }
     (out / "reference.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
     print(f"reference package: {out} ({len(stars)} stars, {copied} output files)")

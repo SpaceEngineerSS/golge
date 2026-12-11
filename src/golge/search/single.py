@@ -193,7 +193,21 @@ def fit_t0(
         Fitted mid-time and its one-sigma uncertainty, from the fit covariance
         with the residual scatter, inflated by the red-noise factor
         sqrt(1 + n sigma_r^2 / sigma_w^2) for n in-transit points; NaN when the
-        fit fails.
+        fit fails or its uncertainty carries no information (below).
+
+    Notes
+    -----
+    The fit holds the mid-time within one duration of its start. When no
+    cadence, or a cadence on one ramp only, samples the trapezoid's ingress
+    and egress (a one-hour event at the 10-minute cadence), a shift of the
+    mid-time changes nothing in the model, J^T J loses rank, and its inverse
+    is either an error (NaN here) or, when rounding leaves it barely
+    invertible, a number of any size: 2.9e5 days for a promoted single TCE of
+    campaign 2, and another number on another platform
+    (docs/reports/p3-platform-equivalence.md). An uncertainty larger than the
+    bound the fit itself imposes, one duration, is not a measurement: it is
+    returned as NaN, the same as the failed inverse, and the caller applies
+    its rule for a missing uncertainty (``refine``: half the box step).
     """
     from scipy.optimize import least_squares  # noqa: PLC0415
 
@@ -221,7 +235,11 @@ def fit_t0(
     sigma_w, sigma_r = noise
     n_in = int(np.sum(np.abs(tt - fit.x[0]) < fit.x[2] / 2))
     beta = np.sqrt(1.0 + n_in * sigma_r**2 / sigma_w**2) if sigma_w > 0 else 1.0
-    return float(fit.x[0]), float(np.sqrt(max(cov[0, 0], 0.0)) * beta)
+    error = float(np.sqrt(max(cov[0, 0], 0.0)) * beta)
+    # Beyond the fit's own bound on the mid-time (Notes): no information.
+    if not error <= duration:
+        return float(fit.x[0]), float("nan")
+    return float(fit.x[0]), error
 
 
 def refine(

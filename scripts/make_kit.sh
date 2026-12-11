@@ -48,7 +48,7 @@ list="$out/golge-data.files.txt"
 : > "$list"
 cd "$data"
 for dir in campaigns/cotrend/bases campaigns/cotrend/gate_bases campaigns/cotrend/adopt known \
-    catalogs/tess_target_lists equivalence/reference; do
+    catalogs/tess_target_lists equivalence; do
     if [ -d "$dir" ]; then
         find "$dir" -type f ! -name run.lock ! -name '*.partial' ! -path '*/stages/*' ! -path '*/stale_locks/*' ! -path '*/logs/*' >> "$list"
     else
