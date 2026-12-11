@@ -46,11 +46,16 @@ import pandas as pd
 from astropy import units as u
 from astropy.coordinates import SkyCoord
 
-from golge.campaign.explore import campaign_config, event_flags, novelty_columns, set_aside
+from golge.campaign.explore import (
+    campaign_config,
+    event_flags,
+    novelty_columns,
+    preview_dir,
+    set_aside,
+)
 from golge.campaign.store import campaign_dir
 from golge.catalog.known import known_dir
 from golge.config import load_config
-from golge.paths import data_dir
 from golge.search.stitch import choose_products
 
 # Known-object tables: (file stem, TIC column or None, RA and Dec columns in degrees or None).
@@ -234,7 +239,7 @@ def main() -> None:  # noqa: PLR0915 - one linear report
     name = str(cfg["campaign"]["name"])
     root = campaign_dir(name)
     label = (root / "LABEL.txt").read_text(encoding="utf-8").strip()
-    out = data_dir() / "previews" / name
+    out = preview_dir(name)
     (out / "figures").mkdir(parents=True, exist_ok=True)
     selection = pd.read_parquet(root / "selection.parquet")
     selected = selection[selection["selected"]].set_index("tic_id")

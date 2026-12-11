@@ -28,6 +28,7 @@ is called a planet.
 
 import json
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -39,19 +40,21 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from golge.campaign.artefacts import event_artefacts
 from golge.campaign.explore import (
-    TRIAGE_REASONS,
+    PROPOSED_REASONS,
+    active_reasons,
     campaign_config,
     coincidence,
     companion_radius_rjup,
     distinct_events,
     event_triage,
+    preview_dir,
     same_time_triage,
     triage_reasons,
 )
 from golge.campaign.store import campaign_dir
 from golge.config import load_config
-from golge.paths import data_dir
 from golge.search.stitch import choose_products
 
 SHOWN = [
@@ -81,6 +84,13 @@ SHOWN = [
     "background_flag",
     "event_outside_hawthorn_sectors",
     "star_has_tess_spoc",
+    "background_excursion_sigma",
+    "overshoot_ratio",
+    "adjacent_spike_ratio",
+    "same_time_sigma",
+    "event_basis_state",
+    "orbit_days_from_start",
+    "orbit_days_from_start_2",
 ]
 
 
@@ -138,17 +148,44 @@ def detections(root: Path) -> dict[tuple[int, int, int], list[tuple[int, float]]
     return pool
 
 
-def triage(root: Path, table: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
-    """Return ``table`` with the triage columns."""
+def summary_of(root: Path, tic: int) -> dict[str, Any] | None:
+    """Return a star's search summary (its cotrended and uncotrended sectors), or None."""
+    path = root / "search" / "observed" / f"tic{tic}_summary.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+Loader = Callable[[Path, int], tuple[pd.DataFrame, dict[int, str]]]
+Pool = dict[tuple[int, int, int], list[tuple[int, float]]]
+
+
+def triage(
+    root: Path,
+    table: pd.DataFrame,
+    cfg: dict[str, Any],
+    load: Loader | None = None,
+    pool: Pool | None = None,
+) -> pd.DataFrame:
+    """Return ``table`` with the triage columns.
+
+    ``load`` (default :func:`load_star`) returns a star's points and searched
+    products, and ``pool`` (default :func:`detections`) the campaign's
+    single-event detections: the measurement of what the triage costs
+    (scripts/p3_triage_recovery.py) passes the points with an injected
+    transit and the pool it has already read, and runs everything else as
+    here.
+    """
     stellar = pd.read_parquet(root / "tic_params.parquet").set_index("ID")
     stellar.index = stellar.index.astype(int)
     out = table.copy()
     rows: list[dict[str, Any]] = []
-    pool = detections(root)
+    load = load or load_star
+    pool = detections(root) if pool is None else pool
     tolerance = float(cfg["same_time"]["tolerance_days"])
+    reasons_in_force = active_reasons(cfg)
     for tic, group in out.groupby("tic_id", sort=False):
         star = int(str(tic))
-        points, chosen = load_star(root, star)
+        points, chosen = load(root, star)
+        summary = summary_of(root, star)
         radius = float(stellar["rad"].get(star, np.nan))
         times = [t for _, tce in group.iterrows() for t in epochs_of(tce)]
         events = distinct_events(times, float(group["duration_days"].max()))
@@ -158,6 +195,22 @@ def triage(root: Path, table: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame
         )
         for label, tce in group.iterrows():
             size = companion_radius_rjup(float(tce["depth"]), radius)
+            same_time = same_time_triage(
+                [
+                    coincidence(star, t0, tolerance, pool.get(key, []), span)
+                    for key, span, t0 in event_places(
+                        points, epochs_of(tce), 1.0 + float(tce["duration_days"])
+                    )
+                ],
+                cfg["same_time"],
+            )
+            artefacts = event_artefacts(
+                points,
+                chosen,
+                (epochs_of(tce), float(tce["duration_days"]), float(tce["depth"])),
+                cfg,
+                summary,
+            )
             rows.append(
                 {
                     "_label": label,
@@ -171,21 +224,27 @@ def triage(root: Path, table: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame
                     "triage_stellar_depth": bool(size > float(cfg["depth"]["max_radius_rjup"])),
                     "distinct_events_on_star": events,
                     "triage_repeating": repeating,
-                    **same_time_triage(
-                        [
-                            coincidence(star, t0, tolerance, pool.get(key, []), span)
-                            for key, span, t0 in event_places(
-                                points, epochs_of(tce), 1.0 + float(tce["duration_days"])
-                            )
-                        ],
-                        cfg["same_time"],
+                    **same_time,
+                    "triage_same_time_excess": bool(
+                        same_time["same_time_stars"] >= int(cfg["same_time"]["min_other_stars"])
+                        and same_time["same_time_sigma"]
+                        >= float(cfg["same_time_excess"]["min_sigma"])
                     ),
+                    **artefacts,
+                    "triage_no_basis": bool(artefacts["event_no_basis"]),
                 }
             )
     extra = pd.DataFrame(rows).set_index("_label")
     out = out.join(extra)
     reasons = [
-        triage_reasons({str(k): v for k, v in row.items()}) for row in out.to_dict("records")
+        triage_reasons({str(k): v for k, v in row.items()}, reasons_in_force)
+        for row in out.to_dict("records")
+    ]
+    # The rules written but not adopted: what each would remove, as text.
+    waiting = tuple((c, t) for c, t, _ in PROPOSED_REASONS if (c, t) not in set(reasons_in_force))
+    out["proposed_reasons"] = [
+        "; ".join(triage_reasons({str(k): v for k, v in row.items()}, waiting))
+        for row in out.to_dict("records")
     ]
     out["triage_reasons"] = ["; ".join(r) for r in reasons]
     out["known_object"] = ~out["passes_novelty"].astype(bool)
@@ -324,8 +383,8 @@ def search_flags(s: dict[str, Any]) -> str:
 def table_lines(shown: list[dict[str, Any]]) -> list[str]:
     """Return the Markdown table of the shown TCEs, the reading left empty."""
     lines = [
-        "| # | TIC | tür | SNR | olay (BTJD) | derinlik (ppt) | süre (saat) | Tmag | Teff (K) | R (R☉) | sınıf | eşlik eden ≥ (R_Jüp) | kenara uzaklık (gün) | ikinci ürün (sigma) | akı-arka plan r | bozuk kadans payı | aynı anda başka yıldız (beklenen) | yenilik etiketleri | arama bayrakları | okuma |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| # | TIC | tür | SNR | olay (BTJD) | derinlik (ppt) | süre (saat) | Tmag | Teff (K) | R (R☉) | sınıf | eşlik eden ≥ (R_Jüp) | kenara uzaklık (gün) | ikinci ürün (sigma) | akı-arka plan r | bozuk kadans payı | aynı anda başka yıldız (beklenen) | arka plan sapması (sigma) | olay sonrası aşım (oran) | bitişik parlama (oran) | olayın sektöründe baz | yörünge başından gün | yenilik etiketleri | arama bayrakları | okuma |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for s in shown:
         when = number(s["t0_btjd"], ".2f") + (
@@ -341,7 +400,10 @@ def table_lines(shown: list[dict[str, Any]]) -> list[str]:
             f"{24 * float(s['duration_days']):.1f} | {number(s['tmag'], '.2f')} | {number(s['teff_k'], '.0f')} | {number(s['radius_rsun'], '.2f')} | "
             f"{s['lumclass'] if pd.notna(s['lumclass']) else '-'} | {number(s['companion_radius_rjup'], '.2f')} | {number(s['edge_days'], '.2f')} | "
             f"{second} | {number(s['flux_background_correlation'], '.2f')} | {number(s['bad_flux_fraction'], '.3f')} | "
-            f"{number(s['same_time_stars'], '.0f')} ({number(s['same_time_expected'], '.1f')}) | {tags(s)} | {search_flags(s)} |  |"
+            f"{number(s['same_time_stars'], '.0f')} ({number(s['same_time_expected'], '.1f')}) | "
+            f"{number(s['background_excursion_sigma'], '.1f')} | {number(s['overshoot_ratio'], '.2f')} | {number(s['adjacent_spike_ratio'], '.2f')} | "
+            f"{s['event_basis_state']} | {number(s['orbit_days_from_start'], '.2f')}{'; ' + number(s['orbit_days_from_start_2'], '.2f') if pd.notna(s['orbit_days_from_start_2']) else ''} | "
+            f"{tags(s)} | {search_flags(s)} |  |"
         )
     return lines
 
@@ -352,7 +414,7 @@ def main() -> None:
     name = str(cfg["campaign"]["name"])
     root = campaign_dir(name)
     label = (root / "LABEL.txt").read_text(encoding="utf-8").strip()
-    preview = data_dir() / "previews" / name
+    preview = preview_dir(name)
     table = triage(root, pd.read_csv(preview / "promoted_tces.csv"), cfg["triage"])
     table["label"] = label
     out = preview / "triage"
@@ -373,11 +435,20 @@ def main() -> None:
         & (ranked["cross_product_state"] == "covered")
     ].drop(columns="_rank")
     confirmed_shown = write_set(root, confirmed, preview / "confirmed", label, len(confirmed))
-    columns = [c for c, _ in TRIAGE_REASONS]
+    in_force = active_reasons(cfg["triage"])
+    columns = [c for c, _ in in_force]
     review = table[~table["known_object"] & ~table["set_aside"].astype(bool)]
     remaining = table[~table["known_object"]]
+    proposed = {
+        text: {
+            "adopted": (column, text) in set(in_force),
+            "set_on_all_promoted": int(table[column].astype(bool).sum()),
+            "set_on_survivors": int(survivors[column].astype(bool).sum()),
+        }
+        for column, text, _ in PROPOSED_REASONS
+    }
     cumulative = []
-    for column, text in TRIAGE_REASONS:
+    for column, text in in_force:
         before = len(remaining)
         remaining = remaining[~remaining[column].astype(bool)]
         cumulative.append(
@@ -391,18 +462,15 @@ def main() -> None:
         "promoted": len(table),
         "promoted_by_kind": table["kind"].value_counts().to_dict(),
         "known_object": int(table["known_object"].sum()),
-        "rule_set_on_all_promoted": {
-            t: int(table[c].astype(bool).sum()) for c, t in TRIAGE_REASONS
-        },
-        "rule_set_on_those_for_review": {
-            t: int(review[c].astype(bool).sum()) for c, t in TRIAGE_REASONS
-        },
+        "rule_set_on_all_promoted": {t: int(table[c].astype(bool).sum()) for c, t in in_force},
+        "rule_set_on_those_for_review": {t: int(review[c].astype(bool).sum()) for c, t in in_force},
         "for_review": len(review),
         "only_rule_on_those_for_review": {
             t: int((review[c].astype(bool) & (review[columns].astype(bool).sum(axis=1) == 1)).sum())
-            for c, t in TRIAGE_REASONS
+            for c, t in in_force
         },
         "cumulative_in_order": cumulative,
+        "rules_written_after_campaigns_4_to_6": proposed,
         "no_tic_radius": int(table["radius_rsun"].isna().sum()),
         "survivors": len(survivors),
         "survivors_by_kind": survivors["kind"].value_counts().to_dict(),
@@ -430,6 +498,15 @@ def main() -> None:
         "",
         f"- **Hayatta kalan: {counts['survivors']} TCE, {counts['survivor_stars']} yıldızda; türlere göre {counts['survivors_by_kind']}.** Tablo: `survivors/survivors.csv`; her TCE'nin kuralları: `triage_tces.csv`.",
         f"- TIC yarıçapı olmayan (derinlik kuralıyla yargılanmayan) TCE: {counts['no_tic_radius']}.",
+        "",
+        "Kampanya 4-6 okumalarından sonra yazılan kurallar (`configs/exploratory.toml [triage]`; yalnızca `adopted = true` olanlar hayatta kalmayı etkiler, ötekiler yalnızca sütundur; ölçüm: `docs/reports/p3-triage-recovery.md`):",
+        "",
+        "| Kural | yürürlükte | tüm yükseltilmişlerde açık | hayatta kalanlarda açık |",
+        "|---|---|---|---|",
+        *[
+            f"| {text} | {'evet' if row['adopted'] else 'hayır (yalnızca sütun)'} | {row['set_on_all_promoted']} | {row['set_on_survivors']} |"
+            for text, row in proposed.items()
+        ],
         "",
         f"## Hayatta kalanlar (ilk {limit}; ikililer önce, SNR sırasıyla)",
         "",

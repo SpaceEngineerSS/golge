@@ -18,6 +18,7 @@ from golge.config import load_config
 
 HEADER_COLUMNS = ["tic_id", "sector", "camera", "ccd", "obsid", "tmag"]
 CAMPAIGN_ENV = "GOLGE_CAMPAIGN"
+PREVIEW_TAG_ENV = "GOLGE_PREVIEW_TAG"
 
 
 def campaign_config(name: str | None = None) -> dict[str, Any]:
@@ -571,9 +572,13 @@ def same_time_triage(
     count, expected = max(
         coincidences, key=lambda c: (c[0] / max(c[1], 1e-9), c[0]), default=(0, 0.0)
     )
+    # The excess over the expected number in units of its Poisson scatter; a
+    # column, and the level of the proposed rule [triage.same_time_excess].
+    excess = (count - expected) / np.sqrt(expected) if expected > 0 else float("nan")
     return {
         "same_time_stars": int(count),
         "same_time_expected": float(expected),
+        "same_time_sigma": float(excess),
         "triage_same_time": bool(
             count >= int(cfg["min_other_stars"]) and count >= float(cfg["min_ratio"]) * expected
         ),
@@ -592,6 +597,48 @@ TRIAGE_REASONS = (
 )
 
 
-def triage_reasons(row: Mapping[str, Any]) -> list[str]:
-    """Return the triage rules a TCE's report row fails, in the order of TRIAGE_REASONS."""
-    return [text for column, text in TRIAGE_REASONS if bool(row.get(column, False))]
+# The rules written after campaigns 4 to 6 (2026-12-11): (column, text,
+# table of [triage]). Each is a column of every triage table; it counts
+# towards "survives" only when its table says ``adopted = true``, which a rule
+# earns by the measurement of docs/reports/p3-triage-recovery.md.
+PROPOSED_REASONS = (
+    ("triage_background_excursion", "background excursion at the event", "background_excursion"),
+    ("triage_overshoot", "overshoot after the event", "overshoot"),
+    ("triage_adjacent_brightening", "brightening beside the event", "adjacent_brightening"),
+    ("triage_same_time_excess", "same-time excess", "same_time_excess"),
+    ("triage_no_basis", "sector searched without a basis", "no_basis"),
+)
+
+
+def active_reasons(cfg: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
+    """Return the (column, text) of the rules in force: the first ones and the adopted ones.
+
+    ``cfg`` is the ``[triage]`` table.
+    """
+    adopted = tuple(
+        (column, text)
+        for column, text, table in PROPOSED_REASONS
+        if bool(cfg.get(table, {}).get("adopted", False))
+    )
+    return (*TRIAGE_REASONS, *adopted)
+
+
+def triage_reasons(
+    row: Mapping[str, Any], reasons: Sequence[tuple[str, str]] = TRIAGE_REASONS
+) -> list[str]:
+    """Return the triage rules a TCE's report row fails, in the order of ``reasons``."""
+    return [text for column, text in reasons if bool(row.get(column, False))]
+
+
+def preview_dir(name: str) -> Path:
+    """Return the report directory of a campaign: ``<data>/previews/<name>``.
+
+    With the environment variable ``GOLGE_PREVIEW_TAG`` set to a tag, the
+    directory is ``<data>/previews/<name>@<tag>``: a second first look and
+    triage of a finished campaign (scripts/p3_campaign_retriage.sh) is
+    written beside the first and never over it.
+    """
+    from golge.paths import data_dir  # noqa: PLC0415
+
+    tag = os.environ.get(PREVIEW_TAG_ENV, "").strip()
+    return data_dir() / "previews" / (f"{name}@{tag}" if tag else name)

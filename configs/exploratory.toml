@@ -369,3 +369,112 @@ max_radius_rjup = 2.0
 # third event; accepted for a first triage.
 max_distinct_events = 2
 
+
+# Rules written after the readings of campaigns 4 to 6 (operator instruction
+# of 2026-12-11; pre-registration and measurement:
+# docs/reports/p3-triage-recovery.md). Report columns like every rule above:
+# the search does not see them. Each table is computed for every promoted TCE;
+# it counts towards "survives" only with adopted = true. A rule is adopted
+# only when, on injected transits that the search recovered and promoted, it
+# removes no more than the pre-registered level ([triage.recovery]). The
+# levels below were written before any of them was applied to a campaign and
+# before the measurement was run; they come from the operator's description
+# of the twelve survivors and from the arithmetic given with each, not from a
+# fit.
+[triage.recovery]
+# The acceptance level of a new rule, on the recovered and promoted injected
+# events of the measurement (docs/reports/p3-triage-recovery.md, section 1):
+# the rule is set on at most max_removed_fraction of them, and the upper end
+# of the 95 % interval (Clopper-Pearson) of that share is at most
+# max_removed_upper. 2 %: one real transit in fifty, small against the search's
+# own incompleteness; the interval keeps a small sample from passing a rule by
+# chance.
+max_removed_fraction = 0.02
+max_removed_upper = 0.04
+# The stars the transits are injected into: a seeded draw of this many of the
+# searched stars of each campaign named, among those whose observed search
+# took at most max_search_seconds (the others cost hours and are few). Per
+# star one run of single events and duos_per_star duos drawn on the data
+# (configs/validation.toml [injection] gives the sizes, depths and periods).
+campaigns = ["campaign-1", "campaign-2"]
+stars_per_campaign = 400
+seed = 20261211
+max_search_seconds = 60.0
+duos_per_star = 2
+
+[triage.background_excursion]
+# Kind A. The product's background inside the event against a line through
+# the background on both sides (golge.campaign.artefacts.background_excursion):
+# the rule is set when the largest residual inside is at least min_sigma times
+# the robust scatter of the residuals beside. 5: with two or three cadences
+# inside, normal noise reaches 5 in under one case in 10^5; the excursions
+# read in campaigns 4 to 6 were 2 to 20 % of the background where its
+# cadence-to-cadence scatter is a fraction of a percent. The real level of
+# false removals is what the measurement gives: backgrounds are not normal.
+adopted = false
+min_sigma = 5.0
+# Beside: from one cadence beyond the event out to side_durations durations,
+# and at least side_min_days (a one-hour event has four cadences in two
+# durations at the 30-minute cadence: too few for a scatter).
+side_durations = 3.0
+side_min_days = 0.5
+# Fewer cadences beside than this: "not measured", no rule.
+min_side_points = 8
+
+[triage.flux_shape]
+# The windows of the two flux measures below
+# (golge.campaign.artefacts.flux_shape). Adjacent: from the event's edge out
+# to adjacent_durations durations, at least adjacent_min_cadences cadences.
+# Far (the line and the scatter): beyond that, far_durations durations and at
+# least far_min_days. Fewer far cadences than min_far_points: "not measured".
+adjacent_durations = 1.0
+adjacent_min_cadences = 3
+far_durations = 3.0
+far_min_days = 0.5
+min_far_points = 8
+
+[triage.overshoot]
+# Kind A. After the dip the searched product's flux stays above the line: the
+# median of the adjacent cadences after the event is at least min_sigma of its
+# error above it and at least min_ratio of the dip. The readings were "a dip
+# followed by an overshoot of equal size" (ratio about 1); 0.5 leaves room for
+# an overshoot half the dip, and 3 sigma keeps noise on a shallow dip out. A
+# transit has no overshoot; a star's own variability can give one.
+adopted = false
+min_sigma = 3.0
+min_ratio = 0.5
+
+[triage.adjacent_brightening]
+# Kind B. A single cadence beside the event, in either product of the event's
+# sector, brighter than the line by at least min_sigma times the scatter and
+# by at least min_ratio times the TCE's depth. The two readings had spikes of
+# +35 and +100 ppt next to the dip in both products (a moving object crossing
+# the aperture and its background annulus). 5 sigma in about six adjacent
+# cadences is rare for noise; a ratio of 1 asks for a brightening as large as
+# the dimming itself. A flare next to a real transit would set it too.
+adopted = false
+min_sigma = 5.0
+min_ratio = 1.0
+
+[triage.same_time_excess]
+# Kind C. A second form of the same-time rule for crowded CCD-sectors, where
+# the expected number is so large that a ratio of [triage.same_time] min_ratio
+# is out of reach: at least min_other_stars other stars (as above) and an
+# excess over the expected number of at least min_sigma times its Poisson
+# scatter. Of the three readings: 131 against 69.1 expected is 7.4 (ratio
+# 1.90); 65 against 41.5 is 3.6 (ratio 1.57). The astrophysical event of
+# TIC 63015614 (23 against 11.0) is 3.6 as well, so no level separates the
+# second reading from it; 5 takes the first and leaves both. The third
+# reading (0.63 d from an edge) is a question of the edge rule, whose curve
+# against the distance the measurement reports; its level is not changed here.
+adopted = false
+min_sigma = 5.0
+
+[triage.no_basis]
+# Kind C. The event lies in a QLP sector the star was searched in without a
+# cotrending basis (the star's search summary: uncotrended_sectors). A column
+# in every case (event_basis_state, event_no_basis). As a rule it removes
+# every event of such a sector, real or not, so it is adopted only if the
+# share of recovered injected events in such sectors is within the level,
+# which is not expected; otherwise it stays a flag.
+adopted = false
