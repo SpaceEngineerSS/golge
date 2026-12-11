@@ -184,6 +184,9 @@ def test_the_notebook_is_one_cell_that_runs_the_runner() -> None:
     source = "".join(cells[0]["source"])
     compile(source, "tike_run.ipynb", "exec")
     assert "p3_campaign_foreground.sh" in source
+    # The campaign is asked for, so the file is the same for every campaign.
+    assert "input(" in source
+    assert "CAMPAIGN = int(answer)" in source
     assert cells[0]["outputs"] == []
     # Real work only: the cell holds no timer and prints nothing of its own while it waits.
     assert "sleep" not in source
