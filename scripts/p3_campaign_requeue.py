@@ -19,6 +19,19 @@ CCD-sectors with a recorded "no basis" decision, then the most sectors, then
 the most TIC stars in the count radius. A field that overlaps a campaign
 already drawn, or a field queued above it, is skipped.
 
+Two terms of 2026-12-12 (after campaigns 4 to 6; ``[field_rule]``
+``min_abs_ecl_lat_deg``, ``no_basis_share_30min``, ``no_basis_share_fast``),
+applied when the rule holds them:
+
+- a field nearer the ecliptic than ``min_abs_ecl_lat_deg`` is ranked after
+  every other field;
+- "the most sectors" becomes "the most sectors expected to have a basis":
+  the field's QLP CCD-sectors times one minus the share expected to have no
+  basis. A CCD-sector with a basis counts 0 towards that share, one with a
+  recorded "no basis" decision 1, an undecided one the share measured for its
+  cadence. The states are read from the bases directory at the time of the
+  ranking, not from the candidate table.
+
 Usage: python scripts/p3_campaign_requeue.py <fields.json> <out.json>
 """
 
@@ -31,7 +44,10 @@ from typing import Any
 import astropy.units as u
 from astropy.coordinates import SkyCoord
 
+from golge.campaign.store import campaign_dir
+from golge.cli import _adopt_root, _gate_bases_root
 from golge.config import load_config
+from golge.cotrend.stream_bases import status
 
 
 def cost(row: Mapping[str, Any], rule: Mapping[str, Any]) -> tuple[int, int, int]:
@@ -49,6 +65,36 @@ def passes(row: Mapping[str, Any], rule: Mapping[str, Any]) -> bool:
     )
 
 
+def no_basis_share(
+    row: Mapping[str, Any], rule: Mapping[str, Any], states: Mapping[str, str]
+) -> float:
+    """Return the share of a field's QLP CCD-sectors expected to have no cotrending basis.
+
+    ``states``: "basis", "none" or "pending" by CCD-sector name
+    (``s0026_c1_2``); a CCD-sector that is not in it is undecided.
+    """
+    keys = [tuple(int(v) for v in key) for key in row["qlp_ccd_sectors"]]
+    if not keys:
+        return 1.0
+    total = 0.0
+    for sector, camera, ccd in keys:
+        state = states.get(f"s{sector:04d}_c{camera}_{ccd}", "pending")
+        if state == "basis":
+            continue
+        if state == "none":
+            total += 1.0
+        elif sector <= int(rule["last_30min_sector"]):
+            total += float(rule["no_basis_share_30min"])
+        else:
+            total += float(rule["no_basis_share_fast"])
+    return total / len(keys)
+
+
+def near_ecliptic(row: Mapping[str, Any], rule: Mapping[str, Any]) -> bool:
+    """Return whether the field's centre is nearer the ecliptic than the rule allows."""
+    return abs(float(row["ecl_lat_deg"])) < float(rule["min_abs_ecl_lat_deg"])
+
+
 def _apart(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
     first = SkyCoord(float(a["ra"]) * u.deg, float(a["dec"]) * u.deg)
     second = SkyCoord(float(b["ra"]) * u.deg, float(b["dec"]) * u.deg)
@@ -56,18 +102,38 @@ def _apart(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
 
 
 def requeue(
-    rows: Sequence[Mapping[str, Any]], rule: Mapping[str, Any], taken: Sequence[Mapping[str, Any]]
+    rows: Sequence[Mapping[str, Any]],
+    rule: Mapping[str, Any],
+    taken: Sequence[Mapping[str, Any]],
+    states: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Return the new queue: the qualifying fields that pass the cost terms, in rank order.
 
     ``rows``: the candidate table (a row with a ``reason`` did not qualify);
-    ``taken``: the fields of the campaigns already drawn (ra, dec, radius_deg).
+    ``taken``: the fields of the campaigns already drawn (ra, dec, radius_deg);
+    ``states``: the basis state of CCD-sectors by name, for the terms of
+    2026-12-12 (used when the rule holds them).
     """
     kept = [dict(r) for r in rows if not r.get("reason") and passes(r, rule)]
+    terms = "no_basis_share_30min" in rule
+    for row in kept:
+        if terms:
+            share = no_basis_share(row, rule, states or {})
+            row["ecl_lat_below_minimum"] = near_ecliptic(row, rule)
+            row["no_basis_share_expected"] = round(share, 3)
+            row["no_basis_decisions"] = sum(
+                1
+                for s, cam, ccd in row["qlp_ccd_sectors"]
+                if (states or {}).get(f"s{int(s):04d}_c{int(cam)}_{int(ccd)}") == "none"
+            )
+            row["sectors_with_basis_expected"] = round(
+                len(row["qlp_ccd_sectors"]) * (1.0 - share), 2
+            )
     kept.sort(
         key=lambda r: (
+            bool(r.get("ecl_lat_below_minimum", False)),
             r["no_basis_decisions"],
-            -len(r["sectors"]),
+            -float(r.get("sectors_with_basis_expected", len(r["sectors"]))),
             -r["tic_stars_in_radius"],
             r["ra"],
             r["dec"],
@@ -89,7 +155,18 @@ def main() -> None:
     rule = cfg["field_rule"]
     table = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     taken = [cfg["fields"][name] for name in rule["earlier_campaigns"]]
-    queue = requeue(table["fields"], rule, taken)
+    apply_cfg = load_config("cotrend")["apply"]
+    bases = campaign_dir(apply_cfg["bases_campaign"]) / apply_cfg["bases_dir"]
+    decided = [_gate_bases_root(), _adopt_root()]
+    states = {
+        f"s{k[0]:04d}_c{k[1]}_{k[2]}": status(k, bases, decided)
+        for k in {
+            (int(a), int(b), int(c))
+            for r in table["fields"]
+            for a, b, c in r.get("qlp_ccd_sectors", [])
+        }
+    }
+    queue = requeue(table["fields"], rule, taken, states)
     out: dict[str, Any] = {
         "rule": dict(rule),
         "source": str(sys.argv[1]),
@@ -99,6 +176,24 @@ def main() -> None:
                 "queue": place,
                 **{k: q[k] for k in ("ra", "dec", "radius_deg", "sectors", "seasons", "cost")},
                 "no_basis_decisions": q["no_basis_decisions"],
+                **{
+                    k: q[k]
+                    for k in (
+                        "gal_lat_deg",
+                        "ecl_lat_deg",
+                        "ecl_lat_below_minimum",
+                        "no_basis_share_expected",
+                        "sectors_with_basis_expected",
+                        "expected_eligible",
+                    )
+                    if k in q
+                },
+                "basis_states": {
+                    f"s{int(a):04d}_c{int(b)}_{int(c)}": states.get(
+                        f"s{int(a):04d}_c{int(b)}_{int(c)}", "pending"
+                    )
+                    for a, b, c in q["qlp_ccd_sectors"]
+                },
                 "tic_stars_in_radius": q["tic_stars_in_radius"],
                 "rank_2026_12_06": q["rank"],
             }
@@ -111,7 +206,10 @@ def main() -> None:
             f"{row['queue']:2d}  ({row['ra']:.0f}, {row['dec']:+.0f})  r {row['radius_deg']}  "
             f"{row['cost']['sectors']} sectors, {row['cost']['at_30min']} of "
             f"{row['cost']['ccd_sectors']} CCD-sectors at 30 min, {row['seasons']} seasons, "
-            f"{row['tic_stars_in_radius']} stars, sectors {row['sectors']}"
+            f"{row['tic_stars_in_radius']} stars, sectors {row['sectors']}, "
+            f"ecl. lat. {row.get('ecl_lat_deg')}, no-basis share expected "
+            f"{row.get('no_basis_share_expected')}, with basis expected "
+            f"{row.get('sectors_with_basis_expected')}"
         )
 
 

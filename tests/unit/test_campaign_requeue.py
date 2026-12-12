@@ -65,3 +65,36 @@ def test_the_queue_keeps_the_rule_order_and_skips_overlaps() -> None:
     # The most sectors first among the fields without a "no basis" decision, then the rest.
     assert [q["ra"] for q in queue] == [20.0, 0.0, 40.0]
     assert queue[0]["cost"] == {"sectors": 4, "ccd_sectors": 4, "at_30min": 0}
+
+
+TERMS = {
+    **RULE,
+    "min_abs_ecl_lat_deg": 20.0,
+    "no_basis_share_30min": 0.75,
+    "no_basis_share_fast": 0.21,
+}
+
+
+def test_the_expected_share_without_a_basis_counts_decisions_and_cadence() -> None:
+    requeue = _module()
+    row = _field(0.0, [20, 40, 41, 42])
+    states = {"s0040_c1_1": "basis", "s0041_c1_1": "none"}
+    # 0.75 (Sector 20, undecided, 30 min) + 0 (basis) + 1 (decided) + 0.21 (undecided).
+    assert abs(requeue.no_basis_share(row, TERMS, states) - (0.75 + 1.0 + 0.21) / 4) < 1e-12
+    assert requeue.near_ecliptic({"ecl_lat_deg": -9.2}, TERMS)
+    assert not requeue.near_ecliptic({"ecl_lat_deg": 20.0}, TERMS)
+
+
+def test_a_field_near_the_ecliptic_is_last_and_slow_sectors_count_less() -> None:
+    requeue = _module()
+    rows = [
+        _field(
+            0.0, [40, 41, 42, 43, 44, 45], ecl_lat_deg=9.0
+        ),  # the most sectors, near the ecliptic
+        _field(20.0, [10, 11, 40, 41, 42, 43], ecl_lat_deg=50.0),  # 2 * 0.25 + 4 * 0.79 = 3.66
+        _field(40.0, [40, 41, 42, 43, 44], ecl_lat_deg=50.0),  # 5 * 0.79 = 3.95
+    ]
+    queue = requeue.requeue(rows, TERMS, [], {})
+    assert [q["ra"] for q in queue] == [40.0, 20.0, 0.0]
+    assert queue[1]["no_basis_share_expected"] == round((2 * 0.75 + 4 * 0.21) / 6, 3)
+    assert queue[2]["ecl_lat_below_minimum"]

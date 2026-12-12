@@ -85,7 +85,14 @@ count_radius_deg = 1.5
 # of 7,401), used to size the radius for the target number.
 eligible_fraction = 0.47
 # The fields a new one must not overlap (campaign 3 was drawn on 2026-12-06).
-earlier_campaigns = ["campaign-1", "campaign-2", "campaign-3"]
+earlier_campaigns = [
+    "campaign-1",
+    "campaign-2",
+    "campaign-3",
+    "campaign-4",
+    "campaign-5",
+    "campaign-6",
+]
 # Cost terms (operator rule of 2026-12-09; scripts/p3_campaign_requeue.py).
 # The rule above ranks by the most sectors: campaign 3 has 18 sectors and 24
 # bases to build, about a day. A field may have at most max_qlp_sectors QLP
@@ -99,6 +106,25 @@ earlier_campaigns = ["campaign-1", "campaign-2", "campaign-3"]
 max_qlp_sectors = 8
 max_fraction_30min = 0.334
 last_30min_sector = 26
+# Two terms after campaigns 4 to 6 (operator, 2026-12-12; written before the
+# ranking of campaigns 7 to 11; docs/reports/p3-campaign-queue-fields.md).
+# Ecliptic latitude: campaign 6 at +9.2 deg was dominated by moving objects.
+# A field whose centre is nearer the ecliptic than this is ranked after every
+# other field (not left out: the brightening rule of the triage now catches
+# part of them). 20 deg: twice the latitude of campaign 6 plus its radius;
+# the orbits of most main-belt asteroids are inclined by less than that
+# (UNVERIFIED: no source checked for the inclination distribution).
+min_abs_ecl_lat_deg = 20.0
+# The share of undecided QLP CCD-sectors expected to end without a basis, by
+# cadence: of the CCD-sectors decided on the development machine by
+# 2026-12-12 (campaigns/cotrend), 24 of 32 at the 30-minute cadence and 29 of
+# 136 at the faster ones have a recorded "no basis" decision. The decisions
+# made on TIKE in campaigns 4 to 6 are not on this machine and are not
+# counted; the two the operator reported (Sectors 26 and 18, both at 30 min,
+# no basis) agree with the first number. With these, "the most sectors" of
+# the rule becomes "the most sectors expected to have a basis".
+no_basis_share_30min = 0.75
+no_basis_share_fast = 0.21
 
 [fields.campaign-1]
 # Chosen by the rule above on 2026-12-02 (scripts/p3_campaign1_fields.py;

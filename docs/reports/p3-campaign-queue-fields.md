@@ -111,6 +111,31 @@ Nine more fields follow (2 or 3 sectors each, and the two with recorded "no basi
 - **The fields named campaign-4, 5 and 6 on 2026-12-06** ((210, +75), (270, +45), (90, +75)) were never drawn and nothing of them was fetched; they fail the cost terms (13, 10 and 10 sectors) and leave the queue. Campaign 3 keeps its field: it is drawn and fetched.
 - **Nothing is started by this change.** The queue stays disabled in the configuration (`[queue] enabled = false`); a campaign starts only by the operator's explicit command (`scripts/p3_campaign_continue.sh`).
 
+## Campaigns 7 to 11: two terms added to the ranking (2026-12-12; written before the ranking was run)
+
+**Label: exploratory, validation incomplete.**
+
+Operator instruction of 2026-12-12: five more campaigns (7 to 11) for one unattended run on TIKE, chosen with the existing field rule (novelty included: no Hawthorn-used sector), and two terms added to the ranking from what campaigns 4 to 6 showed. This section was committed before `scripts/p3_campaign_requeue.py` was run with the new terms.
+
+**What campaigns 4 to 6 showed** (operator's readings; their outputs are on TIKE only):
+
+- campaign 5: all three survivors of the triage lay in Sector 26, searched without a basis on two CCDs; campaign 6: Sector 18, camera 1, CCD 4 without a basis, 765 stars.
+- campaign 6, at ecliptic latitude +9.2 deg: moving objects (a brightening beside the dip in both products).
+
+**The two terms** (`configs/exploratory.toml [field_rule]`):
+
+1. **Ecliptic latitude.** A field whose centre is nearer the ecliptic than `min_abs_ecl_lat_deg` = 20 deg is ranked after every other field. It is not left out. 20 deg is twice the latitude of campaign 6 plus its radius; that most main-belt orbits are inclined by less is stated from memory and UNVERIFIED.
+2. **Share of CCD-sectors expected to have no basis.** For each QLP CCD-sector of the field's centre: 0 if it has a basis, 1 if it has a recorded "no basis" decision, otherwise the share measured for its cadence: **0.75 at the 30-minute cadence** (24 of 32 decided CCD-sectors of Sectors 1 to 26 on the development machine have no basis) and **0.21 at the faster cadences** (29 of 136). The field's share is the mean. In the ranking, "the most sectors" becomes "the most sectors expected to have a basis" (CCD-sectors times one minus the share).
+
+**The order, as before with the two terms in it:** fields at 20 deg and more from the ecliptic first; then the fewest recorded "no basis" decisions; then the most sectors expected to have a basis; then the most TIC stars within 1.5 deg. The cost terms of 2026-12-09 (at most 8 QLP sectors, at most a third at 30 min) and the overlap test stay; campaigns 4, 5 and 6 are now among the fields a new one must not overlap.
+
+**What is known when this is written, stated plainly:**
+
+- The candidate table of 2026-12-06 and its queue of 2026-12-09 (places 4 to 8 above) were in view when the terms were chosen. The terms were not tuned on them, but this is not a blind choice.
+- The basis decisions made on TIKE in campaigns 4 to 6 are not on this machine. The states used are those of the development machine; a CCD-sector decided on TIKE counts here as undecided.
+- The share is counted at a field's centre. A field with few stars per square degree needs a large radius, its stars spread over more CCDs, and a CCD-sector with fewer than 100 campaign stars gets no basis whatever its cadence (`[bases] min_stars`). The term does not see that; the report gives the radius beside it.
+- No new query of the candidates: sectors, CCD-sectors and star counts are those of 2026-12-06. Sectors observed or released since then are not in the table.
+
 ## Queue rules (`configs/exploratory.toml [queue]`, `scripts/p3_campaign_chain.sh`)
 
 - One chain, one lock and one watcher per campaign; campaign N starts when campaign N-1's chain has ended (done or failed with its last line written) and its watcher has written the reports.
