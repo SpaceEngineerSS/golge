@@ -136,6 +136,62 @@ Operator instruction of 2026-12-12: five more campaigns (7 to 11) for one unatte
 - The share is counted at a field's centre. A field with few stars per square degree needs a large radius, its stars spread over more CCDs, and a CCD-sector with fewer than 100 campaign stars gets no basis whatever its cadence (`[bases] min_stars`). The term does not see that; the report gives the radius beside it.
 - No new query of the candidates: sectors, CCD-sectors and star counts are those of 2026-12-06. Sectors observed or released since then are not in the table.
 
+## Campaigns 7 to 11: the ranking and the five fields (2026-12-12)
+
+**Label: exploratory, validation incomplete.** Run after the commit of the section above (`5d2ddf9`): `scripts/p3_campaign_requeue.py` on the candidate table of 2026-12-06, offline; output `<data>/runs/p3_campaign_requeue_20261212.json`. 14 fields pass the cost terms and do not overlap campaigns 1 to 6. Then one TESScut sector query at the centre and at eight points on the edge of each of the five fields, of campaign 6's field and of the two fields next in the ranking (72 queries; `<data>/runs/p3_campaign_ring_sectors_20261212.json` and `..._alternates_20261212.json`). Nothing was fetched and no star was drawn.
+
+**The first ten places:**
+
+| Place | Field (RA, Dec) | Ecl. lat. | QLP sectors at the centre | At 30 min | Share without a basis, expected | Sectors with a basis, expected | TIC stars in 1.5 deg |
+|---|---|---|---|---|---|---|---|
+| 1 | 210, +45 | +52.1 | 16, 23, 49, 50, 76, 77 | 2 of 6 | 0.39 | 3.66 | 622 |
+| 2 | 150, +60 | +44.0 | 21, 47, 48, 74, 75 | 1 of 5 | 0.32 | 3.41 | 848 |
+| 3 | 330, +30 | +39.1 | 15, 56, 82, 83 | 1 of 4 | 0.34 | 2.62 | 2838 |
+| 4 | 90, +60 | +36.6 | 19, 59, 60, 73 | 1 of 4 | 0.34 | 2.62 | 2462 |
+| 5 | 120, +60 | +38.5 | 20, 47, 60, 74 | 1 of 4 | 0.34 | 2.62 | 1266 |
+| 6 | 270, +15 | +38.4 | 26, 53, 80 | 1 of 3 | 0.39 | 1.83 | 3693 |
+| 7 | 120, +45 | +23.9 | 20, 47, 60 | 1 of 3 | 0.39 | 1.83 | 1319 |
+| 8 | 300, +0 | +20.2 | 54, 81 | 0 of 2 | 0.21 | 1.58 | 4809 |
+| 9 | 330, +15 | +25.4 | 55, 82 | 0 of 2 | 0.21 | 1.58 | 1749 |
+| 10 | 30, +45 | +30.5 | 18, 58, 85 | 1 of 3 | 0.47 | 1.58 | 3183 |
+
+Ranked last by the ecliptic term: (150, +15) at +2.6 deg, (30, +30) at +16.6, (210, +0) at +11.5 and (120, +30) at +9.2 deg. The last of these has the most sectors of all (8) and would have been place 1 by the sector count alone, were it not for its two recorded "no basis" decisions. None of the first five has a basis or a decision for any CCD-sector of its centre on this machine: every share above is the cadence rate, nothing more.
+
+**The five fields, with the real sector counts** (centre and ring; this is what `explore-select` will index):
+
+| Campaign | Field (RA, Dec) | Radius (deg) | Gal. lat. | Ecl. lat. | QLP sectors at the centre | Added by the ring | Sectors indexed | At 30 min | Share without a basis, expected (centre) | TIC stars in 1.5 deg | Eligible stars expected |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 7 | 210, +45 | 4.0 | +67.5 | +52.1 | 16, 23, 49, 50, 76, 77 | 22 | **7** | 3 of 7 (16, 22, 23) | 0.39 | 622 | 2079 |
+| 8 | 150, +60 | 3.5 | +46.1 | +44.0 | 21, 47, 48, 74, 75 | 14, 20, 40, 41 | **9** | 3 of 9 (14, 20, 21) | 0.32 | 848 | 2170 |
+| 9 | 330, +30 | 2.0 | -19.7 | +39.1 | 15, 56, 82, 83 | 16 | **5** | 2 of 5 (15, 16) | 0.34 | 2838 | 2371 |
+| 10 | 90, +60 | 2.0 | +17.2 | +36.6 | 19, 59, 60, 73 | 20 | **5** | 2 of 5 (19, 20) | 0.34 | 2462 | 2057 |
+| 11 | 120, +60 | 3.0 | +31.7 | +38.5 | 20, 47, 60, 74 | none | **4** | 1 of 4 (20) | 0.34 | 1266 | 2380 |
+
+No sector of any of the five, ring included, is among the Hawthorn-used ones. Every indexed sector has both a QLP and a TESS-SPOC script.
+
+**Expected star counts.** 2,000 are drawn where at least 2,000 are eligible. "Eligible stars expected" is the TIC count scaled to the field's area times 0.47, the eligible share of campaign 2; the shares of campaigns 4 to 6 are on TIKE and were not used. **Campaigns 7 and 10 are expected only 4 and 3 % above the target (2,079 and 2,057): either may come out below 2,000 stars.** Campaign 7 is already at the largest radius the rule allows. A campaign with fewer stars runs as it is; its count is in the first line of its chain log.
+
+**What the real counts change, stated plainly:**
+
+- **Campaign 8 has 9 sectors with its ring, above the limit of 8** that the cost term sets, and 3 of 9 at 30 min. The cost terms are written for the centre's count ("at its centre, as the candidate table counts them"), and by that count the field passes with 5. It is kept, because the rule was fixed before the ranking and the ring was queried after. The four added sectors each touch one or two of the eight edge points, so few stars carry them. If the limit is meant for the real count, campaign 8 has to be replaced by place 6, (270, +15), radius 2.0: 3 sectors at the centre, 5 with the ring (26, 40, 53, 79, 80). That is the operator's decision; it is one `[fields.campaign-8]` entry.
+- **With the ring, the 30-minute share is above a third in campaigns 7 (3 of 7), 9 (2 of 5) and 10 (2 of 5).** The added 30-minute sectors (22, 16, 20) touch four, four and three of the nine points: they are not a thin edge. By the experience of campaign 5, the events of those sectors are where false survivors are expected. The triage table now carries `event_basis_state` for exactly this.
+- **Campaign 7 (210, +45) is place 1 and the weakest in stars:** 622 TIC stars within 1.5 deg, hence the radius of 4 deg, the stars spread over 12 CCD-sectors (6 at the centre), and a CCD-sector with fewer than 100 campaign stars gets no basis. The ranking does not see this; it was said before the ranking and it applies here.
+
+### Campaign 6: six sectors in the configuration, ten indexed
+
+The comment of `[fields.campaign-6]` gave "QLP sectors 18, 43, 44, 70, 71, 86". Those are the sectors of the field's **centre**, as the candidate table counts them. `explore-select` asks TESScut at the centre and at eight points on the field's edge (`ring = 8`, radius 2.5 deg) and indexes every sector any of them returns. Asked again on 2026-12-12, the ring adds **19, 42, 58 and 59**: ten sectors, as the run on TIKE reported (18 covers six of the nine points, 19 one, 42 two, 58 one, 59 two). The comment was not wrong about the centre and said nothing about the ring; it is corrected in the configuration.
+
+**One of the four is Sector 42, which is among the Hawthorn-used sectors** (`configs/selection.toml [novelty]`). The novelty test of the field rule is made on the centre's sectors, so it did not see it. Stars on that edge of campaign 6 were searched in Sector 42 as well. The first look tags every TCE with `event_outside_hawthorn_sectors` and `star_in_hawthorn_sample`, so the events can be told apart in campaign 6's tables; whether any promoted TCE of campaign 6 lies in Sector 42 can only be read on TIKE. **For campaigns 7 to 11 the ring was checked: no Hawthorn-used sector.** The field rule itself still tests the centre only; a test of the ring belongs in `scripts/p3_campaign_fields.py` the next time candidates are queried.
+
+### The run on TIKE: time, disk, one code version
+
+- **One code version.** `scripts/p3_campaign_series.sh` records the commit of the code when a list of campaigns is first started and refuses to continue that list with another commit (`GOLGE_SERIES_NEW_CODE=1` overrides, and the change is written into the series log). Each chain also runs from a frozen copy of that commit. The search code of this series differs from that of campaigns 4 to 6 in one point: a degenerate mid-time uncertainty is reported as missing (`1c1300b`).
+- **Workers.** Four, as before: the settings file on TIKE gives `GOLGE_CHAIN_NIGHT=1` (four workers while 8 GiB of the container's memory are free, two below 3 GiB). Nothing was changed.
+- **Time.** Campaigns 4, 5 and 6 took about 5, 4 and 5 hours with 8, 6 and 10 sectors. Campaigns 7 to 11 index 7, 9, 5, 5 and 4 sectors: about **20 hours** together if they behave alike. This is an extrapolation from three runs, and no basis exists for any of their CCD-sectors, so each builds its own.
+- **Raw data: bounded by the existing rule.** The raw light-curve files are kept under `[disk] raw_budget_gb` = 20 GB by the fetch and the bases steps themselves: once the raw cache is above the budget, the oldest raw files that can be fetched again (complete manifest entry, matching size) are removed, and nothing else (ADR 0006). A campaign's raw files are about 0.58 MB each (measured on this machine), 6 to 7 GB for five sectors of 2,000 stars; five campaigns pass about 40 GB of raw files through the cache, and **the cache stays at about 20 GB at most** whatever the number of campaigns. After campaigns 4 to 6 it is probably at that size already.
+- **What does grow: the tables.** The light-curve tables of a campaign are kept: 1.9 GB for campaign 2 (5 sectors), 0.6 GB for campaign 1 (3 sectors), about 0.4 GB per sector of 2,000 stars; search outputs 0.2 GB, reports 0.1 GB per campaign. For the 30 indexed sectors of campaigns 7 to 11 that is **at most about 13 GB more**, less where a ring sector reaches few stars. No rule bounds this; nothing removes tables.
+- **The guard.** A campaign does not start with less than 25 GiB free on the data disk (`[queue] min_free_disk_gb`); its chain then ends "not started", the series logs it and goes on to the next, which meets the same test. **The size of the TIKE home directory is not known here.** The first line of `scripts/p3_campaign_status.sh` prints the free space: before the start it should show 25 GiB plus the 13 GB above.
+
 ## Queue rules (`configs/exploratory.toml [queue]`, `scripts/p3_campaign_chain.sh`)
 
 - One chain, one lock and one watcher per campaign; campaign N starts when campaign N-1's chain has ended (done or failed with its last line written) and its watcher has written the reports.

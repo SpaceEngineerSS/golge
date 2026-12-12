@@ -164,7 +164,7 @@ def test_the_campaign_is_named_by_the_argument_the_environment_or_the_default(
     assert second["campaign"]["label"] == "exploratory, validation incomplete"
     assert campaign_config("campaign-1")["field"]["ra"] == 60.0
     with pytest.raises(KeyError):
-        campaign_config("campaign-9")
+        campaign_config("campaign-999")
 
 
 def test_novelty_tags_of_an_event_and_its_star() -> None:

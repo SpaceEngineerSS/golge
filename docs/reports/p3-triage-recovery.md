@@ -222,3 +222,35 @@ With the three adopted rules together, 69 of the 2,597 measured events have at l
 - Fields near the ecliptic (kind B, +9 deg) are not in campaigns 1 and 2. The brightening rule's cost was measured where moving objects are rare.
 - Events under two hours: 40 in the sample. Kind A of campaign 4 (1.0 to 1.2 h) lies where the measurement is thinnest.
 - The stars were drawn from those searched in under 60 s (A2); stars with many sectors are under-represented.
+
+---
+
+## Part C. The adopted rules on campaigns 4, 5 and 6 (operator's report of 2026-12-12)
+
+**Label: exploratory, validation incomplete.** Recorded from the operator's report. The re-triage ran on TIKE with code `3d8d536` (`scripts/p3_campaign_retriage.sh`; campaign 4 in 30 minutes, campaign 5 in 6, campaign 6 in 22; all exit 0). The reports are on TIKE under `previews/campaign-{4,5,6}@3d8d536/`; the first reports were not touched. **No file of them is on the development machine: nothing below was checked here.**
+
+| Campaign | Survivors, rules before | Survivors, adopted rules | Removed, and by which rule |
+|---|---|---|---|
+| 4 | 2 | 1 | TIC 441575761 (brightening beside the event) |
+| 5 | 3 | 1 | TIC 22227717 and TIC 10659994 at 2015.11 (overshoot after the event) |
+| 6 | 7 | 4 | TIC 35227005, TIC 35226658, TIC 349386433 (overshoot 1, brightening 2) |
+
+No new survivor appeared. **Six of the twelve events the operator had read as not a transit are now removed by a rule.**
+
+**Still surviving, all read by the operator as not a transit:**
+
+| Campaign | Star | What the columns show |
+|---|---|---|
+| 4 | TIC 441573915 | background excursion 43.8 times the local scatter; that rule was not adopted (B4) |
+| 5 | TIC 10659994 at 2028.15 | overshoot ratio 0.47 (level 0.5), brightening ratio 0.56 (level 1.0): under both |
+| 6 | TIC 348765779 | 65 other stars at the same time against 41.5 expected (3.6 scatters, level 5); background excursion 5.4 |
+| 6 | TIC 348888257 | background excursion 7.1 |
+| 6 | TIC 407928279 | 0.63 d from a sector edge (edge level 0.45 d, unchanged, B2) |
+| 6 | TIC 94609703 | stellar variability; second product 22.4 sigma: a real dimming of the star, no rule is meant to remove it |
+
+**The same-time excess rule removed nothing in any of the three campaigns.** It is set on 5,030, 651 and 2,718 promoted TCEs of campaigns 4, 5 and 6, and on 98, 23 and 93 of those left for review, but on none of them alone: every TCE it is set on is set aside by another rule as well. On the injected events it behaved the same way (set on 29, none of them a survivor, B4). **So far the rule has cost nothing and gained nothing.** Its one expected effect is on campaign 2 (TIC 408813027, B6), which was not run with the rule in force. **Whether it stays adopted is the operator's decision, and that decision has not been made**; until then `[triage.same_time_excess] adopted = true` stands as committed in `3d8d536`.
+
+What this record shows about the limits of Part B:
+
+- The two events the adopted overshoot and brightening rules were written for in campaign 5 and campaign 6 are caught; the second event of TIC 10659994 misses the overshoot level by 0.03. The levels were fixed before the measurement and are not moved here.
+- Four of the six that remain show a background excursion of 5 or more (43.8, 5.4, 7.1; TIC 10659994 not reported). The background rule failed the level of A3 on all measured events while costing almost nothing among today's survivors (15 of 1,439 at 5, none of 46 at 30, B4). A rule judged on the survivors only would need a third pre-registration; it is still not made here.

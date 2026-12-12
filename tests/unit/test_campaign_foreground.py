@@ -183,11 +183,14 @@ def test_the_notebook_is_one_cell_that_runs_the_runner() -> None:
     assert len(cells) == 1
     source = "".join(cells[0]["source"])
     compile(source, "tike_run.ipynb", "exec")
-    assert "p3_campaign_foreground.sh" in source
-    # The campaign is asked for, so the file is the same for every campaign.
-    assert "input(" in source
-    assert "CAMPAIGN = int(answer)" in source
+    # Nothing to edit: the cell is one statement that runs a file of the code.
+    assert "scripts/tike_run_cell.py" in source
+    assert len(source.splitlines()) == 2
     assert cells[0]["outputs"] == []
-    # Real work only: the cell holds no timer and prints nothing of its own while it waits.
-    assert "sleep" not in source
-    assert "while True" not in source
+    script = (REPO / "scripts" / "tike_run_cell.py").read_text(encoding="utf-8")
+    assert "p3_campaign_series.sh" in script
+    # The campaigns are asked for, so no file is edited for a run.
+    assert "input(" in script
+    # Real work only: no timer, and nothing printed while it waits.
+    assert "sleep" not in script
+    assert "while True" not in script

@@ -92,6 +92,12 @@ else
     done
 fi
 
+# The notebook needs no editing (the campaigns are asked for when its cell
+# runs). Read-only, so that a keystroke in the open notebook is not saved
+# over it (2026-12-11: an autosave did that); unpacking the code archive
+# again restores the file in any case.
+chmod a-w "$repo/notebooks/tike_run.ipynb" 2> /dev/null && echo "notebooks/tike_run.ipynb: read-only"
+
 echo "=== 4. where things are"
 echo "data directory: $data"
 df -h "$data" | tail -n 1
