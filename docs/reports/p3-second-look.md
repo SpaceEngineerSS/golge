@@ -181,3 +181,38 @@ The three events of campaign 2, from their columns and figures (this is not the 
 - A star without a TIC radius is not judged by depth (A2); none occurred on the lists of campaigns 1 and 2.
 - `configs/exploratory.toml` enters the configuration hash; the new `[second_look]` table changes the hash of later runs although the search does not read it (as every change of that file does; `p3-linux-port.md`, section 7).
 - Nothing of this code was run on Linux.
+
+---
+
+## Part C. The second look on campaigns 4 to 11 (operator's report and reading, 2026-12-17)
+
+**Label: exploratory, validation incomplete.** Recorded from the operator's report. The second look ran on TIKE with code `4df7ab5` (install exit 0; campaigns 4 to 11 written in 3 minutes on a Small server; last line "SECOND LOOK FINISHED"). **No file of it is on the development machine: nothing below was checked here.**
+
+| Campaign | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | all |
+|---|---|---|---|---|---|---|---|---|---|
+| events on the list | 7 | 2 | 1 | 7 | 3 | 0 | 1 | 1 | **22** |
+
+No figure cap was hit. That is 22 events on 16,000 stars, 2.75 per 2,000 stars, against the 1.5 measured on campaigns 1 and 2 (B3) and far below the level of 40.
+
+**The operator's reading: none of the 22 is a transit.** The table rows of all 22 were read, and the figures of the four that looked cleanest.
+
+| Kind | Events | What was read |
+|---|---|---|
+| same-time clusters | 12 | Campaign 7: six at BTJD 3374.9 to 3375.0 in s76-1-1, 0.1 d after the orbit start (119 other stars against 29.2 expected). Campaign 4: pairs at 2768.50 (TIC 441585321 and 441585326, neighbours) and at 3289.6 to 3289.8. Campaign 8: two at 3313.2 to 3313.5 in s74-1-4 (281 to 341 other stars against 42.5) |
+| background excursion of 58 to 500 times the local scatter | 5 | Campaign 5 TIC 180715937 (235.6); campaign 6 TIC 348865690 (58.5); campaign 8 TIC 446125621 (501.7) and TIC 137883262 (191.8); campaign 11 TIC 335653827 (414.4) |
+| ramps at an orbit start or end | 5 | |
+
+The four figures:
+
+- Campaign 5, TIC 22228538 (2761.38, 22.66 ppt): only the searched product dims; the second stays within -5 ppt; the background rises by 70 %.
+- Campaign 4, TIC 441585321: a ramp down in the last day of Sector 53.
+- Campaign 10, TIC 53017014 (2939.94) and campaign 4, TIC 312951742 (3317.81): the flux is low in the first hours of an orbit and then recovers.
+
+**The operator's conclusion:** the edge rule removes edge effects; nothing was hidden behind it in these eight campaigns.
+
+What this record adds to Part B, and its limits:
+
+- The columns did what A3 put them there for: twelve of the 22 are same-time clusters and five carry a large background excursion, both visible in the table before any figure is opened. The second product did not rule them out, as A2 said it would not: both products are made from the same pixels.
+- One of the four figures (TIC 22228538) shows a second product that does **not** follow the searched one although the list requires a dimming of 5 times its error. The measure compares medians inside and beside the event; on a steep background ramp it can be met without a dip of the same shape. Not changed here: a changed selection would be a new pre-registration.
+- The measurement of B2 stands as it was: half of the injected planetary-size transits that the triage removes are on such a list. Eight campaigns with none real on it do not contradict that; they say that in 16,000 stars no such transit was there to be found, or none that the search promoted.
+- With campaigns 1 and 2: about 20,000 stars searched, triage and second look read, **no candidate**. The operator's decision of 2026-12-17: continue to 50,000 stars. From the next series on, each campaign's second look is written after its triage (`scripts/p3_campaign_series.sh`).

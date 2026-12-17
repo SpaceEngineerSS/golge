@@ -2,6 +2,14 @@
 # One line per campaign: where it stands, from its logs and files only (it
 # opens no manifest and no table, and changes nothing).
 #
+# Sizes: each campaign's line ends with the size of its tables and of its
+# reports, and a last line gives the size of the whole data directory.
+# Measuring reads every directory entry: seconds for a campaign, minutes for
+# the whole data directory with its raw cache of tens of thousands of files
+# (nine minutes and more on the development machine), which is why that
+# line comes last. GOLGE_STATUS_SIZES=campaigns leaves the last line out,
+# GOLGE_STATUS_SIZES=0 every size.
+#
 # usage: bash scripts/p3_campaign_status.sh [<N>...]
 # Without numbers: the campaigns of the last series
 # (<data>/runs/p3_campaign_series.record), or else every campaign that has a
@@ -22,6 +30,14 @@ fi
 count() { find "$1" -maxdepth 1 -name "$2" 2> /dev/null | wc -l | tr -d ' '; }
 alive=$(golge_processes "p3_campaign_(chain|watch)\.sh [0-9]+")
 
+sizes=${GOLGE_STATUS_SIZES:-1}
+# gib <path>...: the size of the paths that exist, together, in GiB.
+gib() {
+    local have=() path
+    for path in "$@"; do [ -e "$path" ] && have+=("$path"); done
+    if [ "${#have[@]}" -eq 0 ]; then echo "0.00 GiB"; return; fi
+    du -sk "${have[@]}" 2> /dev/null | awk '{s += $1} END {printf "%.2f GiB", s / 1048576}'
+}
 echo "$(date -u +%FT%TZ)  free disk $(df -h "$data" | awk 'NR==2 {print $4}')  (label: exploratory, validation incomplete)"
 for number in $list; do
     case "$number" in *[!0-9]* | '') echo "usage: $0 [<campaign number>...]" >&2; exit 2 ;; esac
@@ -51,6 +67,9 @@ for number in $list; do
     survivors=""
     summary="$data/previews/campaign-$number/triage/triage.md"
     [ -f "$summary" ] && survivors="  reports: previews/campaign-$number"
+    if [ "$sizes" != "0" ]; then
+        survivors="$survivors  size: tables $(gib "$root"), reports $(gib "$data/previews/campaign-$number" "$data/previews/campaign-$number"@*)"
+    fi
     printf 'campaign-%-3s %s  steps done: %s  stars fetched %s, searched %s, rounds %s  began %s  last line %s%s\n' \
         "$number" "$state" "${done_steps:-none}" \
         "$(count "$root/lightcurves" 'tic*_segments.parquet')" \
@@ -58,3 +77,6 @@ for number in $list; do
         "$(count "$steps" 'round_*_search.log')" \
         "${started:-?}" "$(tail -n 1 "$main" | cut -d' ' -f1)" "$survivors"
 done
+if [ "$sizes" != "0" ] && [ "$sizes" != "campaigns" ]; then
+    echo "data directory $data: $(gib "$data") in all (campaigns $(gib "$data/campaigns"), reports $(gib "$data/previews"), raw cache $(gib "$data/cache"))"
+fi

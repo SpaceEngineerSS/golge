@@ -192,6 +192,83 @@ The comment of `[fields.campaign-6]` gave "QLP sectors 18, 43, 44, 70, 71, 86". 
 - **What does grow: the tables.** The light-curve tables of a campaign are kept: 1.9 GB for campaign 2 (5 sectors), 0.6 GB for campaign 1 (3 sectors), about 0.4 GB per sector of 2,000 stars; search outputs 0.2 GB, reports 0.1 GB per campaign. For the 30 indexed sectors of campaigns 7 to 11 that is **at most about 13 GB more**, less where a ring sector reaches few stars. No rule bounds this; nothing removes tables.
 - **The guard.** A campaign does not start with less than 25 GiB free on the data disk (`[queue] min_free_disk_gb`); its chain then ends "not started", the series logs it and goes on to the next, which meets the same test. **The size of the TIKE home directory is not known here.** The first line of `scripts/p3_campaign_status.sh` prints the free space: before the start it should show 25 GiB plus the 13 GB above.
 
+## The next series: campaigns 12 to 20 (2026-12-17)
+
+**Label: exploratory, validation incomplete.** The operator asked for fifteen fields (campaigns 12 to 26, towards 50,000 stars) with the field rule as it stands after `5d2ddf9`, and for the novelty test to see the ring. Run offline on the candidate table of 2026-12-06 (84 candidates) with `scripts/p3_campaign_requeue.py`; the rings were asked of TESScut on 2026-12-17 (`scripts/p3_campaign_ring_sectors.py`). Outputs: `<data>/runs/p3_campaign_requeue_20261217.json`, `p3_campaign_rings_20261217.json`.
+
+### Nine fields pass the rule, not fifteen
+
+**Stated plainly: after campaigns 1 to 11 the rule leaves nine fields, and four of the nine lie nearer the ecliptic than 20 deg.** The rule was not relaxed. Campaigns 12 to 20 are defined; 21 to 26 are not.
+
+Of the 84 candidates of the grid, 31 qualify before the cost terms; 14 pass the cost terms without overlapping one another; five of those became campaigns 7 to 11. The nine that remain, in the rule's order:
+
+| Campaign | Field (RA, Dec) | Radius (deg) | Gal. lat. | Ecl. lat. | QLP sectors at the centre | Added by the ring | Sectors indexed | At 30 min (share) | Share without a basis, expected (centre) | TIC stars in 1.5 deg | Eligible stars expected |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 12 | 270, +15 | 2.0 | +18.0 | +38.4 | 26, 53, 80 | 40, 79 | **5** | 1 of 5 (0.20): 26 | 0.39 | 3693 | 3086 |
+| 13 | 120, +45 | 3.0 | +30.5 | +23.9 | 20, 47, 60 | none | **3** | 1 of 3 (0.33): 20 | 0.39 | 1319 | 2480 |
+| 14 | 300, +0 | 1.5 | -15.2 | +20.2 | 54, 81 | none | **2** | 0 of 2 (0.00) | 0.21 | 4809 | 2260 |
+| 15 | 330, +15 | 2.5 | -30.8 | +25.4 | 55, 82 | 56 | **3** | 0 of 3 (0.00) | 0.21 | 1749 | 2283 |
+| 16 | 30, +45 | 2.0 | -16.2 | +30.5 | 18, 58, 85 | none | **3** | 1 of 3 (0.33): 18 | 0.47 | 3183 | 2660 |
+| 17 | 150, +15 | 3.5 | +48.4 | **+2.6** | 45, 46, 72 | none | **3** | 0 of 3 (0.00) | 0.21 | 812 | 2078 |
+| 18 | 30, +30 | 3.0 | -30.6 | **+16.6** | 17, 58, 85 | 18 | **4** | 2 of 4 (0.50): 17, 18 | 0.39 | 1420 | 2670 |
+| 19 | 210, +0 | 4.0 | +58.3 | **+11.5** | 50, 91 | 23 | **3** | 1 of 3 (0.33): 23 | 0.21 | 726 | 2426 |
+| 20 | 120, +30 | 2.5 | +27.1 | **+9.2** | 20, 44, 45, 46, 47, 60, 71, 72 | none | **8** | 1 of 8 (0.13): 20 | 0.40 | 1583 | 2067 |
+
+- "Sectors indexed" is the real count: every regular sector observed at the centre or at one of the eight ring points that has a QLP light-curve script. Every one of them has a TESS-SPOC script as well, except Sector 91 of campaign 19.
+- **No sector of any of the nine, ring included, is Hawthorn-used.**
+- **Campaigns 17 to 20 are inside the ecliptic band** (+2.6, +16.6, +11.5 and +9.2 deg). The rule ranks such fields last; it does not leave them out. Campaign 6 at +9.2 deg was dominated by moving objects, and the brightening rule adopted since then removed two of its seven false survivors. Whether these four are run at all is for the operator to say between the batches: the first batch of five (12 to 16) is exactly the five fields clear of the band.
+- **Campaign 18 has 2 of 4 sectors at 30 min with its ring**, above the third that the cost term allows at the centre (1 of 3). As with campaign 8 before, the rule counts the centre and the field passes; it is said here so that it is not a surprise.
+- Campaign 14 lies at ecliptic latitude +20.2 deg, just outside the band, and at galactic latitude -15.2 deg, just outside that limit: the most crowded of the nine (4,809 TIC stars within 1.5 deg).
+- Campaigns 17, 19 and 20 are expected 4, 21 and 3 % above the target: 17 and 20 may come out below 2,000 stars.
+- Galactic and ecliptic latitudes are those of the candidate table. The fields were not drawn; the star counts are expectations at the eligible share of campaign 2 (0.47).
+
+### What the rule would have to give up to reach fifteen
+
+Counted offline on the same candidate table, without basis states and without ring queries for the added fields (so each number is an upper limit until the rings are asked):
+
+| The rule gives up | Fields that pass, not overlapping campaigns 1 to 11 or one another | Added fields |
+|---|---|---|
+| nothing (as it stands) | **9** | |
+| the limit of 8 QLP sectors (to 12, or none: the same) | 14 | (270, +45), (90, +75), (180, +75), (60, +75), (150, +75): 9 to 10 sectors each, about a day per campaign as campaign 3 |
+| the limit of a third at 30 min (to a half, or none: the same) | **16** | (240, +45), (210, +60), (180, +60), (240, +30), (150, +45), (210, +15), (150, +30): 2 to 7 sectors, half or nearly half of them at 30 min |
+| both | 21 to 22 | the two lists, and (210, +75) with 13 sectors |
+
+- **Only the 30-minute term reaches fifteen by itself** (16 fields). Its price is the one the term was written for: three of four 30-minute CCD-sectors end without a basis (0.75 measured here), and the events of such sectors are where campaign 5's false survivors came from. (150, +30) of that list is also inside the ecliptic band.
+- Not giving up the sector limit costs nothing in fields beyond the five it would add; giving it up costs about a day per campaign.
+- **Other ways to more stars that do not touch the rule's tests**, none of them tried: (a) a finer candidate grid than 30 x 15 deg (new TESScut and TIC queries; fields between the present ones that overlap none of them); (b) the four candidates left out for a technical reason, "on the RA 0/360 boundary or at a pole (the TIC box query)", which the cone path added in `0c334f2` could now evaluate; (c) a second draw of 2,000 from fields that hold more eligible stars than were drawn: the nine above are expected to hold 2,067 to 3,086, so there is room for about 1,100 more in campaign 12 and for a few hundred in each of 13, 16, 18 and 19: about 3,000 stars in all, not six campaigns. Of these, (a) is the one that could yield the six missing fields.
+- The limits on galactic latitude (18 candidates fail), the continuous viewing zones (6), two seasons (6) and the novelty of the centre (4, plus the southern survey) are the rule's substance and are not listed as options.
+
+### The novelty test now sees the ring
+
+`[field_rule] novelty_ring = 8`: a field is queued only when a ring table holds it and its sectors at the centre and on the ring include no Hawthorn-used sector; a field without a ring entry is not queued ("ring not queried"). The cost terms stay on the centre's count, as written; the ring's real counts are reported beside them. Test: `tests/unit/test_campaign_requeue.py`.
+
+**Campaigns already run, by the same test** (TESScut, 2026-12-12 for 6 to 11, 2026-12-17 for 1 to 5):
+
+| Campaign | Sectors indexed (centre and ring) | Hawthorn-used among them |
+|---|---|---|
+| 1 | 4, 5, 31, 32 | **all four**: 4, 5 and 31 at the centre, 32 on the ring |
+| 2 | 44, 45, 46, 71, 72 | none |
+| 3 | 18 sectors | none |
+| 4 | 19, 20, 26, 40, 47, 53, 60, 73, 74 | none |
+| 5 | 26, 40, 52, 53, 79, 80 | none |
+| 6 | 18, 19, 42, 43, 44, 58, 59, 70, 71, 86 | **42**, on the ring only |
+| 7 to 11 | 7, 9, 5, 5 and 4 sectors | none |
+
+- **Campaign 1 is the pilot field**, chosen on 2026-12-02 by the first rule (`[field_choice]`), before the field rule and its sector test existed. Its field lies in the southern survey that Hawthorn et al. used; this was known and is why the first look tags every TCE with `event_outside_hawthorn_sectors` and `star_in_hawthorn_sample`. It is not a failure of the ring test, but it is the answer to the question asked.
+- **Campaign 6 is the only one the ring test would have changed.** How many of its promoted TCEs name Sector 42 can be read on TIKE with one command, which writes nothing:
+
+```bash
+bash ~/golge-port/scripts/p3_campaign_sector_tces.sh 6 42
+```
+
+  It reads the campaign's newest triage table and prints the promoted TCEs whose `sectors` column names Sector 42, by kind, how many of them are on set-aside stars, left for review or survivors, and how many are on stars with a TESS-SPOC light curve or of the Hawthorn sample.
+
+### Batches, time and disk
+
+- **The queue** is `[queue] series` (7 to 20) with `batch = 5`. The notebook's prompt offers the next five campaigns of it that are not finished, as the series runner judges it; an empty answer continues where the queue stands. On TIKE, where 7 to 11 are finished, the first prompt offers `12 13 14 15 16`, the second `17 18 19 20`.
+- **Time.** Campaigns 7 to 11 indexed 30 sectors and took 22 h 26 min. Campaigns 12 to 16 index 16 sectors and 17 to 20 index 18: roughly half to two thirds of that per batch if they behave alike, less what the fetch step gains (`p3-fetch-step-time.md`). An extrapolation, not a measurement.
+- **Disk.** At about 0.4 GB per sector of 2,000 stars the nine campaigns add about 14 GB of tables. See `p3-table-retention-proposal.md` for what could be removed; nothing is removed.
+- **Search version.** No file of the search, the detrending, the cotrending, the readers or the fetch differs from `bd55f79`, the code of campaigns 7 to 11 (`git diff bd55f79 -- src configs`: `configs/exploratory.toml`, the second-look module, the raw-cache eviction and one printed line). `configs/exploratory.toml` enters the configuration hash, so the hash recorded with campaigns 12 to 20 differs from that of 7 to 11 although the search reads nothing of what changed.
 ## Queue rules (`configs/exploratory.toml [queue]`, `scripts/p3_campaign_chain.sh`)
 
 - One chain, one lock and one watcher per campaign; campaign N starts when campaign N-1's chain has ended (done or failed with its last line written) and its watcher has written the reports.

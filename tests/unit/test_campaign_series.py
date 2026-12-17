@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from types import ModuleType
 
@@ -156,12 +157,21 @@ def test_the_status_is_one_line_for_each_campaign(tmp_path: Path) -> None:
     status = _run(tmp_path, scripts / "p3_campaign_status.sh")
     assert status.returncode == 0, status.stdout + status.stderr
     lines = status.stdout.splitlines()
-    assert len(lines) == 4  # the time and the disk, then the three campaigns of the series
+    # The time and the disk, the three campaigns of the series, the data directory.
+    assert len(lines) == 5
     assert lines[1].startswith(f"campaign-{FIRST} FAILED at synthetic step")
     assert lines[2].startswith(f"campaign-{SECOND} FINISHED")
     assert lines[3].startswith("campaign-983 FINISHED")
     one = _run(tmp_path, scripts / "p3_campaign_status.sh", "984")
     assert one.stdout.splitlines()[1].split() == ["campaign-984", "not", "begun"]
+    # The sizes: of the data directory in the first line, of each campaign in its own.
+    assert all("size: tables" in line and "reports" in line for line in lines[1:4])
+    assert lines[4].startswith("data directory")
+    assert "raw cache" in lines[4]
+    some = _run(tmp_path, scripts / "p3_campaign_status.sh", GOLGE_STATUS_SIZES="campaigns")
+    assert len(some.stdout.splitlines()) == 4
+    bare = _run(tmp_path, scripts / "p3_campaign_status.sh", GOLGE_STATUS_SIZES="0")
+    assert "GiB" not in bare.stdout
 
 
 def _cell() -> ModuleType:
@@ -187,11 +197,73 @@ def test_the_answer_at_the_prompt_may_be_numbers_and_ranges() -> None:
             cell.parse(bad)
 
 
-def test_the_list_offered_is_the_series_of_the_configuration(
-    monkeypatch: pytest.MonkeyPatch,
+@needs_bash
+def test_the_list_offered_is_the_next_batch_of_unfinished_campaigns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    scripts = _code(tmp_path)
+    configs = tmp_path / "code" / "configs"
+    configs.mkdir()
+    (configs / "exploratory.toml").write_text(
+        f"[queue]\nseries = [{FIRST}, {SECOND}, 983, 984]\nbatch = 2\n", encoding="utf-8"
+    )
     cell = _cell()
+    monkeypatch.setattr(cell, "CODE", tmp_path / "code")
+    monkeypatch.setattr(cell, "SHELL", BASH)
+    monkeypatch.setenv("GOLGE_DATA_DIR", (tmp_path / "data").as_posix())
+    monkeypatch.setenv("GOLGE_ENV_FILE", (tmp_path / "no-such-file").as_posix())
     monkeypatch.delenv("GOLGE_RUN_CAMPAIGNS", raising=False)
-    assert cell.parse(cell.offered()) == [7, 8, 9, 10, 11]
+    assert cell.offered() == f"{FIRST} {SECOND}"
+    # The second campaign of the queue finishes, the first fails: the queue stands at the first.
+    (tmp_path / "data" / "runs" / f"fail_{FIRST}").write_text("x", encoding="utf-8")
+    ran = _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, SECOND)
+    assert cell.offered() == f"{FIRST} 983", ran.stdout + ran.stderr
+    (tmp_path / "data" / "runs" / f"fail_{FIRST}").unlink()
+    _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, "983", "984")
+    assert cell.offered() == ""
     monkeypatch.setenv("GOLGE_RUN_CAMPAIGNS", "4 5")
     assert cell.offered() == "4 5"
+
+
+def test_the_queue_of_the_configuration_is_offered_in_batches() -> None:
+    with (REPO / "configs" / "exploratory.toml").open("rb") as handle:
+        queue = tomllib.load(handle)["queue"]
+    assert queue["batch"] == 5
+    assert queue["series"] == sorted(queue["series"])
+
+
+SECOND_LOOK = """
+import os, pathlib, sys
+name = sys.argv[1]
+out = pathlib.Path(os.environ["GOLGE_DATA_DIR"]) / "previews" / f"{name}@{os.environ['GOLGE_PREVIEW_TAG']}" / "second_look"
+out.mkdir(parents=True)
+(out / "second_look.json").write_text("{}")
+print(f"{name}: second look written to {out}: synthetic")
+"""
+
+
+@needs_bash
+def test_the_second_look_follows_each_campaign_and_its_failure_stops_nothing(
+    tmp_path: Path,
+) -> None:
+    scripts = _code(tmp_path)
+    runs = tmp_path / "data" / "runs"
+    # No second-look script in this code: it fails, the series goes on and ends well.
+    first = _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, SECOND)
+    assert first.returncode == 0, first.stdout + first.stderr
+    log = _lines(runs / "p3_campaign_series.log")
+    assert (
+        sum("second look NOT WRITTEN" in line and "the series goes on" in line for line in log) == 2
+    )
+    assert "2 finished now, 0 finished earlier, 0 not finished" in log[-1]
+    # With the script, a later run writes what is missing, once.
+    (scripts / "p3_second_look.py").write_text(SECOND_LOOK, encoding="utf-8", newline="\n")
+    venv = Path(sys.prefix).as_posix()
+    again = _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, SECOND, GOLGE_VENV=venv)
+    assert again.returncode == 0, again.stdout + again.stderr
+    for number in (FIRST, SECOND):
+        written = tmp_path / "data" / "previews" / f"campaign-{number}@0000" / "second_look"
+        assert (written / "second_look.json").is_file()
+        assert f"campaign-{number}: second look written" in again.stdout
+    third = _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, SECOND, GOLGE_VENV=venv)
+    assert "second look" not in third.stdout

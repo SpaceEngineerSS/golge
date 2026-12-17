@@ -32,7 +32,18 @@ applied when the rule holds them:
   cadence. The states are read from the bases directory at the time of the
   ranking, not from the candidate table.
 
-Usage: python scripts/p3_campaign_requeue.py <fields.json> <out.json>
+The novelty test and the ring (2026-12-17, ``[field_rule] novelty_ring``):
+the candidate table tests the sectors of a field's centre, but
+``explore-select`` indexes every sector observed at the centre or at the
+points of the field's edge ring, and campaign 6 got Sector 42, which
+Hawthorn et al. (2024) used, from its ring. With a ring table (the sectors
+at the centre and on the ring, ``scripts/p3_campaign_ring_sectors.py``) a
+field whose ring holds a Hawthorn-used sector does not pass, and a field
+that is not in the ring table is not queued at all: it is listed as "ring
+not queried". The cost terms stay on the centre's count; the ring's real
+sector counts are reported beside them.
+
+Usage: python scripts/p3_campaign_requeue.py <fields.json> <out.json> [<rings.json>]
 """
 
 import json
@@ -95,6 +106,37 @@ def near_ecliptic(row: Mapping[str, Any], rule: Mapping[str, Any]) -> bool:
     return abs(float(row["ecl_lat_deg"])) < float(rule["min_abs_ecl_lat_deg"])
 
 
+def ring_of(row: Mapping[str, Any], rings: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Return the ring table's entry of a field (matched by its centre and radius), or None."""
+    want = (float(row["ra"]), float(row["dec"]), float(row["radius_deg"]))
+    for entry in rings.values():
+        if tuple(float(v) for v in entry["field"]) == want:
+            return dict(entry)
+    return None
+
+
+def ring_verdict(row: Mapping[str, Any], rings: Mapping[str, Any]) -> str:
+    """Return why a field fails the novelty test on its ring ("" when it passes)."""
+    entry = ring_of(row, rings)
+    if entry is None:
+        return "ring not queried"
+    used = [int(s) for s in entry["hawthorn_used"]]
+    return f"Hawthorn-used sectors on the ring: {used}" if used else ""
+
+
+def ring_cost(entry: Mapping[str, Any], rule: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a field's real QLP sectors (centre and ring) and those at 30 min."""
+    sectors = [int(s) for s in entry["indexed"]["QLP"]]
+    slow = [s for s in sectors if s <= int(rule["last_30min_sector"])]
+    return {
+        "sectors": sectors,
+        "n_sectors": len(sectors),
+        "at_30min": len(slow),
+        "share_30min": round(len(slow) / len(sectors), 3) if sectors else None,
+        "tess_spoc_sectors": [int(s) for s in entry["indexed"].get("TESS-SPOC", [])],
+    }
+
+
 def _apart(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
     first = SkyCoord(float(a["ra"]) * u.deg, float(a["dec"]) * u.deg)
     second = SkyCoord(float(b["ra"]) * u.deg, float(b["dec"]) * u.deg)
@@ -106,13 +148,15 @@ def requeue(
     rule: Mapping[str, Any],
     taken: Sequence[Mapping[str, Any]],
     states: Mapping[str, str] | None = None,
+    rings: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Return the new queue: the qualifying fields that pass the cost terms, in rank order.
 
     ``rows``: the candidate table (a row with a ``reason`` did not qualify);
     ``taken``: the fields of the campaigns already drawn (ra, dec, radius_deg);
     ``states``: the basis state of CCD-sectors by name, for the terms of
-    2026-12-12 (used when the rule holds them).
+    2026-12-12 (used when the rule holds them); ``rings``: the ring table,
+    for the novelty test on the ring (when given, a field must pass it).
     """
     kept = [dict(r) for r in rows if not r.get("reason") and passes(r, rule)]
     terms = "no_basis_share_30min" in rule
@@ -141,10 +185,17 @@ def requeue(
     )
     queue: list[dict[str, Any]] = []
     for row in kept:
+        if rings is not None and ring_verdict(row, rings):
+            continue
         if all(_apart(row, other) for other in [*taken, *queue]):
             sectors, keys, slow = cost(row, rule)
+            entry = ring_of(row, rings) if rings is not None else None
             queue.append(
-                {**row, "cost": {"sectors": sectors, "ccd_sectors": keys, "at_30min": slow}}
+                {
+                    **row,
+                    "cost": {"sectors": sectors, "ccd_sectors": keys, "at_30min": slow},
+                    **({"ring": ring_cost(entry, rule)} if entry is not None else {}),
+                }
             )
     return queue
 
@@ -166,11 +217,24 @@ def main() -> None:
             for a, b, c in r.get("qlp_ccd_sectors", [])
         }
     }
-    queue = requeue(table["fields"], rule, taken, states)
+    rings = (
+        json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
+        if len(sys.argv) > 3  # noqa: PLR2004 - the optional ring table
+        else None
+    )
+    queue = requeue(table["fields"], rule, taken, states, rings)
+    without = requeue(table["fields"], rule, taken, states) if rings is not None else queue
+    left_out = [
+        {"ra": q["ra"], "dec": q["dec"], "radius_deg": q["radius_deg"], "why": why}
+        for q in without
+        if rings is not None and (why := ring_verdict(q, rings))
+    ]
     out: dict[str, Any] = {
         "rule": dict(rule),
         "source": str(sys.argv[1]),
         "qualified_before_the_cost_terms": sum(1 for r in table["fields"] if not r.get("reason")),
+        "ring_table": str(sys.argv[3]) if rings is not None else None,
+        "left_out_by_the_ring_test": left_out,
         "queue": [
             {
                 "queue": place,
@@ -196,6 +260,7 @@ def main() -> None:
                 },
                 "tic_stars_in_radius": q["tic_stars_in_radius"],
                 "rank_2026_12_06": q["rank"],
+                **({"ring": q["ring"]} if "ring" in q else {}),
             }
             for place, q in enumerate(queue, start=1)
         ],
@@ -210,7 +275,15 @@ def main() -> None:
             f"ecl. lat. {row.get('ecl_lat_deg')}, no-basis share expected "
             f"{row.get('no_basis_share_expected')}, with basis expected "
             f"{row.get('sectors_with_basis_expected')}"
+            + (
+                f"; with the ring {row['ring']['n_sectors']} sectors {row['ring']['sectors']}, "
+                f"{row['ring']['at_30min']} at 30 min"
+                if "ring" in row
+                else ""
+            )
         )
+    for row in left_out:
+        print(f"left out ({row['ra']:.0f}, {row['dec']:+.0f}): {row['why']}")
 
 
 if __name__ == "__main__":

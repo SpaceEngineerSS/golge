@@ -98,3 +98,32 @@ def test_a_field_near_the_ecliptic_is_last_and_slow_sectors_count_less() -> None
     assert [q["ra"] for q in queue] == [40.0, 20.0, 0.0]
     assert queue[1]["no_basis_share_expected"] == round((2 * 0.75 + 4 * 0.21) / 6, 3)
     assert queue[2]["ecl_lat_below_minimum"]
+
+
+def test_a_field_with_a_hawthorn_sector_on_its_ring_or_without_a_ring_entry_is_not_queued() -> None:
+    requeue = _module()
+    rows = [_field(0.0, [40, 60]), _field(20.0, [43, 70]), _field(40.0, [41, 61])]
+
+    def ring(ra: float, sectors: list[int], used: list[int]) -> dict[str, Any]:
+        return {
+            "field": [ra, 0.0, 2.0],
+            "indexed": {"QLP": sectors, "TESS-SPOC": sectors},
+            "hawthorn_used": used,
+        }
+
+    rings = {
+        "clean": ring(0.0, [20, 40, 60], []),
+        "like campaign 6": ring(20.0, [42, 43, 70], [42]),  # clean at the centre, not on the ring
+    }
+    assert requeue.ring_verdict(rows[0], rings) == ""
+    assert requeue.ring_verdict(rows[1], rings) == "Hawthorn-used sectors on the ring: [42]"
+    assert requeue.ring_verdict(rows[2], rings) == "ring not queried"
+    queue = requeue.requeue(rows, RULE, [], None, rings)
+    assert [q["ra"] for q in queue] == [0.0]
+    # The cost terms stay on the centre; the ring's real counts are reported beside them.
+    assert queue[0]["cost"]["sectors"] == 2
+    assert queue[0]["ring"]["n_sectors"] == 3
+    assert queue[0]["ring"]["at_30min"] == 1
+    assert queue[0]["ring"]["share_30min"] == 0.333
+    # Without a ring table the ranking is the centre's, as before.
+    assert len(requeue.requeue(rows, RULE, [])) == 3
