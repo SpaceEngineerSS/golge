@@ -254,3 +254,23 @@ What this record shows about the limits of Part B:
 
 - The two events the adopted overshoot and brightening rules were written for in campaign 5 and campaign 6 are caught; the second event of TIC 10659994 misses the overshoot level by 0.03. The levels were fixed before the measurement and are not moved here.
 - Four of the six that remain show a background excursion of 5 or more (43.8, 5.4, 7.1; TIC 10659994 not reported). The background rule failed the level of A3 on all measured events while costing almost nothing among today's survivors (15 of 1,439 at 5, none of 46 at 30, B4). A rule judged on the survivors only would need a third pre-registration; it is still not made here.
+
+---
+
+## Part D. Campaigns 7 to 11 (operator's report of 2026-12-17)
+
+**Label: exploratory, validation incomplete.** Recorded from the operator's report. Campaigns 7 to 11 ran on TIKE as one series with code `bd55f79` (2,000 stars each, all five finished, 0 failed, 22 h 26 min), with the adopted rules in force from the start. **No file of them is on the development machine: nothing below was checked here.**
+
+| Campaign | Promoted TCEs | Survivors | The survivors, as read by the operator |
+|---|---|---|---|
+| 7 | 6,537 | 2 | TIC 198152175: spotted rotator, 2 to 4 % modulation in every sector, second product 39.4 sigma. TIC 207363651: level shift after a gap in sector 76 on a background ramp |
+| 8 | 2,222 | 0 | |
+| 9 | 1,236 | 0 | |
+| 10 | 27,081 | 0 | |
+| 11 | 23,333 | 1 | TIC 73243990: stellar variability in every sector, measured depth -0.29 ppt |
+
+Every survivor was read by eye; none is a transit. Campaign 7 matched 7 promoted TCEs to known-object tables, campaigns 8 and 11 none. About 20,000 stars have been searched in all; there is no candidate.
+
+**The same-time excess rule, kept up to date.** By the operator's reports it has removed nothing in campaigns 4 to 11: every TCE it is set on is set aside by another rule as well (Part C for campaigns 4 to 6; the operator's statement of 2026-12-17 for 7 to 11). On the injected events it is set on 29 of 2,597, none of them a survivor (B4). Its one expected effect remains campaign 2 (TIC 408813027, B6), not run with the rule in force. **Eight campaigns: no cost seen and no gain seen. Whether it stays adopted is the operator's decision, and that decision has not been made**; `[triage.same_time_excess] adopted = true` stands as committed in `3d8d536` and is not changed here.
+
+The lists "confirmed by the second product" hold 34, 13, 8 and 10 TCEs in campaigns 7, 9, 10 and 11 (campaign 8 not read). Most of them were removed by the edge rule and none was read one by one; `docs/reports/p3-second-look.md` is the pre-registered way to read them.

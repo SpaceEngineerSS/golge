@@ -624,3 +624,40 @@ min_expected = 12.8
 # Result (2026-12-12, Part B of the report): 52 of 2,597 (2.002 %), above the
 # share of 2 %. A flag, not a rule.
 adopted = false
+
+# A second look at what the triage removed (operator instruction of
+# 2026-12-17; pre-registration and measurement: docs/reports/p3-second-look.md).
+# A separate report (scripts/p3_second_look.py): it changes no survivor, no
+# triage rule and nothing in the search. The list holds the promoted single
+# and duo TCEs on stars that are neither set aside nor a known object, whose
+# only rules set are the edge rule and/or the same-time rules, and whose event
+# the star's second product confirms. The other levels of the selection are
+# the triage's own ([triage.depth], [triage.overshoot],
+# [triage.adjacent_brightening], [triage.repeating], [flags]) and are not
+# repeated here. All values below were written before the selection was
+# applied to any campaign or to the injected events.
+[second_look]
+# The second product covers the event and dims by at least this many times its
+# error. The report flag ([flags.cross_product_sign], 3) asks whether the
+# second product contradicts the event; this asks for a dimming it shows on its
+# own. With 1,200 to 38,000 promoted TCEs per campaign a 3-sigma dimming arises
+# by chance on 2 to 50 of them, at 5 on fewer than 0.02.
+min_second_product_sigma = 5.0
+# The column second_look_neighbours counts the other stars with a second-look
+# event in the same CCD-sector within this many days. 1.0: the two
+# moving-object events of campaign 6 lay 17 h apart on neighbouring stars, and
+# the ramps at orbit edges last about a day. A column, not a rule.
+neighbour_days = 1.0
+# Figures are drawn for the first max_figures TCEs of a campaign's list: what
+# can be read in one sitting (the lists "confirmed by the second product" of
+# campaigns 7 to 11 hold 8 to 34). The table holds every event; the report
+# says when the cap was hit.
+max_figures = 40
+# What would make the second look not worth reading, fixed before the
+# measurement: it holds less than min_recovered_share of the injected
+# planetary-size events that the triage removes (under a fifth of the quarter
+# removed adds under five points to the surviving share), or it lets through
+# more than max_events_per_2000_stars observed events on campaigns 1 and 2
+# together (a list longer than one sitting is not read).
+min_recovered_share = 0.20
+max_events_per_2000_stars = 40
