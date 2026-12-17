@@ -179,6 +179,65 @@ def test_eviction_keeps_files_in_use_and_files_without_a_manifest(tmp_path: Path
     assert budget.cache_bytes(data) == 200  # over budget: the rest is not evictable
 
 
+def _evicted_before(data: Path, budget_bytes: int, keep: list[Path]) -> list[Path]:
+    """Return what evict chose before 2026-12-17: every manifest entry read, then the choice."""
+    files = budget.raw_files(data)
+    total = sum(p.stat().st_size for p in files)
+    if total <= budget_bytes:
+        return []
+    kept = {p.resolve() for p in keep}
+    candidates = [p for p in files if p.resolve() not in kept and budget.refetchable(p)]
+    chosen: list[Path] = []
+    for path in candidates:
+        if total <= budget_bytes:
+            break
+        chosen.append(path.resolve())
+        total -= path.stat().st_size
+    return chosen
+
+
+@pytest.mark.parametrize("budget_bytes", [0, 900, 2500, 4000, 10**6])
+def test_eviction_deletes_the_same_files_as_before_and_reads_entries_only_as_needed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, budget_bytes: int
+) -> None:
+    data = tmp_path / "Cache"
+    rng = np.random.default_rng(20261217)
+    paths, keep = [], []
+    for i in range(40):
+        name = f"hlsp_qlp_tess_ffi_s0001-{i:016d}_tess_v01_llc.fits"
+        body = bytes([65 + i % 26]) * int(rng.integers(50, 200))
+        if i % 9 == 4:  # no manifest entry: never evicted
+            path = data / "cache" / "mast" / "qlp" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+        else:
+            path = _cache_file(data, name, body).path
+        paths.append(path)
+        if i % 11 == 3:
+            keep.append(path)
+    for i, path in enumerate(paths):
+        stamp = 1_000_000 + int(rng.integers(0, 12))  # many files share a modification time
+        os.utime(path, (stamp, stamp))
+        if i % 13 == 0:  # an entry whose size is not the file's: not re-fetchable
+            path.write_bytes(path.read_bytes() + b"x")
+            os.utime(path, (stamp, stamp))
+    expected = _evicted_before(data, budget_bytes, keep)
+    asked: list[Path] = []
+    real = budget.refetchable
+
+    def counted(path: Path) -> bool:
+        asked.append(path)
+        return real(path)
+
+    monkeypatch.setattr(budget, "refetchable", counted)
+    deleted = budget.evict(data, budget_bytes, keep=keep)
+    assert deleted == expected
+    assert all(not p.exists() for p in deleted)
+    assert all(p.exists() for p in keep)
+    if 0 < budget_bytes < 10**6:
+        assert len(asked) < len(paths)  # the entries of the newest files are not read
+
+
 def test_release_skips_a_file_whose_copy_differs(ccd: tuple[Path, list[FileProvenance]]) -> None:
     data, files = ccd
     _, table = compact.write_ccd_sector(KEY, files, data / "compact" / "qlp")

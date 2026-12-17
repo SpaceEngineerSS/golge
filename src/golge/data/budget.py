@@ -31,19 +31,27 @@ def evict(data: Path, budget_bytes: int, keep: Iterable[Path] = ()) -> list[Path
     Returns the deleted paths. Files in ``keep`` are never deleted; when the
     rest cannot bring the total under the budget, as many as possible are
     deleted and the caller sees the total still above it.
+
+    Each file is listed and its size read once, and a file's manifest entry
+    is read only when its turn comes, oldest first, until the total fits:
+    with the cache at its budget the fetch calls this after every batch, and
+    reading the entries of every file each time took longer than the batch
+    (docs/reports/p3-fetch-step-time.md).
     """
-    files = raw_files(data)
-    total = sum(p.stat().st_size for p in files)
+    sized = [(path, path.stat()) for path in (data / "cache" / "mast").rglob("*.fits")]
+    sized.sort(key=lambda item: item[1].st_mtime)
+    total = sum(stat.st_size for _, stat in sized)
     if total <= budget_bytes:
         return []
     kept = {p.resolve() for p in keep}
-    candidates = [p for p in files if p.resolve() not in kept and refetchable(p)]
     chosen: list[Path] = []
-    for path in candidates:
+    for path, stat in sized:
         if total <= budget_bytes:
             break
+        if (kept and path.resolve() in kept) or not refetchable(path):
+            continue
         chosen.append(path)
-        total -= path.stat().st_size
+        total -= stat.st_size
     deleted = []
     for path in check_paths([str(p) for p in chosen], data):
         path.unlink()

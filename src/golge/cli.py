@@ -3698,11 +3698,14 @@ def explore_fetch_command(
                 incomplete.append(r.tic_id)
                 for suffix in ("segments", "points"):
                     (out / f"tic{r.tic_id}_{suffix}.parquet").unlink(missing_ok=True)
+        began = time.perf_counter()
         evicted = evict(data_dir(), budget_bytes())
         typer.echo(
             f"batch of {len(results)}: {sum(r.segments for r in results)} segments, "
             f"{sum(bool(r.failures) for r in results)} stars incomplete, "
             f"{sum(r.fetch_s for r in results):.0f} s download, {len(evicted)} raw files evicted"
+            f" ({sum(r.normalise_s for r in results):.0f} s tables, "
+            f"{time.perf_counter() - began:.0f} s eviction)"
         )
 
     results = fetch_indexed_in_batches(
