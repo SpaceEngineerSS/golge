@@ -661,3 +661,9 @@ max_figures = 40
 # together (a list longer than one sitting is not read).
 min_recovered_share = 0.20
 max_events_per_2000_stars = 40
+# The gain is measured on the events of the triage recovery measurement
+# (<data>/triage_recovery/events.parquet). Their counts as reported in
+# docs/reports/p3-triage-recovery.md, Part B (B1, B2, B5), with the three
+# adopted rules in force: the measurement stops if the rule columns do not
+# reproduce them. A check, not a level.
+recovery_check = { events = 2597, survive = 1423, planet_sized = 1873, planet_sized_survive = 1423 }

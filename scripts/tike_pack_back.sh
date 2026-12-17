@@ -1,6 +1,7 @@
 #!/bin/bash
-# Pack the small files of campaigns 4 to 6 and of the platform-equivalence
-# check that the development machine does not have, into one archive in the
+# Pack the small files of campaigns 4 to 6, the second look of every campaign
+# and the files of the platform-equivalence check that the development
+# machine does not have, into one archive in the
 # home directory, for one download. Reads only; changes nothing in the data
 # directory. A file that does not exist is left out and named.
 #
@@ -20,6 +21,12 @@ cd "$data" || exit 1
     find previews -maxdepth 3 -path 'previews/campaign-[456]/triage/triage_tces.csv' 2> /dev/null
     find previews -maxdepth 3 -path 'previews/campaign-[456]/triage/triage.json' 2> /dev/null
     find previews -maxdepth 2 -path 'previews/campaign-[456]@*/triage' -type d 2> /dev/null
+    # The second look of every campaign (tables, summaries, figures) and the
+    # triage summaries of the campaigns of the series.
+    find previews -maxdepth 2 -path 'previews/campaign-*@*/second_look' -type d 2> /dev/null
+    find previews -maxdepth 3 -path 'previews/campaign-*/triage/triage.json' 2> /dev/null
+    find previews -maxdepth 3 -path 'previews/campaign-*/triage/triage.md' 2> /dev/null
+    find runs -maxdepth 1 -name 'p3_second_look.log' 2> /dev/null
     # The first platform comparison: its report and two tables of each star.
     find campaigns -maxdepth 2 -path 'campaigns/equivalence*/equivalence_report.*' 2> /dev/null
     find campaigns -maxdepth 4 -path 'campaigns/equivalence*/search/observed/tic*_detections.parquet' 2> /dev/null
