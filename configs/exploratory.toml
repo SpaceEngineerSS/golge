@@ -836,6 +836,41 @@ adopted = false
 # [triage.adjacent_brightening], [triage.repeating], [flags]) and are not
 # repeated here. All values below were written before the selection was
 # applied to any campaign or to the injected events.
+[eb_candidates]
+# Long-period eclipsing-binary candidates among the promoted TCEs that the
+# stellar-depth rule removed: a side report, never part of the triage
+# (pre-registered in docs/reports/p3-eb-candidates.md, Part A, before any
+# campaign's list was made; scripts/p3_eb_candidates.py).
+# The second product covers the event and dims by at least this many times
+# its error: the level of [second_look] min_second_product_sigma, for the
+# same reason (a 5-sigma dimming arises by chance on fewer than 0.02 of a
+# campaign's promoted TCEs).
+min_second_product_sigma = 5.0
+# The repeating rule allows a star at most 2 distinct event times. A
+# long-period binary can show a primary and a secondary eclipse, each in two
+# seasons: 4. More than that on one star is a shorter period or a variable.
+max_distinct_events = 4
+# A periodic TCE on the star with a period at or below this is a
+# short-period binary, out of the search's scope (P > 20 d,
+# docs/decisions/0001-scope.md). Also the line between "short" and "long"
+# known binaries in the validation.
+min_period_days = 20.0
+# Cross-match radius: two TESS pixels of 21 arcsec, as the first look's
+# novelty match (scripts/p3_campaign1_first_look.py MATCH_ARCSEC).
+match_arcsec = 42.0
+# VSX (AAVSO International Variable Star Index) through VizieR
+# (configs/endpoints.toml [vizier]). Eclipsing: the types VSX lists under
+# "1. ECLIPSING" on https://vsx.aavso.org/index.php?view=about.vartypes
+# (read 2026-12-18), main types, survey types and the eclipsing Wolf-Rayet
+# types; EP (planetary transits) and ELL (no eclipses) are not. A VSX type
+# counts when one of its components (split on "+" and "|", uncertainty ":"
+# removed) is in this list, or its part before "/" is.
+vsx_table = "B/vsx/vsx"
+vsx_eclipsing_types = ["E", "EA", "EB", "EW", "EC", "ED", "ESD", "E-DO", "WCO/E", "WWC/E"]
+# Figures for the first max_figures events of a campaign's list, as the
+# second look: what can be read in one sitting. The table holds every event.
+max_figures = 40
+
 [second_look]
 # The second product covers the event and dims by at least this many times its
 # error. The report flag ([flags.cross_product_sign], 3) asks whether the

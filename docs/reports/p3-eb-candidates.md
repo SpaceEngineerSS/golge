@@ -1,0 +1,70 @@
+# Long-period eclipsing-binary candidates from what the planet search already found
+
+**Label: exploratory, validation incomplete.** A side report. It changes nothing in the planet search, its triage, its survivors or any threshold, and it searches nothing. It reads the triage tables, the light curves and the known-object tables that already exist. Nothing here is called confirmed: **an event on the list is a candidate long-period eclipsing binary until someone checks it.**
+
+## Part A. Pre-registration (2026-12-18, written before any list was made)
+
+### A1. Why
+
+The triage removes a promoted TCE as "stellar depth" when its depth and the star's TIC radius imply a companion larger than 2 Jupiter radii (`[triage.depth] max_radius_rjup`). Such a companion is a star, so the event is most likely an eclipse. Single eclipses and cross-year pairs of eclipses on FFI-only stars belong to long-period binaries (P > 20 d), and those are under-represented in eclipsing-binary catalogues, which are built mostly from periodic signals in 2-minute data. This report lists them by a rule fixed beforehand, marks each as known or not known, and measures how many known eclipsing binaries among the searched stars the rule recovers.
+
+What was known when this was written, so that the reader can weigh it: the rule levels of the triage and of the second look, the triage's column definitions (`scripts/p3_campaign_triage.py`), and the aggregate counts in earlier reports (the triage recovery report, the second look). **No campaign's triage table was filtered by the selection below, no known-binary list of a campaign was made, and the stellar-depth TCEs of no campaign were looked at for this report.**
+
+### A2. The selection
+
+A promoted TCE is a **candidate long-period eclipsing binary** when **all** of the following hold. Every quantity is a column of the campaign's triage table; nothing is measured again.
+
+| # | Condition | Level | Why |
+|---|---|---|---|
+| 1 | A single event or a duo | | Periodic TCEs are not long-period by the search's own definition |
+| 2 | The stellar-depth rule is set: the companion is larger than **2 Jupiter radii** | `[triage.depth] max_radius_rjup` = 2.0, unchanged | "Depth too large for a planet" in the triage's own measure. A star without a TIC radius is not judged by that rule, so it cannot be on the list; the report counts such TCEs |
+| 3 | The star is not set aside | `[review] max_promoted_tces` = 20, unchanged | A star with more than 20 promoted TCEs is a variable of another kind or a bad light curve |
+| 4 | The second product covers the event and dims there by at least **5** times its error | `[eb_candidates] min_second_product_sigma` = 5.0 | As the second look: a 5-sigma dimming arises by chance on fewer than 0.02 of a campaign's promoted TCEs. A deep eclipse passes easily; an artefact of one pipeline's aperture does not |
+| 5 | Neither adopted artefact rule is set: no overshoot after the event, no brightening beside it | `[triage.overshoot]`, `[triage.adjacent_brightening]`, unchanged | Adopted within the level of the recovery measurement; they mark ramps and moving objects |
+| 6 | No other artefact rule is set: no bad flux, flux does not follow the background, the second product does not contradict the event | unchanged | The other rules in force that speak against a real dimming of the star |
+| 7 | **Repeating, within what a long-period binary allows:** the star's promoted TCEs hold at most **4** distinct event times, and the star has no periodic TCE with a period of **20 d** or less | `[eb_candidates] max_distinct_events` = 4, `min_period_days` = 20.0 | The triage's repeating rule allows 2 (a single or a duo). A long-period binary can show a primary and a secondary eclipse, each in two seasons. A periodic TCE at 20 d or less is a short-period binary, out of scope |
+| 8 | Neither the edge rule nor a same-time rule is set (the same-time rule, and the same-time excess rule with the levels of `[triage.same_time_excess]`) | unchanged | Edges and same-time clusters are where the artefacts of the image are; those events are the second look's subject |
+
+- **Known objects are not removed.** Unlike the second look, a TCE on a star that matches a known-object table stays on the list and is marked (A3). The validation (A5) needs the known binaries on the list.
+- **The distinct event times** are the triage's column `distinct_events_on_star` (the star's promoted TCEs, times further apart than the longest of their durations). In a table without that column they are recomputed from the table's own TCEs with the same function (`golge.campaign.explore.distinct_events`); the inputs are the same, so the count is the same.
+- **The period of a periodic TCE** is the table's `period_days`.
+- **Duos.** For condition 4, the smaller of the two events' dimmings counts where both are covered, as the triage table reports it.
+- **What 4 does not guard against:** QLP and TESS-SPOC are made from the same pixels. A nearby eclipsing binary that dilutes into the aperture dims both products. The candidate is then an eclipse *in the aperture*, not necessarily on the target star. The cross-match radius (A3) catches only the catalogued neighbours.
+
+### A3. Known or not known
+
+Each listed event's star is cross-matched, **by TIC number or within 42 arcsec** (`[eb_candidates] match_arcsec`; two TESS pixels, the first look's radius), with:
+
+- the tables already kept in `<data>/known/` with their recorded retrieval dates: ExoFOP TOIs, ExoFOP CTOIs, the NASA Exoplanet Archive (`pscomppars`, `TOI`), and `tess_ebs`;
+- **`tess_ebs` is the catalogue of Prša et al. (2022)**: "TESS Eclipsing Binary Stars. I. Short-cadence Observations of 4584 Eclipsing Binaries in Sectors 1–26", ApJS 258, 16 (verified against the Crossref record of DOI 10.3847/1538-4365/ac324a, 2026-12-18; MAST HLSP "TESS-EBs", Primary Investigator A. Prša, v1.0, released 2022-06-29). VizieR holds the same catalogue as J/ApJS/258/16 ("TESS Eclipsing Binary stars. I. Sectors 1-26"). **It is not added a second time.** It is built from 2-minute targets, and every searched star is FFI-only (never a 2-minute target), so it can match our stars **only by position**: a catalogued binary within 42 arcsec;
+- **VSX**, the AAVSO International Variable Star Index, VizieR B/vsx/vsx, read from the CfA mirror of VizieR in ASU tab-separated form (`configs/endpoints.toml [vizier] asu_tsv`; CDS reported degraded access in Strasbourg). One cone of the field's radius plus 0.1 deg per campaign, kept with its retrieval date under the report's directory. A VSX match counts as a **known eclipsing binary** when its type is one VSX lists as eclipsing (`[eb_candidates] vsx_eclipsing_types`: E, EA, EB, EW, EC, ED, ESD, E-DO, WCO/E, WWC/E; read from the VSX type list on 2026-12-18), and as a **known variable** otherwise.
+
+Each event is marked **known** (with the tables and the kind of match) or **not known**. "Not known" means not in these tables on the retrieval date; nothing more.
+
+### A4. The list, the table and the figures
+
+- Order: not known before known; then by companion radius, the largest first (the deepest eclipses first). No neighbour columns.
+- One figure per event in the layout of the survivor figures (every sector; each event in both products; the background) for the first **40** of the list (`[eb_candidates] max_figures`); the table holds every event and the summary says when the cap was hit.
+- Columns shown: TIC, kind, times, depth, duration, Tmag, TIC radius and effective temperature, companion radius, second-product sigma, distinct events on the star, periodic TCEs of the star and their periods, the known-object matches and their kind, and for a duo the separation of the two events.
+- Output: `<data>/previews/campaign-<N>@<commit>/eb_candidates/` (`eb_candidates.csv`, `known_binaries.csv`, `vsx_cone.csv`, `eb_candidates.json`, `eb_candidates.md`, `figures/`). A finished report there is never written over.
+
+### A5. Validation: the known eclipsing binaries among the searched stars
+
+Per campaign, the **known binaries** are the searched stars (those with a search summary) that lie within 42 arcsec of a `tess_ebs` entry or of a VSX star of an eclipsing type. Each is put in one class by the catalogue period: **at most 20 d**, **more than 20 d**, or **no period**. Then:
+
+- **Recovered:** at least one TCE of the star is on the list.
+- **Missed**, with the first reason that applies, in this order: no promoted TCE on the star; the star is set aside; only periodic TCEs; then, for the star's TCE that passes the most conditions of A2 in their written order, the first condition it fails.
+
+Reported per campaign and summed: the counts per class, the recovered share with its 95 % Clopper-Pearson interval, and the reasons for the missed ones.
+
+- **What is expected before looking**, so that the result is read against it: binaries of 20 d or less are found by the periodic search or repeat, so they should be missed by condition 1 or 7. That is the selection working as designed, not a loss. The share that matters is that of the binaries **longer than 20 d and without a period**. It is limited by the data: an eclipse must fall in an observed sector to be found at all, and the cadence of a long-period binary's eclipses is not known for most VSX entries. **No level is set for "good enough"**: the report states the numbers and what limits them.
+- **The binaries on the list that were not known** cannot be validated here; they stay candidates.
+
+### A6. What this cannot show
+
+- The stellar-depth rule uses the TIC radius with no limb darkening, no dilution and a full eclipse (a lower limit of the companion's size). A giant star with a wrong TIC radius, or a planet transit diluted the other way, can fall on either side of 2 Jupiter radii. A companion between 1 and 2 Jupiter radii (a brown dwarf or a low-mass star) is not on the list.
+- The light curves are from FFIs with 200 s to 30 min cadence; ingress and egress shapes are not measured, and nothing here separates a grazing eclipse from a deep transit.
+- A blended binary within the aperture (A2, condition 4) is not separated from the target. A dossier would need pixel-level centroids, which this report does not compute.
+- Campaigns 1 and 2 are read on this machine. Campaigns 4 to 14 and later exist only on TIKE: their lists are written there and nothing of them is checked here.
+
+---

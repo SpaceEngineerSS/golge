@@ -79,6 +79,11 @@ checked = "2026-11-15"
 # The official VizieR mirror at CfA, listed on its own mirrors page (served by
 # CDS's VizieR software); used while CDS refused connections on 2026-11-15.
 # ASU tab-separated output.
+# Checked again on 2026-12-18: CDS's own fallback page
+# (https://vizier.cds.unistra.fr/, "Last updated November 09, 2026") reports
+# a security incident with degraded access in Strasbourg and names this mirror;
+# the Strasbourg query paths answered 404 and the TAP host did not answer,
+# while this mirror served B/vsx (version 2026-10-18) and J/ApJS/258/16.
 asu_tsv = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"
 
 # Official per-sector bulk download scripts of the QLP light curves, linked
