@@ -182,6 +182,23 @@ The three events of campaign 2, from their columns and figures (this is not the 
 - `configs/exploratory.toml` enters the configuration hash; the new `[second_look]` table changes the hash of later runs although the search does not read it (as every change of that file does; `p3-linux-port.md`, section 7).
 - Nothing of this code was run on Linux.
 
+### B7. Campaigns 12 to 14 (operator's report and reading, 2026-12-18)
+
+**Label: exploratory, validation incomplete.** Recorded from the operator's report of the batch 12 to 16, run on TIKE with code `fd40e0f`, the first series whose second look is written after each campaign's triage. **No file of it is on the development machine: nothing below was checked here.** Campaigns 15 and 16 did not finish (the fetch of 15 and the selection of 16 failed; see `p3-campaign-queue-fields.md`).
+
+| Campaign | 12 | 13 | 14 |
+|---|---|---|---|
+| run time | 2 h 39 min | 2 h 12 min | 1 h 56 min |
+| stars | | | 1,667 |
+| survivors of the triage | 0 | 0 | 0 |
+| events on the second-look list | 0 | 1 | 1 |
+
+- Campaign 14 drew 1,667 stars, below the 2,000 of the target; the field table expected about 2,260 eligible (an expectation at campaign 2's eligible share, not a count).
+- Campaign 13, TIC 241177057, BTJD 2581.04: a background excursion of 341.4 sigma, of the kind of the five in Part C.
+- Campaign 14, TIC 393675255, BTJD 3520.26, s81-1-2: the flux is low after the mid-sector gap and recovers over about 40 h, a ramp at an orbit start. Its figure was read.
+
+**The operator's reading: neither event is a transit.** Three more campaigns with no candidate.
+
 ---
 
 ## Part C. The second look on campaigns 4 to 11 (operator's report and reading, 2026-12-17)
