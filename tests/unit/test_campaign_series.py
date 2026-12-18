@@ -267,3 +267,41 @@ def test_the_second_look_follows_each_campaign_and_its_failure_stops_nothing(
         assert f"campaign-{number}: second look written" in again.stdout
     third = _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, SECOND, GOLGE_VENV=venv)
     assert "second look" not in third.stdout
+
+
+EB_CANDIDATES = """
+import os, pathlib, sys
+name = sys.argv[1]
+out = pathlib.Path(os.environ["GOLGE_DATA_DIR"]) / "previews" / f"{name}@{os.environ['GOLGE_PREVIEW_TAG']}" / "eb_candidates"
+out.mkdir(parents=True)
+(out / "eb_candidates.json").write_text("{}")
+print(f"{name}: eclipsing-binary candidates written to {out}: synthetic")
+"""
+
+
+@needs_bash
+def test_the_eb_candidates_follow_the_second_look_and_their_failure_stops_nothing(
+    tmp_path: Path,
+) -> None:
+    scripts = _code(tmp_path)
+    runs = tmp_path / "data" / "runs"
+    venv = Path(sys.prefix).as_posix()
+    (scripts / "p3_second_look.py").write_text(SECOND_LOOK, encoding="utf-8", newline="\n")
+    # No candidates script in this code: it fails after each second look, the series ends well.
+    first = _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, SECOND, GOLGE_VENV=venv)
+    assert first.returncode == 0, first.stdout + first.stderr
+    log = _lines(runs / "p3_campaign_series.log")
+    failed = [i for i, line in enumerate(log) if "eclipsing-binary candidates NOT WRITTEN" in line]
+    looks = [i for i, line in enumerate(log) if "second look written" in line]
+    assert len(failed) == 2
+    assert all(look < fail for look, fail in zip(looks, failed, strict=True))
+    assert "2 finished now, 0 finished earlier, 0 not finished" in log[-1]
+    (scripts / "p3_eb_candidates.py").write_text(EB_CANDIDATES, encoding="utf-8", newline="\n")
+    again = _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, SECOND, GOLGE_VENV=venv)
+    assert again.returncode == 0, again.stdout + again.stderr
+    for number in (FIRST, SECOND):
+        written = tmp_path / "data" / "previews" / f"campaign-{number}@0000" / "eb_candidates"
+        assert (written / "eb_candidates.json").is_file()
+        assert f"campaign-{number}: eclipsing-binary candidates written" in again.stdout
+    third = _run(tmp_path, scripts / "p3_campaign_series.sh", FIRST, SECOND, GOLGE_VENV=venv)
+    assert "eclipsing-binary candidates" not in third.stdout

@@ -20,8 +20,10 @@
 # runners, and one line of this script before and after each campaign.
 #
 #   - After a campaign's triage its second look is written
-#     (scripts/p3_second_look.py; docs/reports/p3-second-look.md). A failure
-#     there is written into the series log and stops nothing.
+#     (scripts/p3_second_look.py; docs/reports/p3-second-look.md), then its
+#     eclipsing-binary candidates (scripts/p3_eb_candidates.py;
+#     docs/reports/p3-eb-candidates.md). A failure there is written into the
+#     series log and stops nothing.
 #
 # usage: bash scripts/p3_campaign_series.sh <N> [<N>...]     (also "7-11")
 #        bash scripts/p3_campaign_series.sh --unfinished <N> [<N>...]
@@ -110,6 +112,30 @@ second_look() {
     fi
 }
 
+# eb_candidates <N>: write the campaign's eclipsing-binary candidates
+# (scripts/p3_eb_candidates.py; docs/reports/p3-eb-candidates.md) unless they
+# are written (under any code version), after its second look. Its own
+# failure is logged and nothing else.
+eb_candidates() {
+    local number=$1 out rc
+    if ls "$data/previews/campaign-$number"@*/eb_candidates/eb_candidates.json > /dev/null 2>&1; then
+        return 0
+    fi
+    out=$(
+        export GOLGE_DATA_DIR GOLGE_PREVIEW_TAG="$commit" PYTHONPATH
+        GOLGE_DATA_DIR=$(golge_native "$data")
+        PYTHONPATH=$(golge_native "$repo/src")
+        export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+        cd "$repo" && "$(golge_python "${GOLGE_VENV:-$repo/.venv}")" scripts/p3_eb_candidates.py "campaign-$number" 2>&1
+    )
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+        say "$(echo "$out" | tail -n 1 | cut -c1-300)"
+    else
+        say "campaign-$number: eclipsing-binary candidates NOT WRITTEN (exit $rc): $(echo "$out" | tail -n 1 | cut -c1-200); the series goes on (later: bash scripts/p3_eb_candidates.sh $number)"
+    fi
+}
+
 child=""
 stop() {
     if [ -n "$child" ]; then
@@ -128,6 +154,7 @@ for number in $list; do
         say "campaign-$number: finished earlier, skipped"
         skipped=$((skipped + 1))
         second_look "$number"
+        eb_candidates "$number"
         continue
     fi
     say "campaign-$number: starting"
@@ -140,6 +167,7 @@ for number in $list; do
         say "campaign-$number: finished (searched, reports written)"
         ok=$((ok + 1))
         second_look "$number"
+        eb_candidates "$number"
     else
         watch_last=$(grep -a -E '^[^ ]+ ### WATCH ' "$runs/p3_campaign${number}_watch.log" 2> /dev/null | tail -n 1 | cut -d' ' -f2- | cut -c1-120)
         say "campaign-$number: NOT FINISHED (runner exit $rc; chain: $(last_chain "$number"); watcher: ${watch_last:-not run}); going on with the next"

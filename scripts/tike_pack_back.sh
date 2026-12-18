@@ -27,6 +27,9 @@ cd "$data" || exit 1
     find previews -maxdepth 3 -path 'previews/campaign-*/triage/triage.json' 2> /dev/null
     find previews -maxdepth 3 -path 'previews/campaign-*/triage/triage.md' 2> /dev/null
     find runs -maxdepth 1 -name 'p3_second_look.log' 2> /dev/null
+    # The eclipsing-binary candidates of every campaign (tables, VSX cone, figures).
+    find previews -maxdepth 2 -path 'previews/campaign-*@*/eb_candidates' -type d 2> /dev/null
+    find runs -maxdepth 1 -name 'p3_eb_candidates.log' 2> /dev/null
     # What each fetch step spent on downloads and on writing tables.
     find campaigns -maxdepth 2 -path 'campaigns/campaign-*/fetch_log.parquet' 2> /dev/null
     # The first platform comparison: its report and two tables of each star.
