@@ -68,3 +68,58 @@ Reported per campaign and summed: the counts per class, the recovered share with
 - Campaigns 1 and 2 are read on this machine. Campaigns 4 to 14 and later exist only on TIKE: their lists are written there and nothing of them is checked here.
 
 ---
+
+## Part B. Campaigns 1 and 2 (2026-12-18)
+
+**Label: exploratory, validation incomplete.** Run on the development machine with `bash scripts/p3_eb_candidates.sh 1 2` (code `0f605e4`; about 10 s per campaign). Part A was committed as `cabed93` before the script existed and before any campaign table was read for this report. The code was committed as `2cfa405`. Its first run stopped on a column clash in the output table, fixed in `0f605e4`, which leaves the selection unchanged. The outputs of the failed and of one uncommitted run were removed; the reports are under `<data>/previews/campaign-{1,2}@0f605e4/eb_candidates/`. VSX was read on 2026-12-18 from the CfA mirror (2,378 rows in the cone of campaign 1, 142 of an eclipsing type; 1,719 and 337 for campaign 2).
+
+### B1. The selection
+
+| Condition, in order | campaign 1: pass / left | campaign 2: pass / left |
+|---|---|---|
+| a single event or a duo | 2,669 / 2,669 | 7,487 / 7,487 |
+| the stellar-depth rule is set | 2,661 / 2,655 | 7,327 / 7,311 |
+| the star is not set aside | 55 / 37 | 230 / 97 |
+| the second product confirms the event (5 sigma) | 2,363 / 23 | 1,742 / 3 |
+| no adopted artefact rule | 2,672 / 23 | 7,471 / 3 |
+| no other artefact rule | 2,030 / 23 | 2,713 / 3 |
+| repeating within a long-period binary | 19 / **1** | 161 / 3 |
+| neither the edge rule nor a same-time rule | 2,200 / **1** | 5,874 / **3** |
+
+- Almost every promoted TCE is on a set-aside star, and almost all of those are deep (2,655 of 2,669 in campaign 1): the stars with more than 20 promoted TCEs are variables whose dips imply a stellar companion. **Condition 3 does most of the work; condition 7 does the rest in campaign 1** (22 of 23 TCEs on stars with more than 4 distinct events or a periodic TCE of 20 d or less).
+- 53 promoted TCEs of campaign 2 have no TIC radius and cannot be judged by the stellar-depth rule; none of campaign 1.
+
+### B2. The list: two stars, neither known
+
+| Campaign | TIC | Events (BTJD) | Depth | Duration | Tmag | R★ (R☉), Teff (K) | Companion ≥ (R_Jup) | Second product (sigma) | Known |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 166832381 | 1433.10 (Sector 4) | 46.6 ppt | 6.0 h | 12.97 | 1.13, 6038 | 2.4 | 90 | not known |
+| 2 | 386881917 | 3279.60 and 3279.66 (Sector 72; one eclipse found twice), 2556.17 (Sector 46) | 143 ppt, 49 ppt; 58 ppt | 2.4 h, 2.0 h; 14.6 h | 10.06 | 2.66, 7086 | 9.8, 5.8; 6.3 | 717, 183; 27 | not known |
+
+"Not known" means: no match by TIC or within 42 arcsec in ExoFOP TOIs and CTOIs, the NASA Exoplanet Archive (`pscomppars`, `TOI`), `tess_ebs` or VSX on the retrieval dates in the reports' JSON files.
+
+**What the figures show, as read on 2026-12-18. This is a reading, not a check; both stay candidates.**
+
+- **TIC 166832381:** one symmetric dip of about 60 ppt and 6 h, the same in both products, with the background rising by about 0.7 % across it; Sector 31 holds nothing. The implied companion of at least 2.4 Jupiter radii is just above the line, so a grazing eclipse by a low-mass star and a large companion that only just exceeds the limit are both open. Campaign 1's sectors are all among those Hawthorn et al. (2024) used, so this star offers no new baseline.
+- **TIC 386881917:** deep, flat-bottomed-looking eclipses in Sectors 46 (about 20 %) and 72 (about 20 %; the data start inside the eclipse, so its ingress is not seen) and a third, about 10 %, near BTJD 3249.5 in Sector 71 that is **not** on the list (a TCE of that event, if promoted, was removed by another rule; not examined). 3279.6 − 3249.5 ≈ 30 d and 3279.6 − 2556.2 = 723.4 d ≈ 24 × 30.1 d, so a period near 30 d (or a fraction of it, if secondary eclipses are unseen) fits the three times. **That is arithmetic on three times, not a fit.** If it holds, this is a long-period eclipsing binary that no catalogue used here lists.
+
+### B3. Validation on campaigns 1 and 2
+
+| | campaign 1 | campaign 2 |
+|---|---|---|
+| searched stars within 42 arcsec of a known eclipsing binary | 10 (all VSX) | 21 (all VSX) |
+| catalogue period at most 20 d | 10 (0.29 to 4.63 d) | 21 (0.24 to 5.35 d) |
+| more than 20 d, or no period | **0** | **0** |
+| recovered | 0 | 0 |
+| missed: no promoted TCE on the star | 8 | 14 |
+| missed: set aside | 2 | 5 |
+| missed: only periodic TCEs | 0 | 1 |
+| missed: the second product does not confirm (best TCE) | 0 | 1 |
+
+- **Every known binary among the 4,000 searched stars has a period under 6 d, and the selection misses all 31, as A5 expected.** Most have no promoted TCE: the search looks for P > 20 d and its detrending window removes much of a short-period signal. The others are set aside as variables.
+- **The recovery of long-period binaries cannot be measured on these two campaigns: there is no known one in them.** No `tess_ebs` entry lies within 42 arcsec of any searched star, as expected for a catalogue of 2-minute targets.
+- The campaigns on TIKE (4 to 14 and later) give about 25,000 more searched stars. Their reports will say whether any known binary longer than 20 d is among them.
+
+### B4. On TIKE
+
+`bash ~/golge-port/scripts/p3_eb_candidates.sh 4-14` writes the reports of campaigns 4 to 14 (minutes per campaign; one VizieR query per field; figures capped at 40 per campaign). Its last line says that it has finished and that nothing is running. In a series the report is written after each campaign's second look (`scripts/p3_campaign_series.sh`); a failure there is logged and stops nothing. `scripts/tike_pack_back.sh` takes the `eb_candidates` folders.
