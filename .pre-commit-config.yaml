@@ -5,6 +5,12 @@
 repos:
   - repo: local
     hooks:
+      # Data, caches, kits, archives, secrets and large files never enter a
+      # commit (CONVENTIONS.md); see the script for the rules.
+      - id: repository-files
+        name: no data, caches, kits or secrets
+        entry: uv run --no-sync python scripts/check_repository_files.py
+        language: system
       - id: ruff-check
         name: ruff check
         entry: uv run --no-sync ruff check --fix

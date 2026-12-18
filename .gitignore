@@ -29,6 +29,26 @@ htmlcov/
 *.duckdb.wal
 !tests/fixtures/**
 
+# Kits, archives and run outputs made for other machines (tike-kit/), and
+# secrets; scripts/check_repository_files.py refuses them in every commit.
+tike-kit/
+golge-code*.tar.gz
+golge-data*.tar.gz
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+*.npy
+*.feather
+*.pkl
+*.pickle
+.cache/
+.env
+*.env
+*.pem
+*.key
+
 # Web atlas build outputs
 web/node_modules/
 web/build/

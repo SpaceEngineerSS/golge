@@ -188,3 +188,10 @@ tic_cone_tile_deg = 0.4
 # for run time") and reported. Operational: outside the search hash, so the
 # finished jobs of the other stars stand.
 drop_for_run_time = [35911383]
+
+[repository]
+# Largest file the commit hook accepts (scripts/check_repository_files.py).
+# The largest tracked file is uv.lock at 0.35 MB (2026-12-18); GitHub
+# refuses files over 100 MB and warns over 50 MB. 2 MB leaves room for
+# lockfiles and figures and stops a data product or a kit. Operational only.
+max_file_bytes = 2000000
