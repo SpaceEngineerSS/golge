@@ -13,7 +13,6 @@ from golge.catalog.tic import tic_from_config
 from golge.config import load_config, search_config_hash
 from golge.data.tglc_bulk import check_script_order, find_url, script_url
 from golge.data.tglc_lists import content_length, http_range_reader
-from golge.net import RetryPolicy
 from golge.search.veto import intervals_for
 
 _LOG = logging.getLogger(__name__)
@@ -59,7 +58,7 @@ def tglc_bulk_urls(selected: pd.DataFrame, lists: pd.DataFrame) -> dict[int, lis
     with the camera and CCD that TESScut reports for that sector.
     """
     http = load_config("runtime")["http"]
-    read = http_range_reader(float(http["timeout_s"]), RetryPolicy.from_config(http))
+    read = http_range_reader(float(http["timeout_s"]))
     listed = lists[lists["listed"]]
     ccds = {
         int(tic): [tuple(int(v) for v in entry) for entry in entries]

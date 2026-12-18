@@ -1,6 +1,7 @@
 """AWS-first light-curve downloads and header CCD lookups, on synthetic files built here."""
 
 import hashlib
+import io
 import json
 from collections.abc import Mapping
 from pathlib import Path
@@ -18,7 +19,18 @@ from golge.net import EndpointError
 
 URI = "mast:HLSP/qlp/s0061/0000/0000/0068/4096/hlsp_qlp_tess_ffi_s0061-0000000000684096_tess_v01_llc.fits"
 NAME = URI.rsplit("/", 1)[-1]
-BODY = b"synthetic light curve bytes"
+
+
+def _synthetic_fits() -> bytes:
+    # A whole FITS file: the cache refuses a .fits body shorter than its headers declare.
+    hdu = fits.PrimaryHDU(data=np.zeros(4, dtype=np.int16))
+    hdu.header["COMMENT"] = "synthetic test file"
+    buffer = io.BytesIO()
+    hdu.writeto(buffer)
+    return buffer.getvalue()
+
+
+BODY = _synthetic_fits()
 
 
 def _listing(key: str, etag: str) -> bytes:

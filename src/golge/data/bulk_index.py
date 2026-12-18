@@ -29,7 +29,7 @@ import pyarrow.parquet as pq
 
 from golge.config import load_config
 from golge.data.tglc_lists import RangeReader, content_length, http_range_reader
-from golge.net import RetryPolicy, get
+from golge.net import get, network_backoff
 from golge.paths import data_dir
 
 _LOG = logging.getLogger(__name__)
@@ -130,7 +130,7 @@ def page_links(product: str) -> dict[int, str]:
     table = load_config("endpoints")[TABLES[product]]
     http = load_config("runtime")["http"]
     html = get(
-        str(table["doc"]), timeout_s=float(http["timeout_s"]), retry=RetryPolicy.from_config(http)
+        str(table["doc"]), timeout_s=float(http["timeout_s"]), backoff=network_backoff()
     ).decode("utf-8", errors="replace")
     links = script_links(html, str(table["script_name"]))
     if not links:
@@ -159,6 +159,8 @@ def build_index(product: str, sector: int, url: str) -> dict[str, object]:
 
     A sector whose index exists is left as it is (its record is returned).
     The script itself is not kept: the record holds its URL, size and sha256.
+    The size request and every byte range retry transient failures with the
+    configured backoff (``golge.net.network_backoff``), logged.
     """
     path = index_path(product, sector)
     sidecar = path.with_suffix(".json")
@@ -172,7 +174,7 @@ def build_index(product: str, sector: int, url: str) -> dict[str, object]:
     download_ranges(
         url,
         script,
-        read=http_range_reader(timeout, RetryPolicy.from_config(http)),
+        read=http_range_reader(timeout, network_backoff()),
         size=size,
         parts=int(load_config("runtime")["download"]["script_connections"]),
     )

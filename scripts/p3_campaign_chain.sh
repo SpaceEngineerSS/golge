@@ -130,6 +130,10 @@ if not status.is_file():
 states = pd.read_parquet(status)
 selection = pd.read_parquet(root / 'selection.parquet')
 wanted = {int(t) for t in selection.loc[selection['selected'], 'tic_id']}
+# Stars whose files stayed short or unreadable (explore-fetch) are out.
+failed = root / 'fetch_failed.parquet'
+if failed.is_file():
+    wanted -= {int(t) for t in pd.read_parquet(failed)['tic_id']}
 if {int(t) for t in states['tic_id']} != wanted:
     sys.exit(1)
 done = all((root / 'search' / 'observed' / f'tic{t}_summary.json').is_file() for t in wanted)

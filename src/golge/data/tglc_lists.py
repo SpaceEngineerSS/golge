@@ -17,7 +17,7 @@ from collections.abc import Callable
 import requests
 
 from golge.config import load_config
-from golge.net import EndpointError, RetryPolicy, get
+from golge.net import Backoff, EndpointError, get, network_backoff, retry_transient
 
 _LOG = logging.getLogger(__name__)
 
@@ -33,29 +33,47 @@ def target_list_url(sector: int) -> str:
     return str(load_config("endpoints")["tglc"]["target_list"]).format(sector=sector)
 
 
-def content_length(url: str, timeout_s: float) -> int:
-    """Return the size in bytes of a remote file, from a HEAD request.
-
-    Raises
-    ------
-    EndpointError
-        If the request fails or the server gives no length.
-    """
+def _head_length(url: str, timeout_s: float) -> int:
     try:
         response = requests.head(url, timeout=timeout_s, allow_redirects=True)
     except requests.RequestException as exc:
         raise EndpointError(url, None, str(exc)) from exc
-    if not response.ok or "Content-Length" not in response.headers:
+    if not response.ok:
+        raise EndpointError(url, response.status_code, response.reason or "error")
+    if "Content-Length" not in response.headers:
         raise EndpointError(url, response.status_code, "no Content-Length")
     return int(response.headers["Content-Length"])
 
 
-def http_range_reader(timeout_s: float, retry: RetryPolicy) -> RangeReader:
-    """Return a function that reads bytes ``[start, end)`` of a URL."""
+def content_length(url: str, timeout_s: float, backoff: Backoff | None = None) -> int:
+    """Return the size in bytes of a remote file, from a HEAD request.
+
+    Transient failures (HTTP 429 and 5xx, dropped connections, timeouts) are
+    retried with ``backoff``, by default the configured one
+    (``golge.net.network_backoff``); each retry is logged. Campaign 16's
+    selection stopped on one HTTP 503 to this request (2026-12-18).
+
+    Raises
+    ------
+    EndpointError
+        If the request fails for good or the server gives no length.
+    """
+    return retry_transient(
+        lambda: _head_length(url, timeout_s), backoff or network_backoff(), f"HEAD {url}"
+    )
+
+
+def http_range_reader(timeout_s: float, backoff: Backoff | None = None) -> RangeReader:
+    """Return a function that reads bytes ``[start, end)`` of a URL.
+
+    Transient failures are retried with ``backoff``, by default the
+    configured one (``golge.net.network_backoff``).
+    """
+    patience = backoff or network_backoff()
 
     def read(url: str, start: int, end: int) -> bytes:
         headers = {"Range": f"bytes={start}-{end - 1}"}
-        return get(url, timeout_s=timeout_s, headers=headers, retry=retry)
+        return get(url, timeout_s=timeout_s, headers=headers, backoff=patience)
 
     return read
 

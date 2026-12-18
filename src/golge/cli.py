@@ -58,7 +58,7 @@ from golge.data.tglc_lists import (
     target_list_url,
 )
 from golge.log import configure
-from golge.net import EndpointError, RetryPolicy
+from golge.net import EndpointError
 from golge.paths import (
     DataDirError,
     data_dir,
@@ -395,7 +395,7 @@ def _tglc_lists_at(root: Path) -> None:
     record_run(root, "tglc-lists")
     first, last = load_config("endpoints")["tglc"]["target_list_sectors"]
     http = load_config("runtime")["http"]
-    read = http_range_reader(float(http["timeout_s"]), RetryPolicy.from_config(http))
+    read = http_range_reader(float(http["timeout_s"]))
     workers = int(load_config("runtime")["tglc_lists"]["workers"])
     by_sector: dict[int, list[tuple[int, int]]] = {}
     for tic, gaia_id, sectors in zip(
@@ -535,9 +535,20 @@ def coverage() -> None:
     )
 
 
+FETCH_FAILED = "fetch_failed.parquet"
+
+
+def _fetch_failed(root: Path) -> set[int]:
+    """Return the stars whose files stayed short or unreadable (``explore-fetch``)."""
+    path = root / FETCH_FAILED
+    return {int(t) for t in pd.read_parquet(path)["tic_id"]} if path.is_file() else set()
+
+
 def _selected(root: Path) -> pd.DataFrame:
+    """Return the selected stars, without those recorded as failed at the fetch."""
     evaluated = pd.read_parquet(root / "selection.parquet")
-    return evaluated[evaluated["selected"]]
+    failed = _fetch_failed(root)
+    return evaluated[evaluated["selected"] & ~evaluated["tic_id"].astype(int).isin(failed)]
 
 
 @app.command("detrend")
@@ -3661,9 +3672,13 @@ def explore_fetch_command(
     Resumable. After each batch the raw cache is brought back under
     ``[disk] raw_budget_gb``; downloads that fall back to MAST are paced and
     hold a slot of the global MAST limit (``golge.data.cache``). A star with a
-    file that could not be downloaded is fetched again by the next run. At
-    the end each star's CCD placements are read from its light-curve headers
-    into the selection. Exit status 1 while any star is incomplete.
+    file that could not be downloaded is fetched again by the next run. A
+    star with a file still short or unreadable after it was downloaded again
+    (``golge.campaign.fetch.fetch_indexed``) is recorded as failed in
+    ``fetch_failed.parquet``, with its files and errors, and left out of the
+    campaign from then on; delete its rows to try it again. At the end each
+    star's CCD placements are read from its light-curve headers into the
+    selection. Exit status 1 while any other star is incomplete.
     """
     from golge.campaign.explore import placements  # noqa: PLC0415
     from golge.campaign.fetch import FetchResult, fetch_indexed_in_batches  # noqa: PLC0415
@@ -3674,9 +3689,16 @@ def explore_fetch_command(
     root = _explore_root()
     record_run(root, "explore-fetch")
     out = root / "lightcurves"
-    files = bulk_index.files_of(pd.read_parquet(root / "files.parquet"))
+    failed_path = root / FETCH_FAILED
+    skipped = _fetch_failed(root)
+    files = {
+        t: v
+        for t, v in bulk_index.files_of(pd.read_parquet(root / "files.parquet")).items()
+        if t not in skipped
+    }
     log_path = root / "fetch_log.parquet"
     incomplete: list[int] = []
+    failed: list[dict[str, object]] = []
 
     def after(results: list[FetchResult]) -> None:
         rows = [
@@ -3693,11 +3715,31 @@ def explore_fetch_command(
         ]
         done = pd.read_parquet(log_path) if log_path.is_file() else pd.DataFrame()
         pd.concat([done, pd.DataFrame(rows)], ignore_index=True).to_parquet(log_path, index=False)
+        now = []
         for r in results:
             if r.failures:
-                incomplete.append(r.tic_id)
+                if set(r.failures) == set(r.unreadable):
+                    now.append(
+                        {
+                            "tic_id": r.tic_id,
+                            "files": "; ".join(r.unreadable),
+                            "recorded_utc": pd.Timestamp.now(tz="UTC").isoformat(
+                                timespec="seconds"
+                            ),
+                        }
+                    )
+                else:
+                    incomplete.append(r.tic_id)
                 for suffix in ("segments", "points"):
                     (out / f"tic{r.tic_id}_{suffix}.parquet").unlink(missing_ok=True)
+        if now:
+            earlier = pd.read_parquet(failed_path) if failed_path.is_file() else pd.DataFrame()
+            pd.concat([earlier, pd.DataFrame(now)], ignore_index=True).to_parquet(
+                failed_path, index=False
+            )
+            failed.extend(now)
+            for row in now:
+                typer.echo(f"TIC {row['tic_id']}: recorded as failed: {row['files']}")
         began = time.perf_counter()
         evicted = evict(data_dir(), budget_bytes())
         typer.echo(
@@ -3715,7 +3757,10 @@ def explore_fetch_command(
         batch=batch,
         after_batch=after,
     )
-    typer.echo(f"{len(files)} stars, {len(results)} fetched now, {len(incomplete)} incomplete")
+    typer.echo(
+        f"{len(files)} stars, {len(results)} fetched now, {len(incomplete)} incomplete, "
+        f"{len(failed)} recorded as failed now ({len(skipped)} earlier, {FETCH_FAILED})"
+    )
     if incomplete:
         raise typer.Exit(code=1)
     path = root / "selection.parquet"

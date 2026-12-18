@@ -111,6 +111,13 @@ aws_connections = 8
 # (golge.data.bulk_index): one connection gave about 1 MB/s for a 348 MB
 # script (2026-12-02). Operational only.
 script_connections = 6
+# Downloads of a light curve that ends before the data its headers declare
+# (golge.data.fits_size), counted with the first. A cached file that is not
+# whole is removed and downloaded again; after this many short downloads
+# the file, and so its star, is recorded as failed and the fetch goes on.
+# Campaign 15 stopped twice on one short QLP file kept in the cache
+# (2026-12-18). Operational only: a file is used whole or not at all.
+whole_file_attempts = 3
 
 [process]
 # Every golge process and job worker runs as a background workload
