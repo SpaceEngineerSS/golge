@@ -63,8 +63,12 @@ min_qlp_stars = 600
 # (24 deg), so neighbouring candidates sample different pointings, and fine
 # enough for some tens of candidates. dec_min: below it every field lies
 # south of min_ecliptic_lat_deg at some RA and the grid gains nothing.
-ra_step = 30.0
-dec_step = 15.0
+# Halved to 15 x 7.5 deg on 2026-12-18 (operator: query the denser grid
+# for six more fields without relaxing the rule): it holds every centre of
+# the 30 x 15 grid and the points between them. The tests a centre must pass
+# are unchanged; the 30 x 15 grid gave the candidates of campaigns 3 to 20.
+ra_step = 15.0
+dec_step = 7.5
 dec_min = -15.0
 dec_max = 75.0
 # A field whose centre lies south of this ecliptic latitude is in the
@@ -97,6 +101,15 @@ earlier_campaigns = [
     "campaign-9",
     "campaign-10",
     "campaign-11",
+    "campaign-12",
+    "campaign-13",
+    "campaign-14",
+    "campaign-15",
+    "campaign-16",
+    "campaign-17",
+    "campaign-18",
+    "campaign-19",
+    "campaign-20",
 ]
 # Cost terms (operator rule of 2026-12-09; scripts/p3_campaign_requeue.py).
 # The rule above ranks by the most sectors: campaign 3 has 18 sectors and 24

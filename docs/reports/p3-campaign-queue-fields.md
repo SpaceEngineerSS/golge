@@ -269,6 +269,61 @@ bash ~/golge-port/scripts/p3_campaign_sector_tces.sh 6 42
 - **Time.** Campaigns 7 to 11 indexed 30 sectors and took 22 h 26 min. Campaigns 12 to 16 index 16 sectors and 17 to 20 index 18: roughly half to two thirds of that per batch if they behave alike, less what the fetch step gains (`p3-fetch-step-time.md`). An extrapolation, not a measurement.
 - **Disk.** At about 0.4 GB per sector of 2,000 stars the nine campaigns add about 14 GB of tables. See `p3-table-retention-proposal.md` for what could be removed; nothing is removed.
 - **Search version.** No file of the search, the detrending, the cotrending, the readers or the fetch differs from `bd55f79`, the code of campaigns 7 to 11 (`git diff bd55f79 -- src configs`: `configs/exploratory.toml`, the second-look module, the raw-cache eviction and one printed line). `configs/exploratory.toml` enters the configuration hash, so the hash recorded with campaigns 12 to 20 differs from that of 7 to 11 although the search reads nothing of what changed.
+## The denser candidate grid (2026-12-18)
+
+**Label: exploratory, validation incomplete.** The operator asked for six more fields: query a finer candidate grid without relaxing the rule (option (a) above). Campaigns 17 to 20 are to be run as they are.
+
+**What changed.** Only the grid: `[field_rule] ra_step` 30 -> 15 deg and `dec_step` 15 -> 7.5 deg, 312 centres instead of 84. It holds every centre of the old grid. `earlier_campaigns` now also lists campaigns 12 to 20, so a new field may not overlap them. All tests a field must pass, the cost terms and the ring test are unchanged. `configs/exploratory.toml` enters the configuration hash, so campaigns started after this commit record a new hash although their search reads nothing of what changed.
+
+**Run here** on 2026-12-18 between 07:30Z and about 09:30Z (MAST: TESScut, TIC; the QLP bulk-script page):
+
+1. `scripts/p3_campaign_fields.py` -> `<data>/runs/p3_campaign_fields_20261218.json`. Of 312 centres, 81 fail the galactic latitude, 36 lie in the southern survey, 18 near a continuous viewing zone, 31 overlap an earlier campaign (campaigns 1 to 20), and 7 lie on the RA 0/360 boundary or at a pole; that leaves 139 asked of TESScut. Of those, 16 have a Hawthorn-used QLP sector at the centre, 20 have fewer than two seasons, and 7 have fewer TIC stars than the QLP minimum. **96 qualify before the cost terms.** (The script's own summary line prints 0 for the overlaps: it counts reasons by exact text, and that reason carries the field's coordinates. The count above is from the table.)
+2. `scripts/p3_campaign_requeue.py` without rings -> `..._requeue_20261218_a.json`: 47 fields pass the cost terms without overlapping campaigns 1 to 20 or one another.
+3. `scripts/p3_campaign_ring_sectors.py` for those 47 (423 TESScut queries) -> `p3_campaign_rings_20261218.json`.
+4. `scripts/p3_campaign_requeue.py` with the rings -> `..._requeue_20261218_b.json`. Three are left out for a Hawthorn-used sector on the ring: (165, +0) with 9, 35, 36; (15, +22.5) and (345, +7.5) with 42. No field moved up into the queue without a ring entry, so the queue is final.
+
+### 44 fields pass, 28 of them clear of the ecliptic band
+
+**Stated plainly: the denser grid gives 44 fields that pass the rule as it stands, far more than six.** 28 lie at ecliptic latitude 20 deg or more and 16 inside the band (ranked last, as the rule does). **No campaign is defined from them here.** Which six (or more) become campaigns 21 to 26 is the operator's choice; the rule's order is the table's.
+
+| Queue | Field (RA, Dec) | Radius | Gal. lat. | Ecl. lat. | QLP sectors, centre | Sectors with ring | At 30 min with ring | Eligible expected |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 270, +37.5 | 2.5 | +25.8 | +60.9 | 7 | 9 | 2 of 9 | 2794 |
+| 2 | 165, +67.5 | 3.5 | +46.3 | +53.9 | 7 | **11** | **4 of 11** | 2132 |
+| 3 | 195, +60 | 4.0 | +57.1 | +57.8 | 7 | **10** | **5 of 10** | 2276 |
+| 4 | 135, +67.5 | 3.5 | +37.0 | +47.7 | 6 | **10** | **4 of 10** | 2500 |
+| 5 | 270, +22.5 | 2.0 | +20.9 | +45.9 | 5 | 6 | 1 of 6 | 2505 |
+| 6 | 255, +37.5 | 3.0 | +37.4 | +59.7 | 5 | 8 | **3 of 8** | 2436 |
+| 7 | 225, +30 | 4.0 | +61.7 | +44.6 | 5 | 6 | 2 of 6 | 2340 |
+| 8 | 315, +22.5 | 2.0 | -15.2 | +37.7 | 4 | 5 | **2 of 5** | 3376 |
+| 9 | 75, +67.5 | 2.0 | +15.2 | +44.5 | 4 | 7 | 2 of 7 | 2451 |
+| 10 | 345, +37.5 | 2.0 | -20.3 | +39.8 | 4 | 5 | 1 of 5 | 2106 |
+| 11 | 105, +52.5 | 2.5 | +22.5 | +29.6 | 4 | 4 | 1 of 4 | 2546 |
+| 12 | 105, +60 | 2.5 | +24.3 | +37.0 | 4 | 5 | 1 of 5 | 2362 |
+| 13 | 105, +67.5 | 2.5 | +25.7 | +44.5 | 4 | **9** | 3 of 9 | 2225 |
+| 14 | 330, +22.5 | 2.5 | -25.4 | +32.3 | 3 | 4 | 0 of 4 | 2829 |
+| 15 | 105, +45 | 2.5 | +20.2 | +22.2 | 3 | 4 | 1 of 4 | 2871 |
+| 16 | 30, +37.5 | 2.5 | -23.4 | +23.6 | 3 | 4 | **2 of 4** | 2766 |
+| 17 | 15, +37.5 | 2.5 | -25.3 | +28.5 | 3 | 3 | 1 of 3 | 2499 |
+| 18 | 255, +15 | 2.5 | +31.3 | +37.5 | 3 | 3 | 1 of 3 | 2205 |
+| 19 | 255, +22.5 | 3.0 | +34.0 | +44.9 | 3 | 4 | **2 of 4** | 2777 |
+| 20 | 255, +30 | 3.0 | +36.0 | +52.3 | 3 | 6 | 2 of 6 | 2589 |
+| 21 | 15, +30 | 3.0 | -32.8 | +21.7 | 3 | 3 | 1 of 3 | 2523 |
+| 22 | 120, +52.5 | 3.0 | +31.4 | +31.2 | 3 | 3 | 1 of 3 | 2384 |
+| 23 | 315, +15 | 2.0 | -19.8 | +30.6 | 2 | 2 | 0 of 2 | 2700 |
+| 24 | 315, +7.5 | 2.0 | -24.2 | +23.5 | 2 | 3 | 0 of 3 | 2111 |
+| 25 | 345, +30 | 2.5 | -27.0 | +33.2 | 2 | 2 | 0 of 2 | 2499 |
+| 26 | 345, +22.5 | 3.0 | -33.5 | +26.5 | 2 | 2 | 0 of 2 | 2568 |
+| 27 | 165, +52.5 | 4.0 | +57.2 | +41.7 | 2 | 3 | 1 of 3 | 2306 |
+| 28 | 15, +45 | 2.0 | -17.8 | +35.2 | 4 | 5 | 1 of 5 | 2272 |
+| 29 to 44 | inside the band: (165, +15), (150, +22.5), (135, +15), (135, +22.5), (135, +30), (300, -7.5), (315, +0), (315, -7.5), (180, +7.5), (105, +37.5), (120, +37.5), (195, +7.5), (330, +7.5), (345, +15), (225, -7.5), (195, -7.5) | | | -2.0 to +19.7 | 2 to 5 | 2 to 8 | | 2066 to 3322 |
+
+- **"Sectors with ring"** is the count of regular sectors with a QLP script at the centre or the eight ring points: what `explore-select` would index. **The rule applies the cost terms to the centre**, as before. With the ring, some fields go past a limit (bold): more than 8 sectors for 2, 3, 4 and 13; more than a third at 30 min for 2, 3, 4, 6, 8, 16 and 19. The rule passes them; it is said here so that it is not a surprise (as for campaigns 8 and 18).
+- **Neighbours share sectors.** Fields 11, 12, 13, 15 and 22 (RA 105 to 120, Dec +45 to +67.5) share Sectors 20, 47, 60 and often the same cameras. 16, 17, 21 and 28 share 17, 57 and 84. 23 to 26 share 55/56 and 82/83. Their stars do not overlap (the fields are apart by at least the sum of their radii), but their bases do: one CCD-sector basis serves several of them.
+- The expected eligible counts use campaign 2's share (0.47), and campaign 14 drew 1,667 where about 2,260 were expected. Read them as upper estimates.
+- **The basis states used by the ranking are those on this machine.** The decisions made on TIKE since campaign 4 are not here; the order could change a little with them, and the pass or fail of a field cannot (the states enter only the order).
+- Hawthorn-used sectors: none at the centre or on the ring of the 44.
+
 ## Queue rules (`configs/exploratory.toml [queue]`, `scripts/p3_campaign_chain.sh`)
 
 - One chain, one lock and one watcher per campaign; campaign N starts when campaign N-1's chain has ended (done or failed with its last line written) and its watcher has written the reports.
