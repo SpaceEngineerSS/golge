@@ -330,7 +330,9 @@ def eb_candidates(name: str, cfg: Mapping[str, Any] | None = None) -> dict[str, 
     listed = passed.all(axis=1)
     counts_of_star = star_counts(table, float(cfg["min_period_days"]))
     rows = table[listed].copy()
-    rows = rows.join(counts_of_star, on="tic_id")
+    rows = rows.drop(columns=[c for c in counts_of_star.columns if c in rows]).join(
+        counts_of_star, on="tic_id"
+    )
     positions = pd.read_parquet(root / "selection.parquet")[["tic_id", "ra_deg", "dec_deg"]]
     positions["tic_id"] = positions["tic_id"].astype(int)
     rows["tic_id"] = rows["tic_id"].astype(int)
