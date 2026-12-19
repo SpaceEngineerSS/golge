@@ -70,6 +70,9 @@ packages = ["src/golge"]
 line-length = 100
 target-version = "py312"
 src = ["src", "tests", "scripts"]
+# The TIKE notebook's cell is one fixed statement on two lines, pinned by
+# tests/unit/test_campaign_foreground.py; lint and format would split it.
+extend-exclude = ["notebooks/tike_run.ipynb"]
 
 [tool.ruff.lint]
 select = ["ALL"]
