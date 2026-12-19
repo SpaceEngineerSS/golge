@@ -679,7 +679,10 @@ def _commit_date(commit: str) -> str:
 
 
 def release(t: Table) -> None:
-    """Add the repository URL and the DOIs the availability section prints."""
+    """Add the repository URL, the released version and the DOIs the availability section prints."""
+    project = Source("repo", "pyproject.toml")
+    version = str(tomllib.loads(project.path.read_text(encoding="utf-8"))["project"]["version"])
+    t.add("softwareVersion", version, at(project, "project.version"), version)
     src = Source("repo", "paper/release.toml")
     rel = tomllib.loads(src.path.read_text(encoding="utf-8"))
     t.add(
@@ -688,7 +691,11 @@ def release(t: Table) -> None:
         at(src, "repository_url"),
         f"\\url{{{rel['repository_url']}}}",
     )
-    for key, name in (("software_doi", "softwareDoi"), ("paper_doi", "paperDoi")):
+    for key, name in (
+        ("software_doi", "softwareDoi"),
+        ("concept_doi", "conceptDoi"),
+        ("paper_doi", "paperDoi"),
+    ):
         doi = str(rel[key]).strip()
         text = f"\\doi{{{doi}}}" if doi else "(DOI to be assigned on release)"
         t.add(name, doi or "none", at(src, key), text)

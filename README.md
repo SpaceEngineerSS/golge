@@ -5,6 +5,7 @@ Searches TESS full-frame-image light curves of faint, never-targeted stars for l
 [![CI](https://github.com/SpaceEngineerSS/golge/actions/workflows/ci.yml/badge.svg)](https://github.com/SpaceEngineerSS/golge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](pyproject.toml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25426525.svg)](https://doi.org/10.5281/zenodo.25426525)
 
 > **Status: exploratory, validation incomplete.** The project's validation gate has not passed (fold 1 failed; [report](docs/reports/p3-gate-fold1.md)). Nothing found here is a vetted candidate, and nothing is called a planet.
 
@@ -87,7 +88,12 @@ Every rule that judges data is written down and committed before those data are 
 
 ## How to cite
 
-Cite the software through [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button). A Zenodo DOI will be added with the first release. Cite the data providers as [NOTICE](NOTICE) lists.
+Cite the software through [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button) or its Zenodo DOIs:
+
+- every version (concept DOI, resolves to the latest): [10.5281/zenodo.25426525](https://doi.org/10.5281/zenodo.25426525);
+- version 1.0.0: [10.5281/zenodo.25426526](https://doi.org/10.5281/zenodo.25426526).
+
+The survey paper is on Zenodo as [10.5281/zenodo.25426569](https://doi.org/10.5281/zenodo.25426569) (built from [paper/](paper/)). Cite the data providers as [NOTICE](NOTICE) lists.
 
 ## AI assistance
 

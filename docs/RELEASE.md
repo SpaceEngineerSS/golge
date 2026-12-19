@@ -2,6 +2,16 @@
 
 The author makes every release by hand: the repository's visibility, the Zenodo records and the tags are never changed by a script or an assistant. These are the steps for v1.0.0; later versions repeat steps 3 to 6.
 
+## Record of v1.0.0 (2026-12-19)
+
+Done by the author on 2026-12-19; the identifiers were recorded in the repository the same day. A tick marks a step whose result can be seen on the public records; the checks on Zenodo were read from the software record's DataCite and Zenodo API metadata the same day.
+
+- [x] Step 2: the repository is public (https://github.com/SpaceEngineerSS/golge).
+- [x] Step 3: the Zenodo integration is on, and Zenodo archived the release. **Checked:** Zenodo took the record's metadata from `.zenodo.json`. The record's description carries the AI-use sentence and its related identifier is the repository with relation `isSupplementTo`, which only `.zenodo.json` holds; the creator carries the ORCID and the affiliation.
+- [x] Step 4: tag `v1.0.0` at commit `4a15e15`, and the GitHub release v1.0.0 is published. The Zenodo record gives its version as `v1.0.0`, published 2026-12-19.
+- [x] Step 5: the DOIs. Software, version 1.0.0: [10.5281/zenodo.25426526](https://doi.org/10.5281/zenodo.25426526). Software, every version (concept DOI): [10.5281/zenodo.25426525](https://doi.org/10.5281/zenodo.25426525). Both resolve. They are in `CITATION.cff` (`doi` is the concept DOI; `identifiers` lists all three DOIs), `paper/release.toml`, the README (badge and "How to cite") and the papers' references. This commit changes no code and gets no release of its own.
+- [ ] Step 6: the survey paper. DOI [10.5281/zenodo.25426569](https://doi.org/10.5281/zenodo.25426569) is reserved; it resolves once the record is published. Still to do: upload `paper/golge.pdf` as rebuilt with the DOIs, and check on the form the relation to the software (6.4, still unchecked). `.zenodo.json` now names the paper with relation `isDocumentedBy`, which future software versions will carry.
+
 ## 1. Before the repository becomes public
 
 - `main` is clean, CI passed on its last manual run (Actions, "CI", "Run workflow"), and `CHANGELOG.md` describes the release.
@@ -21,7 +31,7 @@ From the same GitHub page:
 3. Open https://zenodo.org/account/settings/github/.
 4. Toggle the switch next to `SpaceEngineerSS/golge` to On.
 
-"Zenodo archives your repository and issues a new DOI each time you create a new GitHub release." Turn the switch on before publishing the release. Zenodo's own help pages on the integration could not be read on 2026-12-19, so check on the settings page whether it reads `.zenodo.json` (prepared in this repository) or `CITATION.cff` for the record's metadata.
+"Zenodo archives your repository and issues a new DOI each time you create a new GitHub release." Turn the switch on before publishing the release. Zenodo's own help pages on the integration could not be read on 2026-12-19. For v1.0.0 the record shows that Zenodo read `.zenodo.json`, not `CITATION.cff` (record above); keep the two consistent.
 
 ## 4. Tag and release
 
@@ -46,8 +56,8 @@ Commit these as "Record the Zenodo DOI of v1.0.0" and push. They change no code,
 
 ## 6. The paper as its own record
 
-1. Build the PDF: `make -C paper`.
-2. On Zenodo, "New upload" (the plus icon in the header). Upload `paper/build/golge-survey.pdf`.
+1. Build the PDF: `make -C paper` (or `make -C paper pdf` from the committed numbers and figures). It is written to `paper/golge.pdf`.
+2. On Zenodo, "New upload" (the plus icon in the header). Upload `paper/golge.pdf`.
 3. Resource type: Publication, with the preprint subtype if the form offers it. Fill in title, author and licence as in the paper.
 4. Under related works, link the software DOI of step 5. Zenodo's page on related identifiers could not be read on 2026-12-19; choose the relation the form offers for "is supplemented by" the software.
 5. Reserve the DOI ("Get a DOI now!") before publishing if the PDF should carry it, put it into `paper/release.toml` as `paper_doi`, rebuild, upload the rebuilt PDF, then publish.

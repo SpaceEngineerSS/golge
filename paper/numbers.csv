@@ -263,9 +263,11 @@ limitPmin,50.0,50,"repo:paper/limit.toml; data:campaigns/injection/injection_rec
 limitPmax,500.0,500,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
 limitConfidence,0.95,95,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
 preregCount,20,20,repo:docs/preregistrations.md
+softwareVersion,1.0.0,1.0.0,repo:pyproject.toml#project.version
 repoUrl,https://github.com/SpaceEngineerSS/golge,\url{https://github.com/SpaceEngineerSS/golge},repo:paper/release.toml#repository_url
-softwareDoi,none,(DOI to be assigned on release),repo:paper/release.toml#software_doi
-paperDoi,none,(DOI to be assigned on release),repo:paper/release.toml#paper_doi
+softwareDoi,10.5281/zenodo.25426526,\doi{10.5281/zenodo.25426526},repo:paper/release.toml#software_doi
+conceptDoi,10.5281/zenodo.25426525,\doi{10.5281/zenodo.25426525},repo:paper/release.toml#concept_doi
+paperDoi,10.5281/zenodo.25426569,\doi{10.5281/zenodo.25426569},repo:paper/release.toml#paper_doi
 survivorStarsLate,17,17,tike:previews/campaign-17/triage/triage.json; tike:previews/campaign-18/triage/triage.json; tike:previews/campaign-19/triage/triage.json; tike:previews/campaign-20/triage/triage.json#survivors_shown.tic_id
 vetATOneOneSector,47,47,tike:previews/vetting@ef08fcd/171516986/vetting.json#T1[0].sector
 vetATOneOneOffset,3.867437516123295,3.9,tike:previews/vetting@ef08fcd/171516986/vetting.json#T1[0].offset_arcsec

@@ -24,6 +24,11 @@
       "identifier": "https://github.com/SpaceEngineerSS/golge",
       "relation": "isSupplementTo",
       "scheme": "url"
+    },
+    {
+      "identifier": "10.5281/zenodo.25426569",
+      "relation": "isDocumentedBy",
+      "scheme": "doi"
     }
   ]
 }

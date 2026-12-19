@@ -1,6 +1,8 @@
 # Identifiers the paper prints in its data and code availability section
-# (docs/RELEASE.md). Empty until the author creates the records; the paper
-# then prints a placeholder.
+# (docs/RELEASE.md). Recorded 2026-12-19 from the Zenodo records the author
+# created: software_doi is the v1.0.0 record, concept_doi all versions,
+# paper_doi the survey paper (reserved; published when its PDF is uploaded).
 repository_url = "https://github.com/SpaceEngineerSS/golge"
-software_doi = ""
-paper_doi = ""
+software_doi = "10.5281/zenodo.25426526"
+concept_doi = "10.5281/zenodo.25426525"
+paper_doi = "10.5281/zenodo.25426569"
