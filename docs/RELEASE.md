@@ -1,0 +1,53 @@
+# Releasing
+
+The author makes every release by hand: the repository's visibility, the Zenodo records and the tags are never changed by a script or an assistant. These are the steps for v1.0.0; later versions repeat steps 3 to 6.
+
+## 1. Before the repository becomes public
+
+- `main` is clean, CI passed on its last manual run (Actions, "CI", "Run workflow"), and `CHANGELOG.md` describes the release.
+- The version is the same in `pyproject.toml`, `uv.lock` (the `golge` entry), `CITATION.cff` and `CHANGELOG.md`.
+- Nothing private is in the tree or the history (the audit of 2026-12-19 is in the supervision log).
+
+## 2. Make the repository public
+
+GitHub, Settings, General, "Danger Zone", "Change repository visibility". Zenodo can only archive public repositories: "Zenodo can only access public repositories, so make sure the repository you want to archive is public" (GitHub Docs, [Referencing and citing content](https://docs.github.com/en/repositories/archiving-a-github-repository/referencing-and-citing-content), read 2026-12-19).
+
+## 3. Turn on the Zenodo integration
+
+From the same GitHub page:
+
+1. Open the Zenodo login page and choose "Log in with GitHub".
+2. Review the access permissions and choose "Authorize zenodo".
+3. Open https://zenodo.org/account/settings/github/.
+4. Toggle the switch next to `SpaceEngineerSS/golge` to On.
+
+"Zenodo archives your repository and issues a new DOI each time you create a new GitHub release." Turn the switch on before publishing the release. Zenodo's own help pages on the integration could not be read on 2026-12-19, so check on the settings page whether it reads `.zenodo.json` (prepared in this repository) or `CITATION.cff` for the record's metadata.
+
+## 4. Tag and release
+
+```bash
+git switch main
+git pull
+git tag -a v1.0.0 -m "GÖLGE 1.0.0"
+git push origin v1.0.0
+```
+
+On GitHub, Releases, "Draft a new release", choose the tag `v1.0.0`, use the `1.0.0` section of `CHANGELOG.md` as the notes, and publish.
+
+## 5. Record the DOI
+
+Zenodo shows the new record and its DOI. Put the DOI into:
+
+- `CITATION.cff`: a line `doi: <DOI>` after `license:`;
+- `paper/release.toml`: `software_doi = "<DOI>"` (the paper's data and code availability section reads it);
+- `README.md`: the "How to cite" section.
+
+Commit these as "Record the Zenodo DOI of v1.0.0" and push. They change no code, so no new release is needed.
+
+## 6. The paper as its own record
+
+1. Build the PDF: `make -C paper`.
+2. On Zenodo, "New upload" (the plus icon in the header). Upload `paper/build/golge-survey.pdf`.
+3. Resource type: Publication, with the preprint subtype if the form offers it. Fill in title, author and licence as in the paper.
+4. Under related works, link the software DOI of step 5. Zenodo's page on related identifiers could not be read on 2026-12-19; choose the relation the form offers for "is supplemented by" the software.
+5. Reserve the DOI ("Get a DOI now!") before publishing if the PDF should carry it, put it into `paper/release.toml` as `paper_doi`, rebuild, upload the rebuilt PDF, then publish.

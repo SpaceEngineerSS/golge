@@ -18,7 +18,7 @@ The gate code is written and tested on synthetic data only. `configs/validation.
 
 ## URGENT: the main repository was set to bare by my test (raised 2026-11-14T13:15Z)
 
-At 11:27:49Z a new test in `tests/unit/test_validation.py` (branch `p3-gate`) ran `git init` in a temporary directory while pytest ran inside the pre-commit hook. The hook exports `GIT_DIR`, so `git init` re-initialised the main repository and set `core.bare = true` in `C:\Users\mehme\Desktop\golge\.git\config`. Since then git refuses to work in the main checkout ("this operation must be run in a work tree"). Nothing else in the config changed, and no commit, branch or file was lost; the worktrees still work.
+At 11:27:49Z a new test in `tests/unit/test_validation.py` (branch `p3-gate`) ran `git init` in a temporary directory while pytest ran inside the pre-commit hook. The hook exports `GIT_DIR`, so `git init` re-initialised the main repository and set `core.bare = true` in `<repo>\.git\config`. Since then git refuses to work in the main checkout ("this operation must be run in a work tree"). Nothing else in the config changed, and no commit, branch or file was lost; the worktrees still work.
 
 I did not restore it: changing git configuration is yours (the auto-mode check refused it too). To restore, run in the main checkout:
 

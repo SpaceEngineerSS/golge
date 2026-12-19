@@ -11,6 +11,7 @@ These give the star counts, magnitudes, fields, sectors, searched stars and prod
 - `field_sectors.json`: the field outline and its sectors.
 - `search_status.parquet`: the search state of every star.
 - `files.parquet`: the light-curve files and products per star.
+- `fetch_failed.parquet`: stars the fetch dropped, with the reason.
 - `veto_intervals.parquet`, `fetch_log.parquet`, `runs.jsonl`, `LABEL.txt`.
 
 ## Per campaign report (`previews/campaign-<N>[@<commit>]/`)

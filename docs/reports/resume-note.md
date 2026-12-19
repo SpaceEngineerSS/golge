@@ -1,5 +1,7 @@
 # Resume note (paused 2026-12-06T08:33Z, operator instruction: the project is paused for an indefinite time)
 
+**Historical.** This note records the pause of 2026-12-06 on the development machine. The campaigns later moved to TIKE ([../tike.md](../tike.md)); the supervision log carries the story from there. `<repo>` stands for the checkout on the development machine.
+
 **Nothing is running and nothing restarts on its own.** Every golge chain, watcher and process was stopped; the session's supervision timer was stopped; the queue is disabled in the configuration. Nothing was deleted and nothing was pushed.
 
 - **Repository:** on `main`, clean at the commit holding this note. Not pushed. It must stay on `main`: the chains copy the repository's HEAD when they start, and the watchers start nothing on another branch.
@@ -43,7 +45,7 @@
 
 ## Exact commands to relaunch
 
-Run each from PowerShell. Check first that the repository is on main and clean: `git -C C:\Users\mehme\Desktop\golge status -sb`.
+Run each from PowerShell. Check first that the repository is on main and clean: `git -C <repo> status -sb`.
 
 **0. Enable the queue and commit.** The chains run from a frozen copy of HEAD (`<data>/code/<commit>`), so the change must be committed before any launch.
 
@@ -51,8 +53,8 @@ Run each from PowerShell. Check first that the repository is on main and clean: 
 - Only if campaigns 4 to 6 are wanted: set `start_deadline_utc` to the end of the new night (a campaign that has not begun does not start after it; campaign 3 has begun and is resumed whatever the hour).
 
 ```powershell
-git -C C:\Users\mehme\Desktop\golge add configs/exploratory.toml
-git -C C:\Users\mehme\Desktop\golge commit -m "Enable the campaign queue again"
+git -C <repo> add configs/exploratory.toml
+git -C <repo> commit -m "Enable the campaign queue again"
 ```
 
 The commit runs the pre-commit hook (ruff, mypy, pytest; 3 to 10 minutes). Never skip it.
@@ -60,7 +62,7 @@ The commit runs the pre-commit hook (ruff, mypy, pytest; 3 to 10 minutes). Never
 **1. Campaign 3, the chain** (day mode: 2 workers, idle priority). It skips select and fetch, builds the 9 remaining bases (about 1.5 h), searches all 2,000 stars (3 to 5 h at 2 workers) and ends with "### CHAIN DONE campaign-3 searched".
 
 ```powershell
-Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd /c/Users/mehme/Desktop/golge && bash scripts/p3_campaign_chain.sh 3'"; CurrentDirectory = "C:\Users\mehme\Desktop\golge" }
+Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd <repo> && bash scripts/p3_campaign_chain.sh 3'"; CurrentDirectory = "<repo>" }
 ```
 
 Night mode (4 workers when 8 GiB of memory are free), only on the operator's explicit instruction: the same command with `GOLGE_CHAIN_NIGHT=1 bash scripts/p3_campaign_chain.sh 3`.
@@ -68,16 +70,16 @@ Night mode (4 workers when 8 GiB of memory are free), only on the operator's exp
 **2. Campaign 3, the watcher.** Start it after the chain log shows the new "### CHAIN START CAMPAIGN-3" line (a few seconds). One instance only. When the chain ends with "searched" it writes the first-look report and the triage to `<data>\previews\campaign-3\` and ends with "### WATCH END first look exit 0, triage exit 0".
 
 ```powershell
-Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd /c/Users/mehme/Desktop/golge && bash scripts/p3_campaign_watch.sh 3'"; CurrentDirectory = "C:\Users\mehme\Desktop\golge" }
+Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd <repo> && bash scripts/p3_campaign_watch.sh 3'"; CurrentDirectory = "<repo>" }
 ```
 
 **3. The queue (campaigns 4, 5, 6), only if wanted and only after step 0 set a new deadline.** One chain and one watcher per campaign, launched in this order, each after the chain before it has written its new "### CHAIN START" line (a chain waits for the last marker line of the campaign before it, and the old logs of campaigns 4 and 5 end with a "DONE ... not started" line). Each campaign starts only when the one before it finished or failed cleanly, before the deadline, and with at least 25 GiB free on the data disk.
 
 ```powershell
 foreach ($n in 4, 5, 6) {
-    Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd /c/Users/mehme/Desktop/golge && bash scripts/p3_campaign_chain.sh $n'"; CurrentDirectory = "C:\Users\mehme\Desktop\golge" }
+    Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd <repo> && bash scripts/p3_campaign_chain.sh $n'"; CurrentDirectory = "<repo>" }
     Start-Sleep -Seconds 60
-    Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd /c/Users/mehme/Desktop/golge && bash scripts/p3_campaign_watch.sh $n'"; CurrentDirectory = "C:\Users\mehme\Desktop\golge" }
+    Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd <repo> && bash scripts/p3_campaign_watch.sh $n'"; CurrentDirectory = "<repo>" }
     Start-Sleep -Seconds 60
 }
 ```
@@ -179,12 +181,12 @@ Every golge chain and process was stopped. Nothing is running.
 
 ## Exact commands to resume
 
-Run each from PowerShell, detached. Check first that the repository is on main: `git -C C:\Users\mehme\Desktop\golge branch --show-current`.
+Run each from PowerShell, detached. Check first that the repository is on main: `git -C <repo> branch --show-current`.
 
 **1. The fold 1 chain, search only.** It resumes the bases, checks them against the frozen list, then searches every fold 1 star (2 workers, idle priority), and ends with "### CHAIN DONE fold 1 searched; evaluation not started (search only)".
 
 ```powershell
-Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd /c/Users/mehme/Desktop/golge && GOLGE_SEARCH_ONLY=1 scripts/p3_gate_fold1_run.sh'"; CurrentDirectory = "C:\Users\mehme\Desktop\golge" }
+Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd <repo> && GOLGE_SEARCH_ONLY=1 scripts/p3_gate_fold1_run.sh'"; CurrentDirectory = "<repo>" }
 ```
 
 - Log: `<data>/runs/p3_gate_fold1_run.log`; each step's output in `<data>/runs/p3_gate_fold1_run/`.
@@ -193,7 +195,7 @@ Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ Comma
 **2. The watcher.** Start it after the chain. It waits for the chain's "CHAIN DONE fold 1 searched" line, then starts the chain once from main without `GOLGE_SEARCH_ONLY` (the sealed evaluation, then `gate-report --fold 1`) and writes the label as `<data>/campaigns/gate/gate_fold1_report_label.txt`. It starts nothing if the chain fails.
 
 ```powershell
-Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd /c/Users/mehme/Desktop/golge && bash scripts/p3_gate_fold1_watch.sh'"; CurrentDirectory = "C:\Users\mehme\Desktop\golge" }
+Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"C:\Program Files\Git\bin\bash.exe`" -lc 'cd <repo> && bash scripts/p3_gate_fold1_watch.sh'"; CurrentDirectory = "<repo>" }
 ```
 
 - Log: `<data>/runs/p3_gate_fold1_watch.log`. It ends with "### WATCH END chain exit 0" when the report is written.

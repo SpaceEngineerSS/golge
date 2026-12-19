@@ -1,0 +1,15 @@
+# Documentation
+
+| Where | What |
+|---|---|
+| [reproducibility.md](reproducibility.md) | One command per stage, the data each needs, run times |
+| [preregistrations.md](preregistrations.md) | Every pre-registered rule with its commit and date |
+| [glossary.md](glossary.md) | The terms used in the reports and the code |
+| [tike.md](tike.md) | Running on STScI's TIKE, and the MAST help desk's permission |
+| [RELEASE.md](RELEASE.md) | The steps of a release, Zenodo included |
+| [decisions/](decisions/) | Architecture decision records (ADR 0001 to 0007) |
+| [reports/](reports/) | Phase reports, in order: `p1b-*` data coverage, `p2-*` pilot search and false alarms, `p3-*` validation gate, campaigns, triage, second look, vetting |
+| [reports/supervision-log.md](reports/supervision-log.md) | The dated journal of every run and decision |
+| [tr/](tr/) | The operator's notes in Turkish (TIKE kit instructions) |
+
+The reports are records: each says what was known when it was written, and later findings are added as dated parts, not by rewriting earlier ones.

@@ -1,0 +1,6 @@
+# Identifiers the paper prints in its data and code availability section
+# (docs/RELEASE.md). Empty until the author creates the records; the paper
+# then prints a placeholder.
+repository_url = "https://github.com/SpaceEngineerSS/golge"
+software_doi = ""
+paper_doi = ""

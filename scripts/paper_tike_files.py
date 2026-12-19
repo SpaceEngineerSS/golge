@@ -21,6 +21,7 @@ CAMPAIGN_FILES = (
     "files.parquet",
     "veto_intervals.parquet",
     "fetch_log.parquet",
+    "fetch_failed.parquet",
     "runs.jsonl",
     "LABEL.txt",
 )
