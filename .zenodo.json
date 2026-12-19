@@ -1,0 +1,28 @@
+{
+  "title": "GÖLGE: a search for long-period single and duo transits in TESS full-frame-image light curves",
+  "upload_type": "software",
+  "description": "GÖLGE searches TESS full-frame-image light curves of stars that were never observed at 2-minute or 20-second cadence for long-period single transits and for duo transits whose two events lie years apart. It detrends and cotrends the light curves, searches them, triages the events with pre-registered rules, measures its sensitivity by injection and recovery, and vets the survivors at the pixel level. Its outputs are exploratory: the project's validation gate has not passed. AI tools were used to write the code and analysis scripts; the author checked the results and takes full responsibility for the content.",
+  "creators": [
+    {
+      "name": "Gümüş, Mehmet",
+      "affiliation": "Independent researcher"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "keywords": [
+    "astronomy",
+    "exoplanets",
+    "transits",
+    "TESS",
+    "time series",
+    "single transits"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/SpaceEngineerSS/golge",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

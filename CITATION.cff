@@ -1,12 +1,28 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "GÖLGE"
+title: "GÖLGE: a search for long-period single and duo transits in TESS full-frame-image light curves"
 type: software
-version: "0.1.0.dev0"
-license: BSD-3-Clause
+version: "1.0.0"
+license: MIT
+abstract: >-
+  GÖLGE searches TESS full-frame-image light curves of stars that were never
+  observed at 2-minute or 20-second cadence for long-period single transits
+  and for duo transits whose two events lie years apart. It detrends and
+  cotrends the light curves, searches them, triages the events with
+  pre-registered rules, measures its sensitivity by injection and recovery,
+  and vets the survivors at the pixel level. Its outputs are exploratory:
+  the project's validation gate has not passed.
 authors:
   - family-names: "Gümüş"
     given-names: "Mehmet"
     email: "spacegumus@gmail.com"
-url: "https://github.com/SpaceEngineerSS"
-# repository-code: add when the public remote exists
+    affiliation: "Independent researcher"
+repository-code: "https://github.com/SpaceEngineerSS/golge"
+url: "https://github.com/SpaceEngineerSS/golge"
+keywords:
+  - astronomy
+  - exoplanets
+  - transits
+  - TESS
+  - time series
+  - single transits

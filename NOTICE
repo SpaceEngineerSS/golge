@@ -1,0 +1,140 @@
+GÖLGE
+Copyright (c) 2026 Mehmet Gümüş. Licensed under the MIT License (see LICENSE).
+
+This file lists the third-party software GÖLGE depends on and the terms of
+the data it downloads or redistributes. The licences were read from each
+package's installed metadata (uv.lock versions) and the data terms from each
+provider's pages on 2026-12-19. GÖLGE redistributes no third-party code. It
+redistributes no third-party data except the three test fixtures listed
+below.
+
+-------------------------------------------------------------------------------
+1. Software dependencies (installed by uv from uv.lock; not redistributed)
+-------------------------------------------------------------------------------
+
+Package                 Version       Licence
+astropy                 8.0.2         BSD-3-Clause
+astroquery              0.4.11        BSD-3-Clause
+batman-package          2.5.3         GPL-3.0
+duckdb                  2.0.0         MIT
+dynesty                 3.1.0         MIT
+juliet                  2.2.10        MIT
+leo-vetter              1.2.0         GPL-3.0-or-later
+lightkurve              2.6.0         MIT
+matplotlib              3.11.2        Matplotlib License (PSF-based)
+numpy                   2.5.4         BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
+pandas                  2.3.3         BSD-3-Clause
+platformdirs            4.14.3        MIT
+psutil                  7.2.2         BSD-3-Clause
+pyarrow                 26.0.0        Apache-2.0
+pyvo                    1.9.1         BSD-3-Clause
+requests                2.34.2        Apache-2.0
+scipy                   1.18.1        BSD-3-Clause
+setuptools              84.2.1        MIT
+tess-point              0.9.5.post1   MIT, Copyright (c) 2018 Christopher Burke
+transitleastsquares     2.0.4         MIT
+typer                   0.27.3        MIT
+wotan                   2.0           MIT
+triceratops             1.1.0         MIT (separate environment, envs/triceratops)
+
+Two dependencies are under the GNU GPL version 3: batman-package (transit
+models) and leo-vetter (vetting metrics). They are installed separately by uv
+from PyPI and are not vendored, copied or modified here. GÖLGE's own source is
+MIT. Whoever distributes GÖLGE together with these packages, for example as a
+bundled environment or an executable, must meet the GPL for that combined
+work.
+
+-------------------------------------------------------------------------------
+2. Data downloaded at run time
+-------------------------------------------------------------------------------
+
+TESS mission products (SPOC light curves, full-frame-image cutouts through
+TESScut, the TIC) from MAST at STScI. MAST data use policy
+(https://archive.stsci.edu/publishing/data-use): most MAST data are in the
+public domain and licensed under CC0 per NASA policy; researchers are
+expected to acknowledge the originating mission and STScI. Acknowledgement
+(https://archive.stsci.edu/publishing/mission-acknowledgements): "This paper
+includes data collected with the TESS mission, obtained from the MAST data
+archive at the Space Telescope Science Institute (STScI). Funding for US
+Institutions for the TESS mission is provided by the NASA Explorer Program.
+STScI is operated by the Association of Universities for Research in
+Astronomy, Inc., under NASA contract NAS5-26555."
+
+High-level science products at MAST, licensed under CC BY 4.0
+(https://archive.stsci.edu/publishing/data-use):
+- QLP, Quick-Look Pipeline (DOI 10.17909/t9-r086-e880; Huang et al. 2020a,b;
+  Kunimoto et al. 2021, 2022). Requested acknowledgement
+  (https://archive.stsci.edu/hlsp/qlp): "We acknowledge the use of TESS High
+  Level Science Products (HLSP) produced by the Quick-Look Pipeline (QLP) at
+  the TESS Science Office at MIT, which are publicly available from the
+  Mikulski Archive for Space Telescopes (MAST). Funding for the TESS mission
+  is provided by NASA's Science Mission directorate."
+- TESS-SPOC FFI light curves (DOI 10.17909/t9-wpz1-8s54; Caldwell et al. 2020).
+- TGLC, TESS-Gaia Light Curves (DOI 10.17909/610m-9474; Han & Brandt 2023).
+
+Gaia (ESA). Gaia data are distributed under the CC BY-NC 3.0 IGO licence
+(https://www.cosmos.esa.int/web/gaia-users/license). Acknowledgement: "This
+work has made use of data from the European Space Agency (ESA) mission Gaia
+(https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and
+Analysis Consortium (DPAC,
+https://www.cosmos.esa.int/web/gaia/dpac/consortium)." Each data release
+carries its own credit and citation instructions
+(https://www.cosmos.esa.int/web/gaia-users/credits).
+
+SuperWASP DR1 (Butters et al. 2010), served by CERIT
+(https://wasp.cerit-sc.cz/): "This paper makes use of data from the DR1 of
+the WASP data (Butters et al. 2010) as provided by the WASP consortium, and
+computational resources supplied by the project "e-Infrastruktura CZ"
+(e-INFRA CZ LM2018140) supported by the Ministry of Education, Youth and
+Sports of the Czech Republic."
+
+ASAS-SN Sky Patrol V3 (https://asassn-v3.ifa.hawaii.edu/docs/citation.html):
+cite the V3 paper (in preparation), Kochanek et al. (2017) and Shappee et al.
+(2014), and give the release ids of the data used. "ASAS-SN is supported by
+the Gordon and Betty Moore Foundation through grants GBMF5490 and GBMF10501,
+by the Alfred P. Sloan Foundation through grants G-2021-14192 and
+G-2026-79678, and by the U.S. National Science Foundation through grant
+AST-2407205."
+
+ZTF public data releases through IRSA. IRSA data use terms
+(https://irsa.ipac.caltech.edu/data_use_terms.html): users are expected to
+acknowledge both IRSA and the mission. IRSA acknowledgement
+(https://irsa.ipac.caltech.edu/ack.html): "This research has made use of the
+NASA/IPAC Infrared Science Archive, which is funded by the National
+Aeronautics and Space Administration and operated by the California Institute
+of Technology." ZTF data paper: Masci et al. (2019), PASP 131, 018003
+(Crossref 10.1088/1538-3873/aae8ac).
+
+ExoFOP (https://exofop.ipac.caltech.edu/tess/): "This research has made use
+of the Exoplanet Follow-up Observation Program (ExoFOP; DOI:
+10.26134/ExoFOP5) website, which is operated by the California Institute of
+Technology, under contract with the National Aeronautics and Space
+Administration under the Exoplanet Exploration Program."
+
+NASA Exoplanet Archive
+(https://exoplanetarchive.ipac.caltech.edu/docs/acknowledge.html): "This
+research has made use of the NASA Exoplanet Archive, which is operated by the
+California Institute of Technology, under contract with the National
+Aeronautics and Space Administration under the Exoplanet Exploration
+Program." Cite Christiansen et al. (2025).
+
+SIMBAD and VizieR at CDS (including the VSX catalogue and the Claret 2017 TESS
+limb-darkening tables served by VizieR): acknowledge CDS, Strasbourg, as its
+pages request (Wenger et al. 2000; Ochsenbein et al. 2000). The CDS
+acknowledgement page could not be read on 2026-12-19; its exact wording is
+UNVERIFIED here.
+
+-------------------------------------------------------------------------------
+3. Data redistributed in this repository
+-------------------------------------------------------------------------------
+
+tests/fixtures/ holds three public MAST high-level science product files,
+unchanged, used as recorded test fixtures (tests/fixtures/MANIFEST.toml gives
+their sources and checksums). They are licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/) by their creators and MAST:
+- hlsp_qlp_tess_ffi_s0013-0000000261136679_tess_v01_llc.fits: QLP, TESS
+  Science Office at MIT (DOI 10.17909/t9-r086-e880).
+- hlsp_tess-spoc_tess_phot_0000000261136679-s0001_tess_v1_lc.fits: TESS-SPOC
+  (DOI 10.17909/t9-wpz1-8s54).
+- hlsp_tglc_tess_ffi_gaiaid-4680248784693077504-s0004-cam3-ccd3_tess_v1_llc.fits:
+  TGLC (DOI 10.17909/610m-9474).

@@ -38,7 +38,7 @@ This ADR justifies a **third isolated uv environment**, `envs/tglc/`, as CONVENT
 Findings that support this decision (repository https://github.com/TeHanHunter/TESS_Gaia_Light_Curve, branch `main`, and PyPI, read 2026-11-03):
 
 - **Version.** `tglc` 0.8.1 (PyPI 2026-09-19; `__version__ = "0.8.1"` on `main`). Processing convention `PROCVER=spoc-0.8.0`.
-- **Licence.** MIT ("Copyright (c) 2022 Te Han"). Compatible with GÖLGE's BSD-3-Clause, since the package is installed, not vendored.
+- **Licence.** MIT ("Copyright (c) 2022 Te Han"). Compatible with GÖLGE's licence (BSD-3-Clause when written; MIT since 2026-12-19), since the package is installed, not vendored.
 - **Sectors after 55.**
   - `tglc/ffi_cut.py` requests cutouts with `astroquery.mast.Tesscut.get_cutouts(..., sector=sector)` and has no sector limit.
   - The usage documentation gives `sector=56` as its example.
