@@ -20,6 +20,7 @@ The first public release: the code and records of the exploratory survey of TESS
 - Pixel-level vetting of survivors, tests T1 to T6 (`scripts/p3_vetting.sh`), and the follow-up of one single event, steps F1 to F6, with a PRF fit and ground and space archives (`scripts/p3_followup.sh`).
 - The validation gate on sealed folds of known objects, which export requires (`golge export-candidates`). An install unpacked from a `git archive` now hashes like a checkout of the same commit, so the gate can run on TIKE.
 - Documentation: reproducibility, pre-registrations, glossary, TIKE, release steps; community files, issue forms and CI on pull requests and manual runs.
+- The survey paper (AASTeX v7) and a research note in `paper/`, built with `make` from a generated numbers table and one script per figure; every number and figure is read from the pipeline's files.
 
 ### Changed
 

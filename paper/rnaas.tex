@@ -1,0 +1,63 @@
+%% Research Note of the AAS on TIC 28245562, condensed from golge.tex. Every
+%% number is a macro from numbers.tex (scripts/numbers_table.py). Build: make.
+\documentclass{aastex702}
+
+\input{numbers.tex}
+
+\newcommand{\rj}{\ensuremath{R_{\rm J}}}
+
+\submitjournal{RNAAS}
+\shorttitle{A single-transit candidate around TIC \gCandTic}
+\shortauthors{G\"um\"u\c{s}}
+
+\begin{document}
+
+\title{A single-transit candidate around TIC~\gCandTic\ in TESS full-frame images}
+
+\author[gname=Mehmet,sname=G\"um\"u\c{s}]{Mehmet G\"um\"u\c{s}}
+\affiliation{Independent researcher}
+\email[show]{spacegumus@gmail.com}
+
+\begin{abstract}
+I report one single-transit candidate from a search of \gStarsSearched\ stars that TESS observed only in full-frame images. TIC~\gCandTic\ ($T = \gVetCTmag$) shows one \gCandDepth\,$\pm$\,\gCandDepthErr\,ppt event at BTJD~\gCandTzero\ in Sector~\gCandSector. A pixel-level fit puts \gCandShareTarget\,$\pm$\,\gCandShareSigma\ of the dimming on the target rather than on a neighbour \gCandNeighbourSep\,arcsec away. A transit fit gives a radius of \gCandRadius\,\rj\ with a grazing probability of \gCandGrazing\,\%. The period is not known: TESS and archival photometry exclude \gCandExclAll\,\% of its posterior, and \gCandBandMid\,\% of the remaining mass lies between \gCandBandMidMin\ and \gCandBandMidMax\,d. The search's validation on known planets has not passed, so this is an exploratory candidate, not a planet.
+\end{abstract}
+
+\keywords{\uat{Exoplanet detection methods}{489} --- \uat{Transit photometry}{1709}}
+
+\section{The search}
+
+I searched the TESS \citep{Ricker2015} full-frame-image light curves of the QLP \citep{Huang2020a} and TESS-SPOC \citep{Caldwell2020} products for single transits and for pairs of transits years apart, in \gStarsSearched\ stars with \gTmagMin\ $\le T \le$ \gTmagMax\ that never had a 2-minute or 20-second slot. Every rule that judges data was committed to the code's repository before the data it judges were read. Of \gSurvivorsLate\ events left by the triage in campaigns 17 to 20, \gVettedCount\ looked like transits and were vetted; one, TIC~\gCandTic, passed the pixel test and was followed up. The survey paper describes the search; this note gives the candidate.
+
+\section{The event}
+
+The event is in the TESS-SPOC light curve of Sector~\gCandSector, \gCandDepth\,$\pm$\,\gCandDepthErr\,ppt deep at SNR~\gVetCSnr\ (Figure~\ref{fig:event}). I fitted a transit model \citep{Kreidberg2015} with nested sampling \citep{Speagle2020}, with the star's density from the TESS Input Catalog \citep{Stassun2019}, $R_\star = \gCandRstar\,R_\odot$. The impact parameter is \gCandB\ (\gCandBLow--\gCandBHigh) and the radius \gCandRadius\,\rj\ (\gCandRadiusLow--\gCandRadiusHigh); the 2.5th percentile of the radius is \gCandRadiusFloor\,\rj. With $b$ near 1 the event may be a grazing eclipse.
+
+\begin{figure}
+\plotone{figures/cand_fit.pdf}
+\caption{The event of TIC~\gCandTic\ in the TESS-SPOC light curve of Sector~\gCandSector, binned, with the fitted model at the posterior medians (top) and the residuals (bottom).}\label{fig:event}
+\end{figure}
+
+\section{Where the dimming is}
+
+The difference image puts the dimming's centroid \gVetCTOneOneOffset\,arcsec (\gVetCTOneOneSigma$\sigma$) from the target. A Gaia DR3 \citep{Gaia2023} star \gCandNeighbourDG\,mag fainter lies \gCandNeighbourSep\,arcsec away, inside the same TESS pixel. I fitted the pixel response function to the out-of-event and in-event images with the fluxes of \gCandPrfStars\ stars free; the target carries \gCandShareTarget\,$\pm$\,\gCandShareSigma\ of the dimming and the neighbour \gCandShareNeighbour. The fit's reduced $\chi^2$ is \gCandPrfChiOut, so the shares rest on the misfit being the same in and out of the event.
+
+\section{The period}
+
+The star was observed in Sectors~\gCandFirstSector\ and \gCandSector, \gCandCoveredDays\,d in all. A second dip in Sector~\gCandSector, \gCandOtherDepth\,ppt deep, lies \gCandOtherHoursFromStart\,h after the start of its orbit; I read it as an orbit-start ramp. From the fit, the period posterior holds \gCandSamples\ samples; TESS's coverage excludes \gCandExclTess\,\% of their mass. SuperWASP \citep{Butters2010} (\gCandWaspPoints\ points, $3\sigma$ limit \gCandWaspLimit\,ppt), ASAS-SN \citep{Shappee2014,Kochanek2017} (\gCandAsassnPoints, \gCandAsassnLimit\,ppt) and Gaia DR4 epoch photometry (\gCandGaiaFourPoints, \gCandGaiaFourLimit\,ppt) show no event; ZTF kept no point, as the star saturates it. Together they exclude \gCandExclAll\,\%. Of the mass allowed, \gCandBandMid\,\% lies between \gCandBandMidMin\ and \gCandBandMidMax\,d and \gCandBandLong\,\% between \gCandBandLongMin\ and \gCandBandLongMax\,d. No future TESS sector was listed for the star on the day of the follow-up.
+
+\section{What is open}
+
+This remains a candidate. The search's validation gate, a blind recovery of known planets, failed on its first fold, so nothing it finds is validated. A companion inside the target's pixel, bound or behind it, is not excluded. And one event gives no period. Radial velocities would give the companion's mass and period; high-resolution imaging would test the pixel. The code, the rules and their commit history are public at \gRepoUrl.
+
+\begin{acknowledgments}
+This paper includes data collected with the TESS mission, obtained from the MAST data archive at the Space Telescope Science Institute (STScI). Funding for US Institutions for the TESS mission is provided by the NASA Explorer Program. STScI is operated by the Association of Universities for Research in Astronomy, Inc., under NASA contract NAS5-26555. The search ran on TIKE, the time-series JupyterHub of STScI; I thank the STScI MAST Archive Help Desk for confirming that unattended multi-hour runs on TIKE are permitted (ticket INC0228902). This work has made use of data from the European Space Agency (ESA) mission Gaia (\url{https://www.cosmos.esa.int/gaia}), processed by the Gaia Data Processing and Analysis Consortium (DPAC, \url{https://www.cosmos.esa.int/web/gaia/dpac/consortium}).
+
+\input{ack_archives.tex}
+
+AI tools were used to write the code and analysis scripts and to draft this manuscript. I checked every result, figure and reference and take full responsibility for the content.
+\end{acknowledgments}
+
+\bibliography{refs}{}
+\bibliographystyle{aasjournalv7.1}
+
+\end{document}

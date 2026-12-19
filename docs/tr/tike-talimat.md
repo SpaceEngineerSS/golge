@@ -351,6 +351,40 @@ bash ~/golge-port/scripts/tike_pack_paper.sh
 - **Süre:** birkaç dakika.
 - Arşivi indirip bu bilgisayara getirin; makale oradan kurulur.
 
+## 13. TIC 28245562 takibini yeniden çalıştırma: şekillerin dizileri (2026-12-19, kod `28e6156`)
+
+Yüklenecek tek dosya `golge-code.tar.gz`. **Kurulumu hiçbir şey çalışmıyorken yapın.** Yeni paket yok.
+
+**Kurulum:**
+
+```bash
+chmod u+w ~/golge-port/notebooks/tike_run.ipynb 2>/dev/null; tar -xzf ~/golge-code.tar.gz -C ~/golge-port && bash ~/golge-port/scripts/linux_install.sh
+```
+
+**Çalıştırma (bölüm 11 ile aynı adımlar; arama yapmaz):**
+
+```bash
+bash ~/golge-port/scripts/p3_followup.sh 28245562
+```
+
+- **Ne değişti:** Kurallar ve adımlar aynı (Bölüm D). Takip artık şekillerin arkasındaki dizileri de `followup.json` yanına yazar:
+  - `posterior_samples.parquet`: dönem dağılımının bütün örnekleri;
+  - `period_grid.parquet`: dönem ızgarası; TESS'in ve her arşivin dışladığı, sınadığı ve olay bulduğu dönemler, katlanmış derinlik ve hatası;
+  - `prf_images.fits`: PRF uyumunun olay dışı, olay içi ve fark görüntüleri, uyulan model ve kalıntılar;
+  - `prf_bootstrap.parquet`: PRF paylarının bootstrap çekilişleri.
+- **Çıktı:** yeni bir klasör, `~/golge-data/previews/followup@28e6156/28245562/`. Eski `followup@c2f18e5` klasörüne dokunulmaz.
+- **Kapı:** kod artık arşivden kurulmuş bir kopyada da kapının durumunu hesaplar. Kapı yine reddedecektir, ama bu kez gerekçesi "geçen bir kapı kaydı yok" olmalı, "git checkout değil" değil. Son satırlardan birinde bu gerekçeyi görürsünüz.
+- **Süre:** bölüm 11'deki gibi, yaklaşık 30 ile 40 dakika. İnternet gerekir.
+- **Günlük:** `~/golge-data/runs/p3_followup.log`. Son satır "Nothing is running any more: the server can be stopped" der.
+
+**Geri getirme (yalnızca okur):**
+
+```bash
+tar -czf ~/golge-followup-28e6156.tar.gz -C ~/golge-data/previews followup@28e6156
+```
+
+`~/golge-followup-28e6156.tar.gz` dosyasını indirip bu bilgisayara getirin; makalenin takip şekilleri o klasörden çizilir.
+
 ## Bilmeniz gerekenler
 
 - **Linux'ta hiçbir şey denenmedi.** Burada Linux yok; kabuk katmanının Linux kolları ilk kez 1.-3. adımlarda çalışacak; defter ve ön plan betiği burada yalnızca sahte adımlarla sınandı. Bir hata olursa çıktıyı bana verin, kampanyayı başlatmayın.

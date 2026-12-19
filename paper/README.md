@@ -1,0 +1,30 @@
+# The survey paper
+
+`golge.tex` is the survey paper (AASTeX v7.0.2, two columns); `rnaas.tex` is the research note on TIC 28245562. Both print every number through macros that `scripts/numbers_table.py` writes from the pipeline's own files: `numbers.tex`, `tab_campaigns.tex`, `tab_prereg.tex` and `tab_survivors.tex`. `numbers.csv` gives each value, the text the paper prints and the file and key it came from. Nothing in the text is typed by hand.
+
+## Build
+
+```bash
+make pdf        # both PDFs from the committed numbers and figures; no data needed
+make            # numbers, every figure and both PDFs, from the data
+```
+
+Pinned tools: tectonic 0.17.0 (`TECTONIC=` points at it) and AASTeX v7.0.2, which `make` fetches from the AAS and checks against its sha256. Python runs in the project's environment (`uv sync --frozen` at the repository root).
+
+`make` (with data) reads two places:
+
+- the local data directory (`GOLGE_DATA_DIR`, or the platform default): campaigns 1 to 3, the injection campaign, the triage recovery and the gate;
+- the archive brought back from TIKE (`scripts/tike_pack_paper.sh`, list in `TIKE-FILES.md`), unpacked at `GOLGE_PAPER_TIKE`, by default `golge-paper-data` beside the repository.
+
+A campaign's report is read from the newest tagged preview directory that holds it (`scripts/paperlib.py`). The vetting run is `vetting@ef08fcd`, the follow-up run `followup@c2f18e5`.
+
+## Files
+
+- `scripts/paperlib.py`: paths, sources and the figure style (Okabe-Ito colours, a marker or line style per series).
+- `scripts/numbers_table.py`, `scripts/rate_limit.py`: the numbers table and the upper limit of section 8; its assumptions are in `limit.toml`.
+- `scripts/fig_*.py`: one script per figure, each writing a vector PDF under `figures/`.
+- `release.toml`: the repository URL and the DOIs the availability section prints; empty DOIs print a placeholder.
+- `ack_archives.tex`: the archives' acknowledgements, verbatim from the pages `NOTICE` names.
+- `refs.bib`: every entry fetched by its DOI from Crossref.
+
+The label of everything here: exploratory, validation incomplete. No object is called a planet.
