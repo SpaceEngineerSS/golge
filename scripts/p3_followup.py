@@ -8,7 +8,9 @@ Writes ``<data>/previews/followup[@<tag>]/<TIC>/`` (the tag is
 commit): ``sectors.csv``, ``coverage.csv`` and ``events.csv`` (F1),
 ``periods_allowed.csv`` (F2, and after the archives, F3), ``archives/`` with
 each archive's reply, ``archive_<name>.csv`` per archive, ``prf.csv`` (F4),
-``catalogues.csv`` (F5), ``figures/``, ``ctoi_draft.txt`` (a draft for the
+``catalogues.csv`` (F5), the arrays behind the figures (golge.followup.arrays:
+``posterior_samples.parquet``, ``period_grid.parquet``, ``prf_images.fits``,
+``prf_bootstrap.parquet``), ``figures/``, ``ctoi_draft.txt`` (a draft for the
 author's review, never submitted), the one-page ``followup.md`` and
 ``followup.json``, written last. A star whose ``followup.json`` exists is
 not followed up again.
@@ -61,7 +63,7 @@ from golge.data import mast
 from golge.data.atomic import write_text
 from golge.data.cache import fetch_mast_file, fetch_url
 from golge.endpoints import endpoint
-from golge.followup import archives, coverage, ctoi, periods, prf
+from golge.followup import archives, arrays, coverage, ctoi, periods, prf
 from golge.net import EndpointError, get, network_backoff
 from golge.search.stitch import choose_products
 from golge.validation.gate import GateError, require_gate, state
@@ -633,14 +635,18 @@ def prf_test(  # noqa: PLR0913, PLR0917, PLR0915 - the cutout, the stars and the
     cfg: Mapping[str, Any],
     figures: Path,
     failures: dict[str, str],
-) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Run F4 on one cutout: fluxes of every star, the dip's shares, the verdict (D5)."""
+) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Any] | None]:
+    """Run F4 on one cutout: fluxes of every star, the dip's shares, the verdict (D5).
+
+    Also returns the arrays behind its figure (golge.followup.arrays): the
+    images, the fitted models and residuals, and the bootstrap draws.
+    """
     with fits.open(cut.path) as hdul:
         camera = int(hdul[0].header.get("CAMERA", hdul[1].header.get("CAMERA", 0)))
         ccd = int(hdul[0].header.get("CCD", hdul[1].header.get("CCD", 0)))
     models = prf_models(camera, ccd, failures)
     if not models:
-        return pd.DataFrame(), {"verdict": "not decided", "reason": "no PRF models"}
+        return pd.DataFrame(), {"verdict": "not decided", "reason": "no PRF models"}, None
     shape_ = (cut.cube.shape[1], cut.cube.shape[2])
     half = 0.5 * max(shape_) + float(cfg["prf_margin_px"])
     centre = cut.wcs.pixel_to_world((shape_[1] - 1) / 2.0, (shape_[0] - 1) / 2.0)
@@ -708,6 +714,24 @@ def prf_test(  # noqa: PLR0913, PLR0917, PLR0915 - the cutout, the stars and the
     sigma = float(np.hypot(sigma_boot, sigma_sys))
     total_error = float(np.nanstd(boot_total, ddof=1))
     verdict = prf.verdict(s_t, sigma, total, total_error, cfg)
+    stars = [prf.render(model, shape_, c + shift[0], r + shift[1]) for c, r in positions]
+    saved = {
+        "images": arrays.prf_images(
+            out_image, in_image, stars, (fit_out, fit_in), mask=mask, weight=weight
+        ),
+        "header": {
+            "SHIFTCOL": float(shift[0]),
+            "SHIFTROW": float(shift[1]),
+            "SHARETGT": float(s_t),
+            "SHARENBR": float(s_n),
+            "SIGMA": sigma,
+            "DROPTOT": float(total),
+            "NSTARS": len(keep),
+            "CAMERA": camera,
+            "CCD": ccd,
+        },
+        "bootstrap": (boot_t, boot_total),
+    }
     keep["flux_out"], keep["flux_in"], keep["drop"] = fit_out.fluxes, fit_in.fluxes, drop
     keep["own_depth"] = np.divide(
         drop, fit_out.fluxes, out=np.full(len(drop), np.nan), where=fit_out.fluxes > 0
@@ -740,7 +764,7 @@ def prf_test(  # noqa: PLR0913, PLR0917, PLR0915 - the cutout, the stars and the
         "verdict": verdict,
         "cutout": cut.path,
     }
-    return keep, numbers
+    return keep, numbers, saved
 
 
 # F5: catalogues of both stars -------------------------------------------------
@@ -1190,7 +1214,14 @@ def run(tic: int) -> dict[str, Any]:  # noqa: PLR0915 - the steps in their pre-r
     )
     pad = 0.5 * float(np.log(grid_p[1] / grid_p[0]))
     samples = fit.samples["period"]
+    arrays.write_samples(out, fit.samples)
     excluded = {"TESS": periods.exclude(grid_p, t0, spans, pad)}
+    judged: dict[str, dict[str, np.ndarray]] = {
+        "tested": {},
+        "found": {},
+        "depth": {},
+        "error": {},
+    }
     ranges_tess = periods.allowed_ranges(grid_p, excluded["TESS"], samples)
 
     archive_rows: list[dict[str, Any]] = []
@@ -1210,6 +1241,8 @@ def run(tic: int) -> dict[str, Any]:  # noqa: PLR0915 - the steps in their pre-r
         depth = 1.0 - folded.mean
         snr = depth / folded.error
         excluded[name] = excl
+        judged["tested"][name], judged["found"][name] = tested, found
+        judged["depth"][name], judged["error"][name] = depth, folded.error
         use = tess_allowed & tested
         limit = float(np.nanmedian(3.0 * folded.error[use])) if use.any() else float("nan")
         mass_excluded = periods.sample_mass(grid_p, excl & tess_allowed, samples) / tess_mass
@@ -1265,6 +1298,7 @@ def run(tic: int) -> dict[str, Any]:  # noqa: PLR0915 - the steps in their pre-r
     pd.DataFrame(
         archive_rows, columns=["archive", "period_days", "depth_ppt", "error_ppt", "points"]
     ).to_csv(out / "archive_events.csv", index=False)
+    arrays.write_grid(out, arrays.grid_table(grid_p, excluded, **judged))
     all_excluded = np.logical_or.reduce(list(excluded.values()))
     ranges_all = periods.allowed_ranges(grid_p, all_excluded, samples)
     for frame, name in (
@@ -1287,10 +1321,13 @@ def run(tic: int) -> dict[str, Any]:  # noqa: PLR0915 - the steps in their pre-r
     figure_periods(figures / "f2_periods.png", tic, grid_p, excluded, samples)
 
     cut = vet.tesscut(ra, dec, event.sector, int(cfg_v["cutout_px"]), tic)
-    prf_table, prf_numbers = prf_test(
+    prf_table, prf_numbers, prf_saved = prf_test(
         cut, t0, t14, target_source, neighbour, cfg_v, cfg, figures, failures
     )
     prf_table.to_csv(out / "prf.csv", index=False)
+    if prf_saved is not None:
+        arrays.write_prf(out, prf_saved["images"], prf_saved["header"])
+        arrays.write_bootstrap(out, *prf_saved["bootstrap"])
 
     tic_cone = (
         tic_from_config().region(ra, dec, float(cfg_v["neighbour_arcsec"]) / 3600.0).to_pandas()

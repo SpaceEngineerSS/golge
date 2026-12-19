@@ -1,6 +1,7 @@
 """Tests of the follow-up steps (docs/reports/p3-vetting.md, Part D). All data synthetic."""
 
 from io import BytesIO
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -10,7 +11,7 @@ from astropy.coordinates import SkyCoord
 from astropy.io import fits
 
 from golge.config import load_config
-from golge.followup import archives, coverage, ctoi, periods, prf
+from golge.followup import archives, arrays, coverage, ctoi, periods, prf
 from golge.vetting.aliases import Series
 
 CFG = dict(load_config("exploratory")["followup"])
@@ -318,3 +319,67 @@ def test_the_draft_row_follows_the_template() -> None:
         ctoi.row(columns, {"planet_name": "x"})
     with pytest.raises(ValueError, match="notes exceed"):
         ctoi.row(columns, {"notes": "x" * 121})
+
+
+def test_the_arrays_behind_the_figures_are_saved_and_read_back(tmp_path: Path) -> None:
+    rng = np.random.default_rng(3)
+    samples = {"period": rng.uniform(30.0, 300.0, 50), "k": rng.uniform(0.05, 0.2, 50)}
+    arrays.write_samples(tmp_path, samples)
+    back = pd.read_parquet(tmp_path / arrays.SAMPLES)
+    assert list(back.columns) == ["period", "k"]
+    np.testing.assert_allclose(back["period"], samples["period"])
+    with pytest.raises(ValueError, match="unequal length"):
+        arrays.write_samples(tmp_path, {"period": np.ones(3), "k": np.ones(2)})
+
+    grid = np.geomspace(10.0, 100.0, 7)
+    excluded = {"TESS": grid < 20.0, "Gaia DR4": grid > 80.0}
+    judged = {name: {"Gaia DR4": np.zeros(7, bool)} for name in ("tested", "found")}
+    table = arrays.grid_table(
+        grid,
+        excluded,
+        tested=judged["tested"],
+        found=judged["found"],
+        depth={"Gaia DR4": np.full(7, 1e-3)},
+        error={"Gaia DR4": np.full(7, 2e-4)},
+    )
+    arrays.write_grid(tmp_path, table)
+    back = pd.read_parquet(tmp_path / arrays.GRID)
+    assert back["excluded_TESS"].tolist() == excluded["TESS"].tolist()
+    assert back["excluded_Gaia_DR4"].sum() == int(excluded["Gaia DR4"].sum())
+    assert {"tested_Gaia_DR4", "found_Gaia_DR4", "depth_Gaia_DR4", "error_Gaia_DR4"} <= set(back)
+    with pytest.raises(ValueError, match="does not match the grid"):
+        arrays.grid_table(
+            grid, {"TESS": np.zeros(3, bool)}, tested={}, found={}, depth={}, error={}
+        )
+
+
+def test_the_prf_images_hold_the_fitted_model_and_its_residual(tmp_path: Path) -> None:
+    shape = (9, 9)
+    model = np.exp(-0.5 * (np.subtract.outer(np.arange(-7, 8), 0.0) ** 2)[:, None] / 2.0)
+    model = model * model.T
+    stars = [prf.render(model, shape, 4.0, 4.0), prf.render(model, shape, 6.0, 3.0)]
+    fit_out = prf.Fit(np.array([100.0, 30.0]), 2.0, 1.0)
+    fit_in = prf.Fit(np.array([99.0, 30.0]), 2.0, 1.0)
+    out_image = arrays.model_image(stars, fit_out)
+    in_image = arrays.model_image(stars, fit_in)
+    np.testing.assert_allclose(out_image, 100.0 * stars[0] + 30.0 * stars[1] + 2.0)
+    images = arrays.prf_images(
+        out_image,
+        in_image,
+        stars,
+        (fit_out, fit_in),
+        mask=np.ones(shape, bool),
+        weight=np.ones(shape),
+    )
+    np.testing.assert_allclose(images["residual_out"], 0.0, atol=1e-12)
+    np.testing.assert_allclose(images["difference"], stars[0])
+    arrays.write_prf(tmp_path, images, {"SHARETGT": 1.0, "NSTARS": 2})
+    back, header = arrays.read_prf(tmp_path)
+    assert set(back) == set(arrays.PRF_IMAGES)
+    np.testing.assert_allclose(back["model_out"], images["model_out"])
+    assert header["SHARETGT"] == 1.0
+    assert header["NSTARS"] == 2
+    with pytest.raises(ValueError, match="longer than 8"):
+        arrays.write_prf(tmp_path, images, {"share_target": 1.0})
+    arrays.write_bootstrap(tmp_path, [0.9, 1.1], [20.0, 21.0])
+    assert len(pd.read_parquet(tmp_path / arrays.BOOTSTRAP)) == 2
