@@ -1003,9 +1003,11 @@ def survivors_table(t: Table) -> None:
             else:
                 missing.append(f"campaign {n}, TIC {tic}, BTJD {key[2]}")
                 continue
+            # docs/reports/p3-masked-pass-sign.md: a depth <= 0 is the masked-pass defect.
+            mark = r"$^\dagger$" if float(r["depth"]) <= 0 else ""
             cells = [
                 str(n),
-                str(tic),
+                f"{tic}{mark}",
                 str(r["kind"]),
                 key[2],
                 fmt(1000 * float(r["depth"]), 1).replace("-", "$-$", 1),
@@ -1026,6 +1028,83 @@ def survivors_table(t: Table) -> None:
         raise ValueError(msg)
     (paperlib.PAPER / "tab_survivors.tex").write_text(
         "\n".join(body) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
+def masked_defect(t: Table) -> None:
+    """Add the masked-pass defect: the events it touched, its one survivor and the fix's commit.
+
+    docs/reports/p3-masked-pass-sign.md: a masked pass that found no dip was kept
+    as the measurement, so the promoted row carries a depth <= 0.
+    """
+    label = "previews/campaign-N[@newest]/promoted_tces.csv#kind,depth"
+    counts = {"single": [0, 0], "duo": [0, 0]}
+    for n in SEARCHED_CAMPAIGNS:
+        src = paperlib.preview_file(n, "promoted_tces.csv")
+        if src is None:
+            continue
+        table = pd.read_csv(src.path, usecols=["kind", "depth"])
+        for kind, (total, low) in list(counts.items()):
+            rows = table[table["kind"] == kind]
+            counts[kind] = [total + len(rows), low + int((rows["depth"] <= 0).sum())]
+    t.add("defectSinglesTotal", counts["single"][0], label)
+    t.add("defectSingles", counts["single"][1], f"{label} (single, depth<=0)")
+    t.add("defectDuosTotal", counts["duo"][0], label)
+    t.add("defectDuos", counts["duo"][1], f"{label} (duo, depth<=0)")
+    hits = []
+    for n in SEARCHED_CAMPAIGNS:
+        src = paperlib.preview_file(n, "triage/triage.json")
+        if src is not None:
+            hits += [(n, r) for r in read_json(src)["survivors_shown"] if float(r["depth"]) <= 0]
+    t.add(
+        "defectSurvivors",
+        len(hits),
+        "previews/campaign-N[@newest]/triage/triage.json#survivors_shown",
+    )
+    if len(hits) != 1:
+        msg = f"the text describes one survivor with a depth <= 0, found {len(hits)}"
+        raise ValueError(msg)
+    campaign, row = hits[0]
+    tic = int(row["tic_id"])
+    t.add("defectTic", tic, f"previews/campaign-{campaign}/triage/triage.json", str(tic))
+    t.add("defectCampaign", campaign, f"previews/campaign-{campaign}/triage/triage.json")
+    det = paperlib.campaign_file(campaign, f"search/observed/tic{tic}_detections.parquet")
+    d = pd.read_parquet(det.path).iloc[0]
+    for name, key, scale, digits in (
+        ("defectSearchDepth", "search_depth", 1000.0, 2),
+        ("defectSearchSnr", "search_snr", 1.0, 1),
+        ("defectMaskedDepth", "masked_depth", 1000.0, 2),
+        ("defectMaskedSnr", "masked_snr", 1.0, 1),
+    ):
+        value = float(d[key])
+        t.add(name, value, at(det, key), fmt(scale * value, digits).replace("-", "$-$", 1))
+    shift = float(d["masked_t0_btjd"]) - float(d["search_t0_btjd"])
+    t.add("defectShift", shift, at(det, "masked_t0_btjd-search_t0_btjd"), fmt(shift, 2))
+    out = subprocess.run(
+        [  # noqa: S607 - git from PATH
+            "git",
+            "log",
+            "--format=%h",
+            "-S",
+            "No box near the event dims",
+            "--",
+            "src/golge/search/single.py",
+        ],
+        cwd=paperlib.REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    commits = out.stdout.split()
+    if not commits:
+        msg = "the masked-pass fix is not in the git history"
+        raise ValueError(msg)
+    fix = commits[-1]
+    t.add(
+        "defectFixCommit",
+        fix,
+        "git log -S'No box near the event dims' -- src/golge/search/single.py",
+        "\\texttt{" + fix + "}",
     )
 
 
@@ -1130,6 +1209,7 @@ def main() -> None:
     survey_extras(t)
     survivors_table(t)
     triage_rules(t)
+    masked_defect(t)
     retriage(t)
     write(t, rows)
     bad = [r for r in t.rows if r[2] in ("nan", "inf") or r[1] in ("nan", "inf")]

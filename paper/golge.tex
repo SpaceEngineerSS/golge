@@ -137,6 +137,8 @@ I read every survivor and every event of the second look by eye. The false posit
 
 Table~\ref{tab:survivors} lists all \gSurvivorRows\ survivors with their readings. Campaigns 17 to 20 left \gSurvivorsLate\ TCEs on \gSurvivorStarsLate\ stars (Figure~\ref{fig:survivors}). \gVettedCountCap\ of these stars looked like transits and were vetted (Section~\ref{sec:vetting}); I read the others as background excursions or scattered light, stellar variability, or events the second product does not show. The eclipsing-binary side report lists \gEbStarsEarly\ stars in campaigns 1, 2 and 15 that no catalogue knows as eclipsing, and in campaigns 17 to 20 \gEbStarsLate\ stars that I read as noise of the ecliptic band, where moving objects cross the fields (Figure~\ref{fig:eb}).
 
+Reading Table~\ref{tab:survivors} showed a defect of the search. Campaign~\gDefectCampaign's survivor, TIC~\gDefectTic, has a negative depth. A single event is promoted on the SNR of the search pass, but its time, duration and depth are measured in a second, masked pass that detrends the sector again with the event left out of the trend fit. When no box near the event dimmed in that pass, the code kept the least negative box as the measurement instead of reporting that the masked pass had failed. For TIC~\gDefectTic\ the search pass found a dip of \gDefectSearchDepth\,\ppt\ at SNR \gDefectSearchSnr; the masked pass found none (\gDefectMaskedDepth\,\ppt, SNR \gDefectMaskedSnr), and the TCE carries that measurement, \gDefectShift\,d later, where the triage measured its columns. Of \gDefectSinglesTotal\ promoted single events \gDefectSingles\ carry such a depth, and of \gDefectDuosTotal\ duos at least \gDefectDuos; TIC~\gDefectTic\ is the only survivor among them. Because promotion uses the search pass, the defect cannot remove a real dip, but it can keep a spurious one. It is fixed in code \gDefectFixCommit\ for future campaigns; the campaigns here were not run again, and the row of TIC~\gDefectTic\ in Table~\ref{tab:survivors} is marked.
+
 \begin{figure*}
 \plotone{figures/survivors.pdf}
 \caption{The TCEs that the triage left in campaigns 17 to 20: duration against depth (left) and companion radius against SNR (right). The \gVettedCount\ vetted stars are marked with their verdicts.}\label{fig:survivors}
@@ -257,7 +259,7 @@ Table~\ref{tab:survivors} lists every TCE the triage left, \gSurvivorRows\ in \g
 \startdata
 \input{tab_survivors.tex}
 \enddata
-\tablecomments{N: campaign. BTJD: the event's mid-time (the first event of a duo). Reading: the vetting verdict for the \gVettedCount\ vetted stars (Section~\ref{sec:vetting}); for the others, my reading as recorded in the repository's reports (\texttt{paper/readings.csv} names the report of each). ``Not a transit'' without a class: the reading recorded no class; ``columns'' names what the triage's report columns show for that event.}
+\tablecomments{N: campaign. BTJD: the event's mid-time (the first event of a duo). Reading: the vetting verdict for the \gVettedCount\ vetted stars (Section~\ref{sec:vetting}); for the others, my reading as recorded in the repository's reports (\texttt{paper/readings.csv} names the report of each). ``Not a transit'' without a class: the reading recorded no class; ``columns'' names what the triage's report columns show for that event. $^\dagger$The search's masked pass found no dip for this event; its depth and time are that pass's, and its search pass found a dip (Section~\ref{sec:results}).}
 \end{deluxetable*}
 
 \section{Rules and pre-registrations}\label{app:rules}

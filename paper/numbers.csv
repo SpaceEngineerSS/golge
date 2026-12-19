@@ -363,6 +363,19 @@ survivorRows,31,31,previews/campaign-N[@newest]/triage/triage.json#survivors_sho
 triageRules,11,11,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
 triageCampaignsAllRules,19,19,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
 triageCampaignsLacking,0,0,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
+defectSinglesTotal,7657,"7{,}657","previews/campaign-N[@newest]/promoted_tces.csv#kind,depth"
+defectSingles,6,6,"previews/campaign-N[@newest]/promoted_tces.csv#kind,depth (single, depth<=0)"
+defectDuosTotal,180622,"180{,}622","previews/campaign-N[@newest]/promoted_tces.csv#kind,depth"
+defectDuos,2,2,"previews/campaign-N[@newest]/promoted_tces.csv#kind,depth (duo, depth<=0)"
+defectSurvivors,1,1,previews/campaign-N[@newest]/triage/triage.json#survivors_shown
+defectTic,73243990,73243990,previews/campaign-11/triage/triage.json
+defectCampaign,11,11,previews/campaign-11/triage/triage.json
+defectSearchDepth,0.0005015394288275666,0.50,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#search_depth
+defectSearchSnr,12.632940674347214,12.6,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#search_snr
+defectMaskedDepth,-0.00028979169147352624,$-$0.29,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#masked_depth
+defectMaskedSnr,-2.8254878347229737,$-$2.8,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#masked_snr
+defectShift,1.156482317318023,1.16,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#masked_t0_btjd-search_t0_btjd
+defectFixCommit,b79f9a1,\texttt{b79f9a1},git log -S'No box near the event dims' -- src/golge/search/single.py
 retriageBefore,4,4,data:previews/campaign-2@1c1300b/triage/triage.json#survivors
 retriageAfter,3,3,data:previews/campaign-2@28e6156/triage/triage.json#survivors
 retriageRulesBefore,8,8,data:previews/campaign-2@1c1300b/triage/triage.json#cumulative_in_order
