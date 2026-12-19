@@ -130,12 +130,6 @@ def sync(workers: int = 4) -> dict[str, object]:
     return record
 
 
-def listed_sectors() -> dict[float, list[int]]:
-    """Return, per exposure time, the sectors whose list is in the local table."""
-    record = json.loads(table_path().with_suffix(".json").read_text(encoding="utf-8"))
-    return {exptime: [int(s) for s in record[f"{kind}_sectors"]] for kind, exptime in KINDS.items()}
-
-
 def short_cadence_sectors(
     tic_ids: Iterable[int], exptimes_s: Iterable[float]
 ) -> dict[int, list[int]]:
