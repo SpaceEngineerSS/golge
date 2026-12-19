@@ -1,16 +1,17 @@
 """Where the dip of TIC 28245562 is: the PRF test of the follow-up, ``figures/cand_prf.pdf``.
 
-Left: the mean out-of-event image of the event's TESScut cube, with every
-Gaia DR3 star the PRF fit used (at its position moved to the event, plus the
-fit's common shift) and the fit region. Middle: out of event minus in event.
-Right: the shares of the summed flux drop the fit gives the target and its
-neighbour, with the error of the run.
+Top row: the mean out-of-event image of the event's TESScut cube, the model
+the PRF fit gives it (every Gaia DR3 star of the fit times its fitted flux,
+plus a constant background) and the residual. Bottom row: the same for the
+difference, out of event minus in event, whose model is the difference of
+the two fits. Model and residual are shown inside the fit region only. The
+markers are the stars of the fit at their positions moved to the event plus
+the fit's common shift. Right: the target's share of the summed flux drop
+in every bootstrap draw, with the share the run reports and its error.
 
-The fitted PRF models are not drawn: the SPOC PRF files the run read from
-MAST are not among the saved outputs, and the paper downloads nothing.
-
-Read: the follow-up run's ``followup.json`` (event, F4), ``prf.csv`` (the
-stars, their fitted positions and flux drops) and the cached TESScut cube.
+Read: the follow-up run's ``prf_images.fits`` (the images, the fitted models
+and residuals, the fit region; the shift in its header), ``prf.csv`` (the
+stars), ``prf_bootstrap.parquet`` (the draws) and ``followup.json`` (F4).
 """
 
 import json
@@ -18,106 +19,133 @@ import json
 import numpy as np
 import pandas as pd
 from matplotlib import patheffects
+from matplotlib.axes import Axes
 from matplotlib.patches import Rectangle
 
-import cutouts
 import paperlib
-from golge.config import load_config
-from golge.followup import prf
-from golge.vetting import pixels
+from golge.followup import arrays
 
 OUTLINE = [patheffects.withStroke(linewidth=1.6, foreground="white")]
+OTHERS = 2  # prf.csv order: 0 target, 1 neighbour, 2 the other stars
+
+
+def _stars(ax: Axes, stars: pd.DataFrame, shift: tuple[float, float]) -> None:
+    """Mark the target, the neighbour and the other stars of the fit."""
+    col = stars["col"].to_numpy(dtype=float) + shift[0]
+    row = stars["row"].to_numpy(dtype=float) + shift[1]
+    order = stars["order"].to_numpy(dtype=int)
+    ax.scatter(
+        col[order == OTHERS],
+        row[order == OTHERS],
+        s=14,
+        facecolors="none",
+        edgecolors="white",
+        linewidths=0.7,
+    )
+    ax.plot(
+        col[order == 0], row[order == 0], "x", ms=7, mew=1.6, color="black", path_effects=OUTLINE
+    )
+    ax.plot(
+        col[order == 1],
+        row[order == 1],
+        "+",
+        ms=8,
+        mew=1.6,
+        color=paperlib.COLOURS["vermilion"],
+        path_effects=OUTLINE,
+    )
 
 
 def main() -> None:
     """Write ``figures/cand_prf.pdf``."""
     plt = paperlib.setup()
     summary = json.loads(paperlib.followup_file("followup.json").path.read_text(encoding="utf-8"))
+    images, _ = arrays.read_prf(paperlib.followup_file(arrays.PRF).path.parent)
     stars = pd.read_csv(paperlib.followup_file("prf.csv").path)
-    cfg_v = load_config("exploratory")["vetting"]
-    cfg = load_config("exploratory")["followup"]
+    draws = pd.read_parquet(paperlib.followup_file(arrays.BOOTSTRAP).path)
     f4 = summary["F4"]
-    t0 = float(summary["fit"]["percentiles"]["t0"][1])
-    t14 = float(summary["tce"]["duration_days"])
-    cut = cutouts.read(paperlib.CANDIDATE_TIC, int(summary["event"]["sector"]))
-    inside, outside = pixels.event_masks(cut.time, cut.good, t0, t14, cfg_v)
-    out_image = np.nanmean(cut.cube[outside], axis=0)
-    in_image = np.nanmean(cut.cube[inside], axis=0)
     shift = (float(f4["shift_px"][0]), float(f4["shift_px"][1]))
-    col = stars["col"].to_numpy(dtype=float) + shift[0]
-    row = stars["row"].to_numpy(dtype=float) + shift[1]
-    order = stars["order"].to_numpy(dtype=int)
-    shape_ = out_image.shape
-    mask = prf.central_mask(
-        shape_, (col[order == 0][0], row[order == 0][0]), int(cfg["prf_fit_px"])
+    mask = images["mask"].astype(bool)
+    rows, cols = np.nonzero(mask)
+    box = (cols.min() - 0.5, rows.min() - 0.5, float(np.ptp(cols) + 1), float(np.ptp(rows) + 1))
+    inside = np.where(mask, 1.0, np.nan)
+    panels = (
+        (
+            "out of event",
+            images["out"],
+            images["model_out"] * inside,
+            images["residual_out"] * inside,
+        ),
+        (
+            "out minus in",
+            images["difference"],
+            (images["model_out"] - images["model_in"]) * inside,
+            (images["residual_out"] - images["residual_in"]) * inside,
+        ),
     )
-    rows_cols = np.nonzero(mask)
 
-    fig = plt.figure(figsize=(paperlib.PAGE_IN, 2.35))
-    grid = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.0, 0.8], wspace=0.6)
-    for i, (image, title) in enumerate(
-        ((out_image, "out of event"), (out_image - in_image, "out minus in"))
-    ):
-        ax = fig.add_subplot(grid[i])
-        shown = ax.imshow(image, origin="lower", cmap="cividis", interpolation="nearest")
-        shown.set_rasterized(True)
-        bar = fig.colorbar(shown, ax=ax, fraction=0.046, pad=0.03)
-        bar.set_label(r"e$^-$ s$^{-1}$")
-        ax.add_patch(
-            Rectangle(
-                (rows_cols[1].min() - 0.5, rows_cols[0].min() - 0.5),
-                float(np.ptp(rows_cols[1]) + 1),
-                float(np.ptp(rows_cols[0]) + 1),
-                fill=False,
-                edgecolor="white",
-                linewidth=0.7,
-                linestyle="--",
+    fig = plt.figure(figsize=(paperlib.PAGE_IN, 3.55))
+    grid = fig.add_gridspec(2, 5, width_ratios=[1.0, 1.0, 1.0, 0.12, 0.95], wspace=0.5, hspace=0.25)
+    for r, (label, data, model, residual) in enumerate(panels):
+        low, high = float(np.nanmin(data[mask])), float(np.nanmax(data[mask]))
+        reach = float(np.nanmax(np.abs(residual)))
+        for c, (image, title, cmap, limits) in enumerate(
+            (
+                (data, label, "cividis", (low, high)),
+                (model, "model", "cividis", (low, high)),
+                (residual, "residual", "PuOr_r", (-reach, reach)),
             )
-        )
-        others = order == 2  # noqa: PLR2004 - prf.csv order: 0 target, 1 neighbour, 2 the other stars
-        ax.scatter(
-            col[others], row[others], s=14, facecolors="none", edgecolors="white", linewidths=0.7
-        )
-        ax.plot(
-            col[order == 0],
-            row[order == 0],
-            "x",
-            ms=7,
-            mew=1.6,
-            color="black",
-            path_effects=OUTLINE,
-        )
-        ax.plot(
-            col[order == 1],
-            row[order == 1],
-            "+",
-            ms=8,
-            mew=1.6,
-            color=paperlib.COLOURS["vermilion"],
-            path_effects=OUTLINE,
-        )
-        ax.set_xlim(-0.5, shape_[1] - 0.5)
-        ax.set_ylim(-0.5, shape_[0] - 0.5)
-        ax.set_xticks([])
-        ax.set_yticks([])
-        ax.set_title(title)
+        ):
+            ax = fig.add_subplot(grid[r, c])
+            shown = ax.imshow(
+                image,
+                origin="lower",
+                cmap=cmap,
+                vmin=limits[0],
+                vmax=limits[1],
+                interpolation="nearest",
+            )
+            shown.set_rasterized(True)
+            bar = fig.colorbar(shown, ax=ax, fraction=0.046, pad=0.03)
+            bar.set_label(r"e$^-$ s$^{-1}$")
+            ax.add_patch(
+                Rectangle(
+                    box[:2],
+                    box[2],
+                    box[3],
+                    fill=False,
+                    edgecolor="white" if c < 2 else "black",  # noqa: PLR2004 - the residual's scale is light
+                    linewidth=0.7,
+                    linestyle="--",
+                )
+            )
+            if c == 0:
+                _stars(ax, stars, shift)
+            ax.set_xlim(-0.5, mask.shape[1] - 0.5)
+            ax.set_ylim(-0.5, mask.shape[0] - 0.5)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            ax.set_title(title)
 
-    ax = fig.add_subplot(grid[2])
-    shares = [float(f4["share_target"]), float(f4["share_neighbour"])]
+    ax = fig.add_subplot(grid[:, 4])
+    share = float(f4["share_target"])
     sigma = float(f4["sigma"])
-    ax.bar(
-        [0, 1],
-        shares,
-        yerr=[sigma, sigma],
-        color=["0.35", "white"],
-        edgecolor="black",
-        capsize=3,
-        width=0.6,
+    ax.hist(
+        draws["share_target"].to_numpy(dtype=float),
+        bins=20,
+        orientation="horizontal",
+        color="0.75",
+        edgecolor="0.35",
+        linewidth=0.5,
     )
-    ax.set_xticks([0, 1], ["target", "neighbour"])
-    ax.axhline(0.0, color="black", lw=0.6)
-    ax.set_ylabel("share of the flux drop")
-    ax.set_xlim(-0.6, 1.6)
+    ax.axhline(share, color="black", lw=1.0)
+    ax.axhspan(share - sigma, share + sigma, color=paperlib.COLOURS["sky"], alpha=0.35, lw=0)
+    ax.axhline(0.0, color=paperlib.COLOURS["vermilion"], lw=0.9, ls="--")
+    ax.set_ylim(-0.1, 1.45)
+    ax.set_ylabel("target's share of the flux drop")
+    ax.set_xlabel("bootstrap draws")
+    ax.yaxis.set_label_position("right")
+    ax.yaxis.tick_right()
     print(paperlib.save(fig, "cand_prf"))
 
 

@@ -1,16 +1,14 @@
-"""The periods TIC 28245562 may still have, ``figures/cand_periods.pdf``.
+"""The periods TIC 28245562 may have, ``figures/cand_periods.pdf``.
 
-Top: the fit's period posterior that survives, as mass per bin of log
-period: the share left by the TESS coverage (F2) and the share left once the
-archives' folds exclude their periods too (F3). Bottom: the period ranges
-each allows, so that the gaps are the excluded periods.
+Top: the fit's whole period posterior, as samples per bin of log period,
+with the samples left once the TESS coverage excludes its periods (F2) and
+once the archives' folds exclude theirs too (F3). A sample belongs to the
+grid period nearest it in ln P, as in the run. Bottom: the share of the grid
+periods in each bin that TESS, and TESS with the archives, exclude.
 
-Read: the follow-up run's ``periods_allowed_tess.csv`` (ranges allowed by
-TESS, with the posterior mass in each), ``periods_allowed.csv`` (ranges
-allowed by TESS and the archives) and ``followup.json`` (F2, F3).
-
-The posterior samples the run drew are not saved, so the mass the TESS
-coverage excludes is not drawn as a distribution; F2 gives its total.
+Read: the follow-up run's ``posterior_samples.parquet`` (the samples),
+``period_grid.parquet`` (the grid and the periods each data set excludes)
+and ``followup.json`` (F2 and F3, whose shares the samples reproduce).
 """
 
 import json
@@ -19,83 +17,78 @@ import numpy as np
 import pandas as pd
 
 import paperlib
+from golge.followup import arrays, periods
 
-BINS_PER_DECADE = 40
-
-
-def _mass_per_bin(ranges: pd.DataFrame, edges: np.ndarray) -> np.ndarray:
-    """Return the posterior mass of ``ranges`` per bin, each range shared by its log overlap."""
-    out = np.zeros(len(edges) - 1)
-    lo_e, hi_e = np.log(edges[:-1]), np.log(edges[1:])
-    for lo, hi, mass in zip(
-        np.log(ranges["period_min_days"].to_numpy(dtype=float)),
-        np.log(ranges["period_max_days"].to_numpy(dtype=float)),
-        ranges["mass"].to_numpy(dtype=float),
-        strict=True,
-    ):
-        if hi <= lo:
-            out[min(max(np.searchsorted(edges, np.exp(lo)) - 1, 0), len(out) - 1)] += mass
-            continue
-        overlap = np.clip(np.minimum(hi_e, hi) - np.maximum(lo_e, lo), 0.0, None)
-        out += mass * overlap / (hi - lo)
-    return out
+BINS_PER_DECADE = 30
+TOLERANCE = 1e-9  # the shares from the saved arrays must equal the run's
 
 
 def main() -> None:
     """Write ``figures/cand_periods.pdf``."""
     plt = paperlib.setup()
-    tess = pd.read_csv(paperlib.followup_file("periods_allowed_tess.csv").path)
-    both = pd.read_csv(paperlib.followup_file("periods_allowed.csv").path)
     summary = json.loads(paperlib.followup_file("followup.json").path.read_text(encoding="utf-8"))
-    sampled = tess[tess["mass"] > 0]
-    low = float(np.log10(sampled["period_min_days"].min()))
-    high = float(np.log10(sampled["period_max_days"].max()))
-    edges = np.logspace(
-        np.floor(low * 10) / 10, np.ceil(high * 10) / 10, int((high - low) * BINS_PER_DECADE) + 2
+    samples = pd.read_parquet(paperlib.followup_file(arrays.SAMPLES).path)["period"].to_numpy(
+        dtype=float
     )
+    grid = pd.read_parquet(paperlib.followup_file(arrays.GRID).path)
+    grid_p = grid["period_days"].to_numpy(dtype=float)
+    tess = grid["excluded_TESS"].to_numpy(dtype=bool)
+    every = np.logical_or.reduce(
+        [grid[c].to_numpy(dtype=bool) for c in grid.columns if c.startswith("excluded_")]
+    )
+    nearest = periods.nearest_index(grid_p, samples)
+    shares = (float(np.mean(tess[nearest])), float(np.mean(every[nearest])))
+    reported = (
+        float(summary["F2"]["mass_excluded_by_tess"]),
+        float(summary["F3_mass_excluded_total"]),
+    )
+    if max(abs(a - b) for a, b in zip(shares, reported, strict=True)) > TOLERANCE:
+        msg = f"the saved arrays give {shares}, the run reported {reported}"
+        raise ValueError(msg)
 
-    fig = plt.figure(figsize=(paperlib.COLUMN_IN, 3.2))
-    grid = fig.add_gridspec(2, 1, height_ratios=[3, 1], hspace=0.08)
-    ax = fig.add_subplot(grid[0])
-    strip = fig.add_subplot(grid[1], sharex=ax)
-    m_tess = _mass_per_bin(tess[tess["mass"] > 0], edges)
-    m_both = _mass_per_bin(both[both["mass"] > 0], edges)
-    ax.stairs(m_tess, edges, fill=True, color=paperlib.COLOURS["sky"], label="allowed by TESS")
-    ax.stairs(
-        m_both,
-        edges,
+    low = np.floor(np.log10(samples.min()) * 10) / 10
+    high = np.ceil(np.log10(samples.max()) * 10) / 10
+    edges = np.logspace(low, high, round((high - low) * BINS_PER_DECADE) + 1)
+    fig = plt.figure(figsize=(paperlib.COLUMN_IN, 3.3))
+    layout = fig.add_gridspec(2, 1, height_ratios=[2.4, 1], hspace=0.08)
+    ax = fig.add_subplot(layout[0])
+    below = fig.add_subplot(layout[1], sharex=ax)
+    ax.hist(samples, bins=edges, histtype="step", color="black", lw=0.9, label="posterior")
+    ax.hist(
+        samples[~tess[nearest]],
+        bins=edges,
+        color=paperlib.COLOURS["sky"],
+        label=f"allowed by TESS ({100 * (1 - shares[0]):.1f} %)",
+    )
+    ax.hist(
+        samples[~every[nearest]],
+        bins=edges,
+        histtype="step",
         color=paperlib.COLOURS["vermilion"],
         lw=1.0,
-        label="allowed by TESS and the archives",
+        ls="--",
+        label=f"and by the archives ({100 * (1 - shares[1]):.1f} %)",
     )
     ax.set_xscale("log")
-    ax.set_ylabel("posterior mass per bin")
+    ax.set_ylabel("samples per bin")
     ax.tick_params(labelbottom=False)
     ax.legend(loc="upper left")
-    excluded = float(summary["F2"]["mass_excluded_by_tess"])
-    ax.text(
-        0.97,
-        0.62,
-        f"excluded by TESS: {100 * excluded:.1f} %",
-        transform=ax.transAxes,
-        ha="right",
-        va="top",
-        fontsize=7,
-    )
-    for y, (ranges, colour) in enumerate(
-        ((both, paperlib.COLOURS["vermilion"]), (tess, paperlib.COLOURS["sky"]))
+
+    index = np.digitize(grid_p, edges) - 1
+    keep = (index >= 0) & (index < len(edges) - 1)
+    counts = np.bincount(index[keep], minlength=len(edges) - 1)
+    for mask, colour, style, label in (
+        (tess, paperlib.COLOURS["sky"], "-", "TESS"),
+        (every, paperlib.COLOURS["vermilion"], "--", "TESS + archives"),
     ):
-        spans = list(
-            zip(
-                ranges["period_min_days"].to_numpy(dtype=float),
-                (ranges["period_max_days"] - ranges["period_min_days"]).to_numpy(dtype=float),
-                strict=True,
-            )
-        )
-        strip.broken_barh(spans, (y + 0.15, 0.7), color=colour, linewidth=0)
-    strip.set_yticks([0.5, 1.5], ["TESS + archives", "TESS"])
-    strip.set_ylim(0, 2)
-    strip.set_xlabel("period (days)")
+        hits = np.bincount(index[keep], weights=mask[keep], minlength=len(edges) - 1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            share = np.where(counts > 0, hits / counts, np.nan)
+        below.stairs(share, edges, color=colour, ls=style, lw=1.0, label=label)
+    below.legend(loc="upper right", handlelength=1.6)
+    below.set_ylim(0, 1.05)
+    below.set_ylabel("periods\nexcluded")
+    below.set_xlabel("period (days)")
     print(paperlib.save(fig, "cand_periods"))
 
 

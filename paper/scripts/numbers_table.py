@@ -19,10 +19,12 @@ import tomllib
 from dataclasses import dataclass, field
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 import paperlib
 import rate_limit
+from golge.followup import arrays, periods
 from paperlib import Source
 
 SEARCHED = "ready"
@@ -421,6 +423,7 @@ def followup(t: Table) -> None:
     t.add("candFutureSectors", len(f1["future_sectors"]), at(src, "F1.future_sectors"))
     followup_periods(t, f, src)
     followup_prf(t, f, src)
+    followup_arrays(t, f, src)
 
 
 def followup_periods(t: Table, f: dict[str, Any], src: Source) -> None:
@@ -537,6 +540,76 @@ def followup_prf(t: Table, f: dict[str, Any], src: Source) -> None:
             f"{events}#{tcol}[0]",
             plain(float(first[tcol]), 2),
         )
+
+
+def followup_arrays(t: Table, f: dict[str, Any], src: Source) -> None:
+    """Add the values read from the arrays the follow-up saved beside followup.json."""
+    t.add("candRunCode", f["code"], at(src, "code"), str(f["code"]).split("@", 1)[1])
+    samples_src = paperlib.followup_file(arrays.SAMPLES)
+    grid_src = paperlib.followup_file(arrays.GRID)
+    period = pd.read_parquet(samples_src.path)["period"].to_numpy(dtype=float)
+    if len(period) != int(f["F2"]["posterior_samples"]):
+        msg = (
+            f"{samples_src} holds {len(period)} samples, F2 reports {f['F2']['posterior_samples']}"
+        )
+        raise ValueError(msg)
+    low, mid, high = (float(v) for v in np.percentile(period, [15.865, 50.0, 84.135]))
+    for name, value in (("Median", mid), ("Low", low), ("High", high)):
+        t.add(f"candPeriod{name}", value, f"{samples_src}#period", fmt(value, 0))
+    grid = pd.read_parquet(grid_src.path)
+    nearest = periods.nearest_index(grid["period_days"].to_numpy(dtype=float), period)
+    archives = {"SuperWASP": "Wasp", "ASAS-SN": "Asassn", "Gaia DR4": "GaiaFour"}
+    for name, tag in archives.items():
+        excluded = grid[f"excluded_{arrays.column(name)}"].to_numpy(dtype=bool)
+        tested = grid[f"tested_{arrays.column(name)}"].to_numpy(dtype=bool)
+        label = f"{grid_src}#excluded_{arrays.column(name)}; {samples_src}#period"
+        share = float(np.mean(excluded[nearest]))
+        t.add(f"cand{tag}MassAll", share, label, pct(share))
+        of_tested = float(excluded[tested].sum() / max(int(tested.sum()), 1))
+        t.add(
+            f"cand{tag}TestedExcluded",
+            of_tested,
+            f"{grid_src}#excluded_{arrays.column(name)}/tested_{arrays.column(name)}",
+            pct(of_tested, 0),
+        )
+    f4 = f["F4"]
+    t.add(
+        "candShareSigmaBoot",
+        f4["sigma_bootstrap"],
+        at(src, "F4.sigma_bootstrap"),
+        fmt(f4["sigma_bootstrap"], 2),
+    )
+    t.add(
+        "candShareSigmaShift",
+        f4["sigma_shift"],
+        at(src, "F4.sigma_shift"),
+        fmt(f4["sigma_shift"], 2),
+    )
+    boot_src = paperlib.followup_file(arrays.BOOTSTRAP)
+    t.add("candBootstrapDraws", len(pd.read_parquet(boot_src.path)), str(boot_src))
+    prf_src = paperlib.followup_file(arrays.PRF)
+    images, _ = arrays.read_prf(prf_src.path.parent)
+    mask = images["mask"].astype(bool)
+    resid_diff = (images["residual_out"] - images["residual_in"])[mask]
+    out_share = float(np.max(np.abs(images["residual_out"][mask])) / np.max(images["out"][mask]))
+    diff_share = float(np.max(np.abs(resid_diff)) / np.max(images["difference"][mask]))
+    t.add("candPrfResidOut", out_share, f"{prf_src}#RESIDUAL_OUT/OUT in MASK", pct(out_share))
+    t.add(
+        "candPrfResidDiff",
+        diff_share,
+        f"{prf_src}#RESIDUAL_IN-OUT/DIFFERENCE in MASK",
+        pct(diff_share, 0),
+    )
+    # The difference's noise per pixel is at least twice the out-of-event variance of the
+    # mean (WEIGHT is its inverse), since fewer cadences are in the event: this mean square
+    # is an upper bound on the difference residual's reduced chi-square.
+    chi_diff = float(np.mean(resid_diff**2 * images["weight"][mask] / 2.0))
+    t.add(
+        "candPrfChiDiff",
+        chi_diff,
+        f"{prf_src}#RESIDUAL_OUT-RESIDUAL_IN, WEIGHT in MASK",
+        fmt(chi_diff, 1),
+    )
 
 
 def rate(t: Table) -> None:

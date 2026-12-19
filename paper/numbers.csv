@@ -167,70 +167,86 @@ vetCSnr,18.737922862430377,18.7,tike:previews/vetting@ef08fcd/28245562/vetting.j
 vetCTmag,12.2217,12.22,tike:previews/vetting@ef08fcd/28245562/vetting.json#tce.tmag
 vetCCampaign,campaign-18,18,tike:previews/vetting@ef08fcd/28245562/vetting.json#campaign
 vetCNeighbours,14,14,tike:previews/vetting@ef08fcd/28245562/vetting.json#neighbours
-candTic,28245562,28245562,tike:previews/followup@c2f18e5/28245562/followup.json#tic_id
-candTzero,3630.687967411095,3630.688,tike:previews/followup@c2f18e5/28245562/followup.json#event.t0_btjd[1]
-candTzeroErr,0.0028131908597970323,0.003,tike:previews/followup@c2f18e5/28245562/followup.json#event.t0_btjd
-candDepth,0.008111594297231184,8.11,tike:previews/followup@c2f18e5/28245562/followup.json#event.depth[0]
-candDepthErr,0.0005103851538145498,0.51,tike:previews/followup@c2f18e5/28245562/followup.json#event.depth[1]
-candSector,85,85,tike:previews/followup@c2f18e5/28245562/followup.json#event.sector
-candTfourteen,0.22284642074550398,5.35,tike:previews/followup@c2f18e5/28245562/followup.json#event.t14_days[1]
-candTfourteenWindow,0.1589457194010416,3.81,tike:previews/followup@c2f18e5/28245562/followup.json#event.t14_window_days
-candB,0.93077074434824,0.93,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.b[1]
-candBLow,0.8082388420049521,0.81,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.b[0]
-candBHigh,1.2097588555243823,1.21,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.b[2]
-candK,0.1271640941175966,0.127,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.k[1]
-candKLow,0.10134262121126078,0.101,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.k[0]
-candKHigh,0.3436716499328506,0.344,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.k[2]
-candRadius,1.3909234279090679,1.39,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.radius_rjup[1]
-candRadiusLow,1.0948148857945361,1.09,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.radius_rjup[0]
-candRadiusHigh,3.7381202607816024,3.74,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.radius_rjup[2]
-candGrazing,0.5989497866754184,60,tike:previews/followup@c2f18e5/28245562/followup.json#fit.grazing_probability
-candRadiusFloor,0.9663490205679726,0.97,tike:previews/followup@c2f18e5/28245562/followup.json#fit.radius_rjup_p2_5
-candRstar,1.12347,1.12,tike:previews/followup@c2f18e5/28245562/followup.json#fit.star.radius_rsun
-candRhoStar,0.722139,0.72,tike:previews/followup@c2f18e5/28245562/followup.json#fit.star.rho_solar
-candNeighbourSep,13.974560576676387,14.0,tike:previews/followup@c2f18e5/28245562/followup.json#neighbour_separation_arcsec
-candNeighbourDG,3.2030982971191406,3.2,tike:previews/followup@c2f18e5/28245562/followup.json#neighbour_delta_g
-candSectors,2,2,tike:previews/followup@c2f18e5/28245562/followup.json#F1.sectors_with_data
-candCoveredDays,66.35983784987206,66.4,tike:previews/followup@c2f18e5/28245562/followup.json#F1.covered_days
-candFutureSectors,0,0,tike:previews/followup@c2f18e5/28245562/followup.json#F1.future_sectors
-candExclTess,0.353298326222514,35.3,tike:previews/followup@c2f18e5/28245562/followup.json#F2.mass_excluded_by_tess
-candExclAll,0.36035444699704633,36.0,tike:previews/followup@c2f18e5/28245562/followup.json#F3_mass_excluded_total
-candRangesAllowed,1189,"1{,}189",tike:previews/followup@c2f18e5/28245562/followup.json#F2.ranges_allowed
-candGridPeriods,1500671,"1{,}500{,}671",tike:previews/followup@c2f18e5/28245562/followup.json#F2.grid_periods
-candSamples,6094,"6{,}094",tike:previews/followup@c2f18e5/28245562/followup.json#F2.posterior_samples
-candSpanYears,20.391456230290082,20.4,tike:previews/followup@c2f18e5/28245562/followup.json#F2.span_days
-candBandShort,0.014109799897383275,1.4,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
-candBandShortMin,10.0,10,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
-candBandShortMax,30.0,30,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
-candBandMid,0.6854797331965111,68.5,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
-candBandMidMin,30.0,30,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
-candBandMidMax,100.0,100,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
-candBandLong,0.3004104669061057,30.0,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
-candBandLongMin,100.0,100,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
-candBandLongMax,300.0,300,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
-candWaspPoints,8928,"8{,}928",tike:previews/followup@c2f18e5/28245562/followup.json#F3.SuperWASP.points
-candWaspLimit,18.612175630613745,18.6,tike:previews/followup@c2f18e5/28245562/followup.json#F3.SuperWASP.detection_limit_3sigma_ppt
-candWaspExcl,0.0,0.0,tike:previews/followup@c2f18e5/28245562/followup.json#F3.SuperWASP.share_tess_allowed_mass_excluded
-candWaspServed,9223,"9{,}223",tike:previews/followup@c2f18e5/28245562/followup.json#F3.SuperWASP.points+cuts
-candAsassnPoints,3425,"3{,}425",tike:previews/followup@c2f18e5/28245562/followup.json#F3.ASAS-SN.points
-candAsassnLimit,17.460806388949617,17.5,tike:previews/followup@c2f18e5/28245562/followup.json#F3.ASAS-SN.detection_limit_3sigma_ppt
-candAsassnExcl,0.0040598832783557475,0.4,tike:previews/followup@c2f18e5/28245562/followup.json#F3.ASAS-SN.share_tess_allowed_mass_excluded
-candAsassnServed,4990,"4{,}990",tike:previews/followup@c2f18e5/28245562/followup.json#F3.ASAS-SN.points+cuts
-candGaiaFourPoints,87,87,tike:previews/followup@c2f18e5/28245562/followup.json#F3.Gaia DR4.points
-candGaiaFourLimit,1.5278465703423763,1.5,tike:previews/followup@c2f18e5/28245562/followup.json#F3.Gaia DR4.detection_limit_3sigma_ppt
-candGaiaFourExcl,0.006851053032225325,0.7,tike:previews/followup@c2f18e5/28245562/followup.json#F3.Gaia DR4.share_tess_allowed_mass_excluded
-candGaiaFourServed,88,88,tike:previews/followup@c2f18e5/28245562/followup.json#F3.Gaia DR4.points+cuts
-candZtfPoints,0,0,tike:previews/followup@c2f18e5/28245562/followup.json#F3.ZTF.points
-candZtfServed,2024,"2{,}024",tike:previews/followup@c2f18e5/28245562/followup.json#F3.ZTF.points+cuts
-candShareTarget,0.9988256911858574,1.00,tike:previews/followup@c2f18e5/28245562/followup.json#F4.share_target
-candShareSigma,0.18919230961835481,0.19,tike:previews/followup@c2f18e5/28245562/followup.json#F4.sigma
-candShareNeighbour,0.001174308814142595,0.00,tike:previews/followup@c2f18e5/28245562/followup.json#F4.share_neighbour
-candPrfStars,6,6,tike:previews/followup@c2f18e5/28245562/followup.json#F4.stars_fitted
-candPrfChiOut,614.2486699231758,614,tike:previews/followup@c2f18e5/28245562/followup.json#F4.chi2_reduced_out
-candPrfChiIn,615.163961491011,615,tike:previews/followup@c2f18e5/28245562/followup.json#F4.chi2_reduced_in
-candCatalogueRows,4,4,tike:previews/followup@c2f18e5/28245562/followup.json#F5_entries
-candOtherEvents,1,1,tike:previews/followup@c2f18e5/28245562/events.csv
-candOtherTzero,3629.112649542076,3629.11,tike:previews/followup@c2f18e5/28245562/events.csv#time_btjd[0]
+candTic,28245562,28245562,tike:previews/followup@28e6156/28245562/followup.json#tic_id
+candTzero,3630.687967411095,3630.688,tike:previews/followup@28e6156/28245562/followup.json#event.t0_btjd[1]
+candTzeroErr,0.0028131908597970323,0.003,tike:previews/followup@28e6156/28245562/followup.json#event.t0_btjd
+candDepth,0.008111594297231184,8.11,tike:previews/followup@28e6156/28245562/followup.json#event.depth[0]
+candDepthErr,0.0005103851538145498,0.51,tike:previews/followup@28e6156/28245562/followup.json#event.depth[1]
+candSector,85,85,tike:previews/followup@28e6156/28245562/followup.json#event.sector
+candTfourteen,0.22284642074550398,5.35,tike:previews/followup@28e6156/28245562/followup.json#event.t14_days[1]
+candTfourteenWindow,0.1589457194010416,3.81,tike:previews/followup@28e6156/28245562/followup.json#event.t14_window_days
+candB,0.93077074434824,0.93,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.b[1]
+candBLow,0.8082388420049521,0.81,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.b[0]
+candBHigh,1.2097588555243823,1.21,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.b[2]
+candK,0.1271640941175966,0.127,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.k[1]
+candKLow,0.10134262121126078,0.101,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.k[0]
+candKHigh,0.3436716499328506,0.344,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.k[2]
+candRadius,1.3909234279090679,1.39,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.radius_rjup[1]
+candRadiusLow,1.0948148857945361,1.09,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.radius_rjup[0]
+candRadiusHigh,3.7381202607816024,3.74,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.radius_rjup[2]
+candGrazing,0.5989497866754184,60,tike:previews/followup@28e6156/28245562/followup.json#fit.grazing_probability
+candRadiusFloor,0.9663490205679726,0.97,tike:previews/followup@28e6156/28245562/followup.json#fit.radius_rjup_p2_5
+candRstar,1.12347,1.12,tike:previews/followup@28e6156/28245562/followup.json#fit.star.radius_rsun
+candRhoStar,0.722139,0.72,tike:previews/followup@28e6156/28245562/followup.json#fit.star.rho_solar
+candNeighbourSep,13.974560576676387,14.0,tike:previews/followup@28e6156/28245562/followup.json#neighbour_separation_arcsec
+candNeighbourDG,3.2030982971191406,3.2,tike:previews/followup@28e6156/28245562/followup.json#neighbour_delta_g
+candSectors,2,2,tike:previews/followup@28e6156/28245562/followup.json#F1.sectors_with_data
+candCoveredDays,66.35983784987206,66.4,tike:previews/followup@28e6156/28245562/followup.json#F1.covered_days
+candFutureSectors,0,0,tike:previews/followup@28e6156/28245562/followup.json#F1.future_sectors
+candExclTess,0.353298326222514,35.3,tike:previews/followup@28e6156/28245562/followup.json#F2.mass_excluded_by_tess
+candExclAll,0.36035444699704633,36.0,tike:previews/followup@28e6156/28245562/followup.json#F3_mass_excluded_total
+candRangesAllowed,1189,"1{,}189",tike:previews/followup@28e6156/28245562/followup.json#F2.ranges_allowed
+candGridPeriods,1500671,"1{,}500{,}671",tike:previews/followup@28e6156/28245562/followup.json#F2.grid_periods
+candSamples,6094,"6{,}094",tike:previews/followup@28e6156/28245562/followup.json#F2.posterior_samples
+candSpanYears,20.391456230290082,20.4,tike:previews/followup@28e6156/28245562/followup.json#F2.span_days
+candBandShort,0.014109799897383275,1.4,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
+candBandShortMin,10.0,10,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
+candBandShortMax,30.0,30,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
+candBandMid,0.6854797331965111,68.5,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
+candBandMidMin,30.0,30,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
+candBandMidMax,100.0,100,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
+candBandLong,0.3004104669061057,30.0,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
+candBandLongMin,100.0,100,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
+candBandLongMax,300.0,300,tike:previews/followup@28e6156/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
+candWaspPoints,8928,"8{,}928",tike:previews/followup@28e6156/28245562/followup.json#F3.SuperWASP.points
+candWaspLimit,18.612175630613745,18.6,tike:previews/followup@28e6156/28245562/followup.json#F3.SuperWASP.detection_limit_3sigma_ppt
+candWaspExcl,0.0,0.0,tike:previews/followup@28e6156/28245562/followup.json#F3.SuperWASP.share_tess_allowed_mass_excluded
+candWaspServed,9223,"9{,}223",tike:previews/followup@28e6156/28245562/followup.json#F3.SuperWASP.points+cuts
+candAsassnPoints,3425,"3{,}425",tike:previews/followup@28e6156/28245562/followup.json#F3.ASAS-SN.points
+candAsassnLimit,17.460806388949617,17.5,tike:previews/followup@28e6156/28245562/followup.json#F3.ASAS-SN.detection_limit_3sigma_ppt
+candAsassnExcl,0.0040598832783557475,0.4,tike:previews/followup@28e6156/28245562/followup.json#F3.ASAS-SN.share_tess_allowed_mass_excluded
+candAsassnServed,4990,"4{,}990",tike:previews/followup@28e6156/28245562/followup.json#F3.ASAS-SN.points+cuts
+candGaiaFourPoints,87,87,tike:previews/followup@28e6156/28245562/followup.json#F3.Gaia DR4.points
+candGaiaFourLimit,1.5278465703423763,1.5,tike:previews/followup@28e6156/28245562/followup.json#F3.Gaia DR4.detection_limit_3sigma_ppt
+candGaiaFourExcl,0.006851053032225325,0.7,tike:previews/followup@28e6156/28245562/followup.json#F3.Gaia DR4.share_tess_allowed_mass_excluded
+candGaiaFourServed,88,88,tike:previews/followup@28e6156/28245562/followup.json#F3.Gaia DR4.points+cuts
+candZtfPoints,0,0,tike:previews/followup@28e6156/28245562/followup.json#F3.ZTF.points
+candZtfServed,2024,"2{,}024",tike:previews/followup@28e6156/28245562/followup.json#F3.ZTF.points+cuts
+candShareTarget,0.9988256911858574,1.00,tike:previews/followup@28e6156/28245562/followup.json#F4.share_target
+candShareSigma,0.18919230961835481,0.19,tike:previews/followup@28e6156/28245562/followup.json#F4.sigma
+candShareNeighbour,0.001174308814142595,0.00,tike:previews/followup@28e6156/28245562/followup.json#F4.share_neighbour
+candPrfStars,6,6,tike:previews/followup@28e6156/28245562/followup.json#F4.stars_fitted
+candPrfChiOut,614.2486699231758,614,tike:previews/followup@28e6156/28245562/followup.json#F4.chi2_reduced_out
+candPrfChiIn,615.163961491011,615,tike:previews/followup@28e6156/28245562/followup.json#F4.chi2_reduced_in
+candCatalogueRows,4,4,tike:previews/followup@28e6156/28245562/followup.json#F5_entries
+candOtherEvents,1,1,tike:previews/followup@28e6156/28245562/events.csv
+candOtherTzero,3629.112649542076,3629.11,tike:previews/followup@28e6156/28245562/events.csv#time_btjd[0]
+candRunCode,followup@28e6156,28e6156,tike:previews/followup@28e6156/28245562/followup.json#code
+candPeriodMedian,71.15410574372025,71,tike:previews/followup@28e6156/28245562/posterior_samples.parquet#period
+candPeriodLow,33.93408564048676,34,tike:previews/followup@28e6156/28245562/posterior_samples.parquet#period
+candPeriodHigh,108.42919738118437,108,tike:previews/followup@28e6156/28245562/posterior_samples.parquet#period
+candWaspMassAll,0.0,0.0,tike:previews/followup@28e6156/28245562/period_grid.parquet#excluded_SuperWASP; tike:previews/followup@28e6156/28245562/posterior_samples.parquet#period
+candWaspTestedExcluded,0.004607930458821869,0,tike:previews/followup@28e6156/28245562/period_grid.parquet#excluded_SuperWASP/tested_SuperWASP
+candAsassnMassAll,0.02871677059402691,2.9,tike:previews/followup@28e6156/28245562/period_grid.parquet#excluded_ASAS_SN; tike:previews/followup@28e6156/28245562/posterior_samples.parquet#period
+candAsassnTestedExcluded,0.3835212568328829,38,tike:previews/followup@28e6156/28245562/period_grid.parquet#excluded_ASAS_SN/tested_ASAS_SN
+candGaiaFourMassAll,0.0195274040039383,2.0,tike:previews/followup@28e6156/28245562/period_grid.parquet#excluded_Gaia_DR4; tike:previews/followup@28e6156/28245562/posterior_samples.parquet#period
+candGaiaFourTestedExcluded,1.0,100,tike:previews/followup@28e6156/28245562/period_grid.parquet#excluded_Gaia_DR4/tested_Gaia_DR4
+candShareSigmaBoot,0.053933958964180996,0.05,tike:previews/followup@28e6156/28245562/followup.json#F4.sigma_bootstrap
+candShareSigmaShift,0.18134182664012588,0.18,tike:previews/followup@28e6156/28245562/followup.json#F4.sigma_shift
+candBootstrapDraws,200,200,tike:previews/followup@28e6156/28245562/prf_bootstrap.parquet
+candPrfResidOut,0.013987295267411083,1.4,tike:previews/followup@28e6156/28245562/prf_images.fits#RESIDUAL_OUT/OUT in MASK
+candPrfResidDiff,0.2628782752977392,26,tike:previews/followup@28e6156/28245562/prf_images.fits#RESIDUAL_IN-OUT/DIFFERENCE in MASK
+candPrfChiDiff,3.651976406383813,3.7,"tike:previews/followup@28e6156/28245562/prf_images.fits#RESIDUAL_OUT-RESIDUAL_IN, WEIGHT in MASK"
 limitStars,35523,"35{,}523","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
 limitStarsWithout,2143,"2{,}143","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
 limitNeff,78.7308128229299,79,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
@@ -284,10 +300,10 @@ vetCTThreeOneRadius,1.3909234279090679,1.39,tike:previews/vetting@ef08fcd/282455
 vetCTThreeOneRadiusFloor,0.9663490205679726,0.97,tike:previews/vetting@ef08fcd/28245562/vetting.json#T3[0].radius_rjup_p2_5
 vetCTThreeOneGrazing,0.5989497866754184,0.60,tike:previews/vetting@ef08fcd/28245562/vetting.json#T3[0].grazing_probability
 vetCVerdict,"TCE, vetting inconclusive","TCE, vetting inconclusive",tike:previews/vetting@ef08fcd/28245562/vetting.json#verdict
-candOtherHoursFromStart,0.8159047829576593,0.8,tike:previews/followup@c2f18e5/28245562/events.csv#time_btjd[0] - (tike:previews/followup@c2f18e5/28245562/followup.json#tce.t0_btjd - tce.orbit_days_from_start)
-candOtherDepth,0.0060548887454544,6.05,tike:previews/followup@c2f18e5/28245562/events.csv#depth[0]
-candOtherSnr,10.567432379010224,10.6,tike:previews/followup@c2f18e5/28245562/events.csv#snr[0]
-candEventDaysFromStart,1.5976125415209026,1.60,tike:previews/followup@c2f18e5/28245562/followup.json#tce.orbit_days_from_start
+candOtherHoursFromStart,0.8159047829576593,0.8,tike:previews/followup@28e6156/28245562/events.csv#time_btjd[0] - (tike:previews/followup@28e6156/28245562/followup.json#tce.t0_btjd - tce.orbit_days_from_start)
+candOtherDepth,0.0060548887454544,6.05,tike:previews/followup@28e6156/28245562/events.csv#depth[0]
+candOtherSnr,10.567432379010224,10.6,tike:previews/followup@28e6156/28245562/events.csv#snr[0]
+candEventDaysFromStart,1.5976125415209026,1.60,tike:previews/followup@28e6156/28245562/followup.json#tce.orbit_days_from_start
 cBaselineDays,365.25,365.25,repo:configs/selection.toml#baseline.min_days
 cMinGalLat,15.0,15,repo:configs/exploratory.toml#field_rule.min_abs_gal_lat_deg
 cBasisMin,200,200,repo:configs/cotrend.toml#confirm.basis_min
@@ -339,7 +355,7 @@ rulesNotAdopted,2,two,tike:previews/campaign-20/triage/triage.json#rules_written
 ebStarsEarly,3,three,data:previews/campaign-1@0f605e4/eb_candidates/eb_candidates.csv; data:previews/campaign-2@0f605e4/eb_candidates/eb_candidates.csv; tike:previews/campaign-15@3c9ee73/eb_candidates/eb_candidates.csv; tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv#tic_id
 ebStarsLate,7,seven,data:previews/campaign-1@0f605e4/eb_candidates/eb_candidates.csv; data:previews/campaign-2@0f605e4/eb_candidates/eb_candidates.csv; tike:previews/campaign-15@3c9ee73/eb_candidates/eb_candidates.csv; tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv#tic_id
 dataDate,2026-12-19T15:54:27+00:00,2026-12-19,previews/campaign-N/triage/triage.json#written_utc (newest)
-candFirstSector,17,17,tike:previews/followup@c2f18e5/28245562/sectors.csv#sector
+candFirstSector,17,17,tike:previews/followup@28e6156/28245562/sectors.csv#sector
 survivorRows,19,19,previews/campaign-17..20/triage/triage.json#survivors_shown
 retriageBefore,4,4,data:previews/campaign-2@1c1300b/triage/triage.json#survivors
 retriageAfter,3,3,data:previews/campaign-2@28e6156/triage/triage.json#survivors

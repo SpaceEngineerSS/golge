@@ -16,7 +16,7 @@ Pinned tools: tectonic 0.17.0 (`TECTONIC=` points at it) and AASTeX v7.0.2, whic
 - the local data directory (`GOLGE_DATA_DIR`, or the platform default): campaigns 1 to 3, the injection campaign, the triage recovery and the gate;
 - the archive brought back from TIKE (`scripts/tike_pack_paper.sh`, list in `TIKE-FILES.md`), unpacked at `GOLGE_PAPER_TIKE`, by default `golge-paper-data` beside the repository.
 
-A campaign's report is read from the newest tagged preview directory that holds it (`scripts/paperlib.py`). The vetting run is `vetting@ef08fcd`, the follow-up run `followup@c2f18e5`.
+A campaign's report is read from the newest tagged preview directory that holds it (`scripts/paperlib.py`). The vetting run is `vetting@ef08fcd`, the follow-up run `followup@28e6156` (a re-run of `followup@c2f18e5` with the same results that also saves the arrays behind its figures).
 
 ## Files
 
