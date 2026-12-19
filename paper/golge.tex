@@ -1,0 +1,279 @@
+%% The survey paper. Every number is a macro from numbers.tex or a row of a
+%% generated table, written by scripts/numbers_table.py from the pipeline's
+%% files; numbers.csv gives each value's source. Build: make (see Makefile).
+\documentclass[twocolumn]{aastex702}
+
+\input{numbers.tex}
+
+\newcommand{\rj}{\ensuremath{R_{\rm J}}}
+\newcommand{\ppt}{ppt}
+
+\shorttitle{Long-period single and duo transits in TESS FFIs}
+\shortauthors{G\"um\"u\c{s}}
+
+\begin{document}
+
+\title{A search for long-period single and double transits in TESS full-frame images of \gStarsSearched\ stars, and one single-transit candidate around TIC~\gCandTic}
+
+\author[gname=Mehmet,sname=G\"um\"u\c{s}]{Mehmet G\"um\"u\c{s}}
+\affiliation{Independent researcher}
+\email[show]{spacegumus@gmail.com}
+
+\begin{abstract}
+I searched the TESS full-frame-image light curves of \gStarsSearched\ stars that never had a 2-minute or 20-second slot, with \gTmagMin\ $\le T \le$ \gTmagMax\ and baselines of more than a year, for single transits and for pairs of transits years apart. The stars were drawn in \gCampaignsSearched\ campaigns of up to \gStarsPerCampaign\ stars each, one sky field per campaign. Every rule that judges data was committed before the data it judges were read. The search promoted \gPromotedTotal\ threshold crossings, and a triage of pre-registered rules left \gSurvivorsTotal. I read all of them; one is transit-like and on its target star. Injected transits measure what the triage costs: it keeps \gRecPlanetShare\,\% of recovered events from companions of at most \gCDepthRj\,\rj. TIC~\gCandTic\ shows one \gCandDepth\,\ppt\ event in Sector~\gCandSector; the dimming is on the target in a pixel-level fit, the period is not known, and the archives exclude \gCandExclAll\,\% of the period posterior. It remains a candidate: a bound or background companion inside the target's pixel is not excluded. From the null result, fewer than \gLimitRateOne\,\% of these stars host a giant companion (radius ratio \gLimitKLow--\gLimitKHigh) on a \gLimitPmin--\gLimitPmax\,d orbit (\gLimitConfidence\,\% confidence, the candidate counted). The pipeline's validation gate on known planets has not passed, so every result here is exploratory.
+\end{abstract}
+
+\keywords{\uat{Exoplanet detection methods}{489} --- \uat{Transit photometry}{1709} --- \uat{Surveys}{1671}}
+
+\section{Introduction}\label{sec:intro}
+
+A planet on an orbit of months to years transits a given star once per TESS sector at most, and often once in the whole mission. A search for periodic signals needs two or three transits and misses most of these planets. The signal that is left is a single transit, or two transits separated by the gap between TESS's visits to a field, years apart. Such ``duo'' transits leave a discrete set of possible periods, the separation divided by an integer \citep{Cooke2018,Villanueva2019}.
+
+Single transits have been searched for in Kepler \citep{Uehara2016,ForemanMackey2016}, in K2 \citep{Osborn2016} and in TESS \citep{Eisner2021}. In TESS, \citet{Hawthorn2024} searched the full-frame images of the southern ecliptic hemisphere for duo transits. Most of these searches use stars that TESS observed at a short cadence, or the sectors of its first years. Many faint stars have only full-frame images, at cadences of 30\,minutes to 200\,s, over five years and more.
+
+This paper describes GÖLGE, a pipeline that searches the full-frame-image light curves of such stars for single and duo transits, and the first \gCampaignsSearchedWord\ campaigns it ran. Section~\ref{sec:data} describes the light curves and the stars; Section~\ref{sec:method} the search, the promotion of detections, the triage and its pre-registration; Section~\ref{sec:sensitivity} what injected transits say about its sensitivity; Section~\ref{sec:results} the results; Sections~\ref{sec:vetting} and \ref{sec:candidate} the vetting of \gVettedCount\ survivors and the follow-up of one; and Section~\ref{sec:limit} an upper limit from the null result. The pipeline's validation on known planets failed (Section~\ref{sec:gate}), so nothing here is a validated detection and no object is called a planet.
+
+\section{Data}\label{sec:data}
+
+\subsection{Light curves}
+
+I used two high-level science products made from the TESS \citep{Ricker2015} full-frame images: the Quick-Look Pipeline \citep[QLP;][]{Huang2020a,Huang2020b,Kunimoto2021} and TESS-SPOC \citep{Caldwell2020}. Both are made for stars brighter than $T = \gTmagMax$, so these products cover every star of the sample wherever it was observed. Each light curve of one product in one sector is a segment. A segment is divided by its median over finite, unflagged cadences. Cadences with a quality flag of the product's bitmask are removed. For each star and sector one product is searched, TESS-SPOC if it exists, QLP otherwise; the other product of the sector is used only by the triage, as a second look at an event (Section~\ref{sec:triage}).
+
+\subsection{Stars and fields}\label{sec:selection}
+
+A star is ``FFI-only'' if it appears in none of the official 2-minute and 20-second target lists of any sector, observed or planned. Each campaign draws, with a fixed seed, up to \gStarsPerCampaign\ FFI-only stars with \gTmagMin\ $\le T \le$ \gTmagMax\ from one field of the sky. A star must be a dwarf or subgiant in the TESS Input Catalog \citep{Stassun2019} or have no luminosity class, and must have light curves in sectors at least \gCBaselineDays\,d apart. Stars used to build the cotrending bases, to measure their retention or to validate the pipeline are held out.
+
+The first field was chosen among the pilot fields; from the third campaign on, a fixed rule chose the fields. A field must have two or more seasons of QLP sectors, none of them a sector searched by \citet{Hawthorn2024}; lie at a Galactic latitude of at least \gCMinGalLat\,deg and outside the continuous viewing zones; overlap no earlier field; and rank high by the share of its CCD-sectors with a cotrending basis. Table~\ref{tab:campaigns} lists the campaigns and Figure~\ref{fig:sky} shows them on the sky. Campaigns~1 and 2 ran on a workstation, campaigns~4 to 20 on TIKE, STScI's time-series JupyterHub. Campaign~3 drew \gCampaignThreeSelected\ stars and fetched their light curves, but its search was never run, and it is not part of the survey. Campaign~14's field held \gCampaignFourteenSelected\ eligible stars. In campaign~15 one star, TIC~\gDroppedTic, was not searched: its QLP file of Sector~\gDroppedSector\ in the archive is \gDroppedBytes\ bytes long where its headers declare \gDroppedBytesDeclared, the same in repeated downloads. The survey searched \gStarsSearched\ stars in \gCampaignsSearched\ campaigns (Figure~\ref{fig:stars}). The plan is a sample of about \gPlanStars\ stars; this paper reports the campaigns finished by \gDataDate.
+
+\begin{figure*}
+\plotone{figures/sky.pdf}
+\caption{The fields of the campaigns (Mollweide projection, equatorial coordinates). Each circle is a field, labelled by its campaign. Campaign~3 (hatched) drew its stars but was never searched. The ecliptic and the Galactic plane are drawn for orientation.}\label{fig:sky}
+\end{figure*}
+
+\begin{figure*}
+\plotone{figures/stars.pdf}
+\caption{Left: stars drawn and searched per campaign. Right: TESS magnitudes of the searched stars.}\label{fig:stars}
+\end{figure*}
+
+\begin{deluxetable}{rrrrrrrr}
+\tablecaption{The campaigns\label{tab:campaigns}}
+\tablehead{\colhead{N} & \colhead{RA} & \colhead{Dec} & \colhead{Drawn} & \colhead{Searched} & \colhead{Promoted} & \colhead{Review} & \colhead{Left}}
+\startdata
+\input{tab_campaigns.tex}
+\enddata
+\tablecomments{RA and Dec: the field's centre (deg). Promoted: TCEs promoted by the search. Review: TCEs on stars with at most \gCManyTces\ promoted TCEs and on no known object. Left: TCEs no triage rule removed. Each campaign's numbers are from its newest triage (Section~\ref{sec:triage}).}
+\end{deluxetable}
+
+\section{Method}\label{sec:method}
+
+\subsection{Detrending and cotrending}
+
+Stars of the same QLP CCD-sector share a residual signal that the SPOC cotrending basis vectors do not remove. For every QLP CCD-sector with at least \gCBasisMin\ basis stars I built a basis with SysRem \citep{Tamuz2005}, \gCSysremK\ components from up to \gCBasisCap\ QLP stars of that CCD-sector, and fitted it to each light curve before detrending. A CCD-sector is cotrended only if injected transits of \gCRetentionHoursMin\ to \gCRetentionHoursMax\,h lose at most \gCRetentionLoss\ of their depth in the median; otherwise, or when the retention cannot be measured, its stars are searched uncotrended, against their own thresholds. A confirmatory test on held-out stars, pre-registered before it ran, passed.
+
+The light curves are then detrended with a biweight filter \citep{Hippke2019}. For the single-event search the window is a multiple of the trial duration, \gCWindowSpoc\ for TESS-SPOC and \gCWindowQlp\ for QLP, chosen as the smallest that keeps at least \gCBenchmarkRetainedPct\,\% of an injected transit's depth at every duration up to \gCBenchmarkHours\,h. Events above the detection floor are measured again with the event masked from the filter. Momentum dumps, the first and last \gCOrbitTrimHours\,h of each orbit, and isolated outliers are removed.
+
+\subsection{Search}\label{sec:search}
+
+The single-event search runs a box filter over durations from \gCDurationMinHours\,h upwards in steps of a factor \gCDurationStep, centres \gCDurationCentreStep\ of a duration apart. The noise of each trial combines white and red noise \citep{Pont2006}. Two single events on one star in different seasons form a duo if their depths and durations agree within \gCPairSigma$\sigma$, measured at a common duration. The duo's possible periods are the separation divided by every integer that gives a period of at least \gCPminDuo\,d; a period is dropped when a covered predicted epoch shows no dip. A periodic search with transit least squares \citep{HippkeHeller2019} runs per season.
+
+\subsection{Promotion}
+
+A detection is promoted to a threshold-crossing event (TCE) when it meets a false-alarm rate measured on the star's own data. Null realisations (the light curve inverted, and its orbits shuffled) are searched like the data, and the threshold is the lowest SNR at which the false single events per star stay below \gCFarTarget. Single events are promoted at SNR \gCSingleSpoc\ for TESS-SPOC; QLP single events never met the target and are not promoted. Duo events are promoted at SNR \gCDuoSpoc\ (TESS-SPOC), \gCDuoQlp\ (QLP, cotrended) and \gCDuoQlpUncot\ (QLP, uncotrended), each event against its own product.
+
+\subsection{Triage}\label{sec:triage}
+
+A campaign promotes thousands of TCEs, most of them on few stars. The triage adds report columns to every promoted TCE; it changes nothing in the search. A TCE survives if it is on no known object \citep[TOIs, CTOIs, the NASA Exoplanet Archive and TESS eclipsing binaries;][]{Christiansen2025} and no rule in force sets it. The rules, in their order, set a TCE if its star has more than \gCManyTces\ promoted TCEs; if the star has more than \gCMaxDistinct\ distinct event times or a periodic TCE; if more than \gCBadFluxPct\,\% of the segment's cadences are bad; if the event lies within \gCEdgeDays\,d plus half its duration of a sector or gap edge; if at least \gCSameTimeStars\ other stars of the CCD-sector have an event within \gCSameTimeDays\,d and that is at least \gCSameTimeRatio\ times the number expected; if the depth implies a companion larger than \gCDepthRj\,\rj\ for the star's catalogued radius; if the other product of the sector shows no dimming; if the flux follows the background ($|r| \ge \gCBackgroundR$); if the flux overshoots after the event; if a single cadence beside the event brightens by more than the event's depth; and if the same-time count exceeds its expectation by \gCSameTimeExcessSigma\ Poisson standard deviations.
+
+The first \gRetriageRulesBefore\ rules were calibrated on \gCCalibrationTces\ hand-read TCEs of campaigns 1 and 2. The others were written after I read the survivors of campaigns 4 to 6, and were adopted only after injected transits showed that each removes at most \gRecMaxRemoved\,\% of recovered events, with the upper end of its 95\,\% interval at most \gRecMaxUpper\,\% (Section~\ref{sec:sensitivity}). The other \gRulesNotAdopted\ rules written then failed that test and are reported, not applied. Campaign~2 had been triaged with the first \gRetriageRulesBefore\ rules; I ran its triage again with all of them (code \gRetriageTag), which left \gRetriageAfter\ of its \gRetriageBefore\ survivors.
+
+A second look lists the TCEs that only the edge and same-time rules removed and that the other product confirms at \gCSecondLookSigma$\sigma$ or more. A side report lists, as eclipsing-binary candidates, the TCEs that only the depth rule removed and that the other product confirms, with their match in VSX and the TESS eclipsing binary catalogue.
+
+\subsection{Pre-registration}
+
+Every rule that judges data was committed to the repository before the data it judges were read; the commit history is the record. Table~\ref{tab:prereg} in Appendix~\ref{app:rules} lists the \gPreregCount\ pre-registrations with their commits and dates. A rule set after its data were seen says so in its document: the archive cuts of the follow-up (Section~\ref{sec:candidate}) were fixed after a trial run, before the run reported here.
+
+\subsection{The validation gate}\label{sec:gate}
+
+The pipeline exports nothing as a candidate until it recovers known planets on sealed folds of a frozen sample: a detection fraction of at least \gCGateDetection\ of the planets it should detect, a true period among the aliases of at least \gCGateDuo\ of the duos, and unbiased, correctly covered fitted parameters. Fold~1, with \gGateObjects\ objects, failed all three tests: the pipeline found \gGateRecovered\ of \gGateDetectable\ detectable objects (\gGateDetFraction, 95\,\% interval \gGateDetLow--\gGateDetHigh); none of the \gGateDuoN\ duo cases had the true period among its aliases (upper limit \gGateDuoUpper); and the period, mid-time and duration fits failed their coverage or bias tests. A post-mortem found the duo test mostly unrecoverable by construction and lost to a scoring fault in the one recovered case, the detection test set against an expected SNR that is too high, and the period fits biased by a fitter fault. With the scoring repaired the gate would still fail. Fold~1 is now development data; a gate on a new fold has not run. This is why every result in this paper is labelled exploratory.
+
+The gate also refused to run in the follow-up of Section~\ref{sec:candidate}, for a technical reason: the code on TIKE was unpacked from an archive of the repository, not a git checkout, and the gate could not compute the tree hashes of the code it guards. The gate now hashes such an install the same way as a checkout of the same commit.
+
+\section{Sensitivity}\label{sec:sensitivity}
+
+Two injection campaigns measure what the search and the triage keep. In the first, transits with radius ratios from \gCInjKMin\ to \gCInjKMax\ and log-uniform periods were injected into stars of every magnitude bin and searched with the pipeline (Figure~\ref{fig:completeness}). In the second, single events and duos were injected into \gRecStarsPerCampaign\ stars each of campaigns 1 and 2, searched with the campaigns' own bases and thresholds, and the triage was run on every one that the search recovered and promoted, exactly as on observed TCEs. The injected model is multiplied into both products of the sector, so the second product dims as it would for a real transit.
+
+Of \gRecEvents\ recovered and promoted injected events, the triage in force keeps \gRecSurvive, \gRecShare\,\% (95\,\% interval \gRecShareLow--\gRecShareHigh\,\%). Most of the loss is by design: the depth rule removes companions larger than \gCDepthRj\,\rj, and among the \gRecPlanetN\ events from companions of at most that size the triage keeps \gRecPlanetShare\,\% (\gRecPlanetLow--\gRecPlanetHigh\,\%). The edge rule is set on \gRecEdgeSet\,\% of the events and is the only rule set on \gRecEdgeOnly\,\%; the same-time rule on \gRecSameTimeSet\,\% and alone on \gRecSameTimeOnly\,\%. Figure~\ref{fig:recovery} shows the share kept against depth, duration, companion radius and distance to an edge. The edge rule is a wall: an event within its margin is lost whatever its depth.
+
+\begin{figure}
+\plotone{figures/completeness.pdf}
+\caption{Search recovery of injected transits (synthetic), against radius ratio and period, for single events, duos and periodic signals, with 95\,\% Clopper--Pearson intervals \citep{Clopper1934}.}\label{fig:completeness}
+\end{figure}
+
+\begin{figure*}
+\plotone{figures/recovery.pdf}
+\caption{Share of recovered and promoted injected events (synthetic) that the triage keeps, against injected depth, duration, companion radius and distance to the nearest edge less half the duration; all events and those from companions of at most \gCDepthRj\,\rj. Dashed lines: the depth rule's radius and the edge rule's margin. Intervals are 95\,\% Clopper--Pearson.}\label{fig:recovery}
+\end{figure*}
+
+\section{Results of the survey}\label{sec:results}
+
+The campaigns promoted \gPromotedTotal\ TCEs (Table~\ref{tab:campaigns}, Figure~\ref{fig:campaigns}). Most belong to a few stars with tens to thousands of TCEs each, eclipsing binaries and variables whose every dip pairs with every other. The triage left \gSurvivorsTotal\ TCEs (Figure~\ref{fig:funnel}).
+
+\begin{figure}
+\plotone{figures/campaigns.pdf}
+\caption{Promoted TCEs, TCEs for review and TCEs left by the triage, per campaign.}\label{fig:campaigns}
+\end{figure}
+
+\begin{figure}
+\plotone{figures/funnel.pdf}
+\caption{The triage of all campaigns together: TCEs left after known objects and after each rule, in order. Hatched rules were not run in every campaign.}\label{fig:funnel}
+\end{figure}
+
+I read every survivor and every event of the second look by eye. The false positives fall into five classes (Figure~\ref{fig:fpclasses}). Background excursions: a short dip where the sky background jumps, often in one cadence. Orbit-start ramps: a slope or dip in the first hours of an orbit, when scattered light and the spacecraft's settling dominate. Same-time clusters: several stars of one CCD-sector dimming together. Stellar variability: spotted rotators and pulsators whose dips pass the shape tests. Neighbour blends: a dip that belongs to a nearby star, deeper in the product with the larger aperture.
+
+\begin{figure*}
+\plotone{figures/fp_classes.pdf}
+\caption{One example of each class of false positive: (a) background excursion, with the background on the right axis; (b) orbit-start ramp; (c) a same-time cluster, several stars of one CCD-sector offset vertically; (d) stellar variability; (e) a neighbour blend, the TESS-SPOC and QLP light curves of one event. Points: unflagged cadences; lines: binned medians.}\label{fig:fpclasses}
+\end{figure*}
+
+Campaigns 17 to 20 left \gSurvivorsLate\ TCEs on \gSurvivorStarsLate\ stars (Figure~\ref{fig:survivors}, Table~\ref{tab:survivors}). \gVettedCountCap\ of these stars looked like transits and were vetted (Section~\ref{sec:vetting}); I read the others as background excursions or scattered light, stellar variability, or events the second product does not show. The eclipsing-binary side report lists \gEbStarsEarly\ stars in campaigns 1, 2 and 15 that no catalogue knows as eclipsing, and in campaigns 17 to 20 \gEbStarsLate\ stars that I read as noise of the ecliptic band, where moving objects cross the fields (Figure~\ref{fig:eb}).
+
+\begin{figure*}
+\plotone{figures/survivors.pdf}
+\caption{The TCEs that the triage left in campaigns 17 to 20: duration against depth (left) and companion radius against SNR (right). The \gVettedCount\ vetted stars are marked with their verdicts.}\label{fig:survivors}
+\end{figure*}
+
+\begin{figure*}
+\plotone{figures/eb.pdf}
+\caption{Eclipsing-binary candidates of the side report: each star's strongest event. Where the report gives it, the title shows the ecliptic latitude.}\label{fig:eb}
+\end{figure*}
+
+\section{Vetting}\label{sec:vetting}
+
+\gVettedCountCap\ survivors of campaigns 17 to 20 were vetted with tests fixed before they ran. T1 locates the dip in a difference image of a TESScut cutout and fails if its centroid lies more than \gCCentroidSigma$\sigma$ and \gCCentroidArcsec\,arcsec from the target on a neighbour bright enough to cause it. T2 lists the Gaia DR3 \citep{Gaia2016,Gaia2023} neighbours within \gCNeighbourArcsec\,arcsec and the depth each would need to cause the event. T3 fits a transit model \citep{Kreidberg2015} with nested sampling \citep{Speagle2020} and fails if the 2.5th percentile of the companion's radius exceeds \gCVetRadiusRj\,\rj. T4 compares the two events of a duo; T5 measures the depth in apertures of increasing size; T6 looks the star up in catalogues of variable stars and eclipsing binaries. A star is a candidate if T1, T3 and T6 pass and T2 passes or is inconclusive.
+
+TIC~\gVetATic\ (campaign~\gVetACampaign) is a duo of \gVetADepth\,\ppt\ events in Sectors~\gVetATOneOneSector\ and \gVetATOneTwoSector. The dimming is on the target in both (T1: \gVetATOneOneOffset\ and \gVetATOneTwoOffset\,arcsec). The fit gives radii of \gVetATThreeOneRadius\ and \gVetATThreeTwoRadius\,\rj\ with grazing probabilities of \gVetATThreeOneGrazing\ and \gVetATThreeTwoGrazing; \gVetATFourAllowed\ of \gVetATFourTested\ periods remain, from \gVetATFourShortest\ to \gVetATFourLongest\,d. The verdict is ``\gVetAVerdict''; I read it as a grazing, likely eclipsing binary (Figure~\ref{fig:vetA}).
+
+TIC~\gVetBTic\ (campaign~\gVetBCampaign) shows one \gVetBDepth\,\ppt\ event. Its centroid lies \gVetBTOneOneOffset\,arcsec (\gVetBTOneOneSigma$\sigma$) from the target, on a Gaia neighbour, and the QLP depth, \gVetBTFiveQlp\,\ppt, is twice the TESS-SPOC depth, \gVetBTFiveSpoc\,\ppt. It is not a candidate: the dimming is on the neighbour (Figure~\ref{fig:vetB}).
+
+TIC~\gVetCTic\ (campaign~\gVetCCampaign) is the subject of Section~\ref{sec:candidate}. T1 passes (\gVetCTOneOneOffset\,arcsec, \gVetCTOneOneSigma$\sigma$); T2, T3 and T6 are inconclusive; the verdict is ``\gVetCVerdict'' (Figure~\ref{fig:vetC}).
+
+\begin{figure*}
+\plotone{figures/vet_171516986.pdf}
+\caption{Vetting of TIC~\gVetATic, one row per event: the sector's light curve; the event with the fitted model and residuals; the median image; the difference image with the centroid and the Gaia neighbours.}\label{fig:vetA}
+\end{figure*}
+
+\begin{figure*}
+\plotone{figures/vet_176968859.pdf}
+\caption{As Figure~\ref{fig:vetA}, for TIC~\gVetBTic. The centroid lies on a neighbour.}\label{fig:vetB}
+\end{figure*}
+
+\begin{figure*}
+\plotone{figures/vet_28245562.pdf}
+\caption{As Figure~\ref{fig:vetA}, for TIC~\gVetCTic.}\label{fig:vetC}
+\end{figure*}
+
+\section{TIC \gCandTic}\label{sec:candidate}
+
+TIC~\gCandTic\ ($T = \gVetCTmag$, $R_\star = \gCandRstar\,R_\odot$) was observed in \gCandSectors\ sectors, \gCandFirstSector\ and \gCandSector, covering \gCandCoveredDays\,d (Figure~\ref{fig:candcoverage}). Its event, at BTJD~\gCandTzero\,$\pm$\,\gCandTzeroErr, is \gCandDepth\,$\pm$\,\gCandDepthErr\,\ppt\ deep in the TESS-SPOC light curve of Sector~\gCandSector. A fit with the star's catalogued density gives an impact parameter of \gCandB\ (\gCandBLow--\gCandBHigh), a radius of \gCandRadius\,\rj\ (\gCandRadiusLow--\gCandRadiusHigh) and a grazing probability of \gCandGrazing\,\%; the 2.5th percentile of the radius is \gCandRadiusFloor\,\rj\ (Figure~\ref{fig:candfit}).
+
+\begin{figure*}
+\plotone{figures/cand_coverage.pdf}
+\caption{TESS coverage of TIC~\gCandTic: the sectors on a mission timeline, and each sector's QLP and TESS-SPOC light curves. Filled marker: the event; open marker: the second dip of the scan (see text).}\label{fig:candcoverage}
+\end{figure*}
+
+\begin{figure}
+\plotone{figures/cand_fit.pdf}
+\caption{The event of TIC~\gCandTic\ in the TESS-SPOC light curve of Sector~\gCandSector, binned, with the fitted model at the posterior medians and the residuals.}\label{fig:candfit}
+\end{figure}
+
+A Gaia DR3 star \gCandNeighbourDG\,mag fainter lies \gCandNeighbourSep\,arcsec away, within one TESS pixel. A fit of the pixel response function to the out-of-event and in-event images, with \gCandPrfStars\ stars free, puts \gCandShareTarget\,$\pm$\,\gCandShareSigma\ of the dimming on the target and \gCandShareNeighbour\ on the neighbour (Figure~\ref{fig:candprf}). The fit is poor in absolute terms, with a reduced $\chi^2$ of \gCandPrfChiOut, so the shares are better than the fit's residuals suggest only if the misfit is common to the in- and out-of-event images, as it should be for a model error.
+
+\begin{figure}
+\plotone{figures/cand_prf.pdf}
+\caption{The pixel-level fit of TIC~\gCandTic: out-of-event image and difference image with the fitted stars and the fit region, and the shares of the dimming.}\label{fig:candprf}
+\end{figure}
+
+The scan of every TESS light curve found one other dip, at BTJD~\gCandOtherTzero, \gCandOtherDepth\,\ppt\ deep (\gCandOtherSnr$\sigma$) in the same sector. It lies \gCandOtherHoursFromStart\,h after the orbit's first cadence, inside the part of the orbit the search trims, and I read it as an orbit-start ramp, not a second transit.
+
+The period is not known. From the fit's duration, impact parameter and the star's density, the posterior on the period has \gCandSamples\ samples; TESS's coverage excludes \gCandExclTess\,\% of its mass (Figure~\ref{fig:candperiods}). Of the mass allowed, \gCandBandMid\,\% lies between \gCandBandMidMin\ and \gCandBandMidMax\,d and \gCandBandLong\,\% between \gCandBandLongMin\ and \gCandBandLongMax\,d. No future TESS sector was listed for the star in the sector table on the day of the follow-up.
+
+\begin{figure}
+\plotone{figures/cand_periods.pdf}
+\caption{Period posterior of TIC~\gCandTic: mass allowed by TESS and by TESS with the archives, and the allowed ranges.}\label{fig:candperiods}
+\end{figure}
+
+Ground and space archives add little (Figure~\ref{fig:candarchives}). SuperWASP \citep{Pollacco2006,Butters2010} kept \gCandWaspPoints\ of \gCandWaspServed\ points after its documented cuts, with a 3$\sigma$ limit of \gCandWaspLimit\,\ppt\ per fold; ASAS-SN \citep{Shappee2014,Kochanek2017} \gCandAsassnPoints\ of \gCandAsassnServed, \gCandAsassnLimit\,\ppt; Gaia DR4 epoch photometry \gCandGaiaFourPoints\ of \gCandGaiaFourServed, \gCandGaiaFourLimit\,\ppt. None found an event. ZTF \citep{Bellm2019,Masci2019} kept none of its \gCandZtfServed\ points: the star is brighter than ZTF's saturation limit. Together with TESS the archives exclude \gCandExclAll\,\% of the posterior mass.
+
+\begin{figure*}
+\plotone{figures/cand_archives.pdf}
+\caption{Archive photometry of TIC~\gCandTic: points kept after the cuts against time (left), and folded at each archive's best period around the predicted transit (right), binned. Dashed line: the event's depth.}\label{fig:candarchives}
+\end{figure*}
+
+TIC~\gCandTic\ remains a single-transit candidate. What would settle it is a second transit, which TESS will not provide in its listed sectors; radial velocities, which would measure the companion's mass and its period; and high-resolution imaging to exclude a companion inside the pixel. With $b$ near 1, the event may also be a grazing eclipse of a larger body.
+
+\section{Limits from the null result}\label{sec:limit}
+
+No survivor other than TIC~\gCandTic\ is a transit, so the survey constrains how many of its stars host long-period giant companions. For each searched star with a catalogued radius and mass (\gLimitStars\ stars; \gLimitStarsWithout\ lack them and are left out), I computed, over periods log-uniform between \gLimitPmin\ and \gLimitPmax\,d, the geometric transit probability, the share of orbital phases for which at least one transit falls in the star's observed sectors, and the injection campaign's recovery of single transits with radius ratios of \gLimitKLow\ to \gLimitKHigh\ on stars of the same magnitudes. Multiplied by the triage's keep rate for companions of at most \gCDepthRj\,\rj, the expected number of detections per unit occurrence rate is $N_{\rm eff} = \gLimitNeff$. The mean transit probability is \gLimitTransit\,\%, the mean covered share of phases \gLimitCovered\,\% and the mean recovery \gLimitEfficiency\,\%.
+
+The Poisson upper limits at \gLimitConfidence\,\% confidence \citep{Gehrels1986} are \gLimitUpperZero\ events for no detection and \gLimitUpperOne\ for one. Fewer than \gLimitRateZero\,\% of these stars host a companion of radius ratio \gLimitKLow--\gLimitKHigh\ between \gLimitPmin\ and \gLimitPmax\,d if TIC~\gCandTic\ is not one, and fewer than \gLimitRateOne\,\% if it is. The limit assumes that the injection campaign's recovery holds for the campaigns, which ran a later version of the search; that the sectors were observed from start to end, which overstates the coverage by the gaps in each sector; and that a star with two or more transits in its data is found at least as often as one with one. The gate's failure on known planets (Section~\ref{sec:gate}) means that the recovery of real transits may be lower than that of injected ones, and the limit weaker. Comparing the limit with the occurrence rates of long-period giant planets from radial velocities \citep{Fulton2021} and from Kepler \citep{ForemanMackey2016} needs a common definition of the population in mass, radius and period; I leave that comparison for the full sample.
+
+\section{Discussion and conclusions}\label{sec:conclusions}
+
+GÖLGE searched \gStarsSearched\ FFI-only stars for long-period single and duo transits, with every rule committed before its data. The search promotes far more TCEs than there are transits, nearly all on a few eclipsing or variable stars, and a triage of \gRulesInForce\ rules reduces them to a number one person can read. Injected transits show what the triage costs: it keeps \gRecPlanetShare\,\% of transits from companions of planetary size. The edge rule and the depth rule cost the most; the first is a wall that a better model of orbit edges could lower.
+
+The survey found one candidate, TIC~\gCandTic, a single event on the target star with a period most likely between \gCandBandMidMin\ and \gCandBandLongMax\,d. It is not a validated planet: the pipeline's validation gate has not passed, a companion inside the target's pixel is not excluded, and the event is consistent with a grazing eclipse.
+
+The work that remains is the validation gate on a fresh fold, after the faults found in the first are repaired, and the rest of the planned sample. The code, the configuration and the records of every rule are public (Appendix~\ref{app:availability}).
+
+\begin{acknowledgments}
+This paper includes data collected with the TESS mission, obtained from the MAST data archive at the Space Telescope Science Institute (STScI). Funding for US Institutions for the TESS mission is provided by the NASA Explorer Program. STScI is operated by the Association of Universities for Research in Astronomy, Inc., under NASA contract NAS5-26555. This paper includes the QLP \citep{Huang2020a} and TESS-SPOC \citep{Caldwell2020} high-level science products, \dataset[doi:10.17909/t9-r086-e880]{https://doi.org/10.17909/t9-r086-e880} and \dataset[doi:10.17909/t9-wpz1-8s54]{https://doi.org/10.17909/t9-wpz1-8s54}. Campaigns 4 to 20 ran on TIKE, the time-series JupyterHub of STScI. I thank the STScI MAST Archive Help Desk for confirming that unattended multi-hour runs on TIKE are permitted and for advice on the use of its servers (ticket INC0228902, 14 December 2026).
+
+This work has made use of data from the European Space Agency (ESA) mission Gaia (\url{https://www.cosmos.esa.int/gaia}), processed by the Gaia Data Processing and Analysis Consortium (DPAC, \url{https://www.cosmos.esa.int/web/gaia/dpac/consortium}). Funding for the DPAC has been provided by national institutions, in particular the institutions participating in the Gaia Multilateral Agreement.
+
+\input{ack_archives.tex}
+
+AI tools were used to write the code and analysis scripts and to draft this manuscript. I checked every result, figure and reference and take full responsibility for the content.
+\end{acknowledgments}
+
+\begin{contribution}
+M.G. designed the survey, wrote and ran the pipeline, read the survivors and wrote the paper.
+\end{contribution}
+
+\facilities{TESS, Gaia, SuperWASP, ASAS-SN, PO:1.2m (ZTF), Exoplanet Archive, ExoFOP}
+
+\software{astropy \citep{Astropy2013,Astropy2022}, batman \citep{Kreidberg2015}, dynesty \citep{Speagle2020}, matplotlib \citep{Hunter2007}, numpy \citep{Harris2020}, scipy \citep{Virtanen2020}, transitleastsquares \citep{HippkeHeller2019}, wotan \citep{Hippke2019}}
+
+\appendix
+
+\section{Survivors of campaigns 17 to 20}\label{app:survivors}
+
+\begin{deluxetable*}{rrlrrrrl}
+\tablecaption{TCEs left by the triage in campaigns 17 to 20\label{tab:survivors}}
+\tablehead{\colhead{N} & \colhead{TIC} & \colhead{Kind} & \colhead{BTJD} & \colhead{Depth (\ppt)} & \colhead{Duration (h)} & \colhead{SNR} & \colhead{Reading}}
+\startdata
+\input{tab_survivors.tex}
+\enddata
+\tablecomments{BTJD: the event's mid-time (the first event of a duo). Reading: the vetting verdict for the three vetted stars; for the others, the class I read them as (Section~\ref{sec:results}).}
+\end{deluxetable*}
+
+\section{Rules and pre-registrations}\label{app:rules}
+
+The triage rules, in order, with their values, are in Section~\ref{sec:triage}; the configuration file \texttt{configs/exploratory.toml} holds every value with its source and date. Table~\ref{tab:prereg} lists the pre-registrations.
+
+\begin{deluxetable*}{p{11cm}ll}
+\tablecaption{Pre-registrations\label{tab:prereg}}
+\tablehead{\colhead{Rule} & \colhead{Commit} & \colhead{Date}}
+\startdata
+\input{tab_prereg.tex}
+\enddata
+\tablecomments{Commits of the repository; dates from git. \texttt{docs/preregistrations.md} links each rule to its document.}
+\end{deluxetable*}
+
+\section{Data and code availability}\label{app:availability}
+
+The code, the configuration, every report and the scripts that make this paper's numbers, tables and figures are at \gRepoUrl, released under the MIT licence; the release is archived at \gSoftwareDoi. The light curves are public at MAST. The pipeline's outputs that this paper reads are listed in \texttt{paper/TIKE-FILES.md}; \texttt{paper/numbers.csv} gives the source file of every number. The vetting run is \texttt{vetting@ef08fcd} and the follow-up run \texttt{followup@c2f18e5}.
+
+\bibliography{refs}{}
+\bibliographystyle{aasjournalv7.1}
+
+\end{document}
