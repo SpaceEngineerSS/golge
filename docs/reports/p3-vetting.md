@@ -76,3 +76,43 @@ Each test gives **PASS**, **FAIL** or **INCONCLUSIVE** by the rule written here.
 - Campaigns 17 to 20 lie in the ecliptic band. A moving object crossing the aperture makes a transit-like dip. T1 shows a moving source as a difference image that is not centred and a centroid that drifts; this is read from the figures, not tested.
 
 ---
+
+## Part B. How the code carries out Part A (2026-12-19)
+
+Part A leaves some choices to the code. They were fixed when `scripts/p3_vetting.py` and `src/golge/vetting/` were written, before any of the three stars was vetted, and they change no rule of Part A.
+
+- **Background (T1, T5).** The TESScut flux has, per cadence, the median of the faintest third of the cutout's pixels removed (by time-median flux). Where the flux is already background-subtracted, that median is near zero and nothing changes.
+- **Depth of a light curve (T4, T5).** Median good flux between 1 and 3 T14 from the mid-time, minus the mean good flux within T14/2 of it. The same measure is used at the events, in every predicted window and at phase 0.5.
+- **Depth in the agreement test (T4).** The fitted k² of each event, with half its 68 % interval as the error; T14 likewise.
+- **Depth through the SPOC mask (T5).** The mask is the optimal-aperture bit (value 2) of the file's `APERTURE` extension, placed on the cutout by the CCD origins (`CRVAL1P`, `CRVAL2P` of the file; `1CRV4P`, `2CRV4P` of the cutout). TESS-SPOC removes other stars' flux from its aperture (`CROWDSAP`, the target's share), so the mask's depth is divided by `CROWDSAP` before it is compared. Both values are written.
+- **Which catalogue entry is the target's (T6).** An entry that names the target's TIC (ExoFOP, NEA, `tess_ebs`) or its Gaia DR3 source (Gaia variability) is the target's. A VSX or SIMBAD entry is the target's when the target is the TIC star nearest to the entry's position. Every other entry within 42 arcsec is a neighbour's.
+- **SIMBAD types (T6).** An eclipsing binary is any type whose `otypedef` path ends in `EB*` (so `EB?`, a candidate, counts). A variable is a type in `[vetting] simbad_variable_types`, read from the CfA mirror's `otypedef` table on 2026-12-19.
+- **VSX types (T6).** A type with any part (split at `+` and `|`, with `:` dropped) in `[eb_candidates] vsx_eclipsing_types` is eclipsing; any other VSX entry is a variable.
+- **Gaia variability (T6).** A `vari_summary` row with `in_vari_eclipsing_binary` true is an eclipsing binary; any other row is a variable.
+- **Which stars get T5.** `[vetting] aperture_test_tics`, target 3 of A1. T4 runs on every duo.
+- **The TCE.** The surviving TCE of the star with the highest SNR, from the newest triage table that lists it. If none survives, the TCE of highest SNR, marked as not surviving.
+- **Limb darkening.** When the TIC has no Teff or log g, the fit uses u1 = 0.4 and u2 = 0.2 with a prior width of 1.0, and says so in `vetting.json`.
+- **Cutouts** are kept under `<data>/cache/tesscut/` and reused.
+- **The target's Gaia DR3 source.** The TIC's `GAIA` column holds a Gaia DR2 identifier. Its DR3 counterpart is the nearest in `gaiadr3.dr2_neighbourhood`, as in the gate (`golge.catalog.gaia.match_dr2_to_dr3`), or the DR3 source nearest the TIC position when there is none. The first code read the DR2 identifier as a DR3 one; a trial run on public data stopped on it before any test ran, and this was corrected.
+
+## Part C. Campaigns 17 to 20: the operator's reading of the 19 survivors (2026-12-19)
+
+The triage of campaigns 17 to 20 (code `3c9ee73`, on TIKE) left 19 survivors. The operator read every survivor figure (`previews/campaign-<N>/triage/survivors` on TIKE). The readings are the operator's. None was computed here, and no figure of these campaigns was read on this computer.
+
+| Reading | Survivors |
+|---|---|
+| Transit-like: vetted under Part A | 3: TIC 171516986 (campaign 20, duo), TIC 28245562 (campaign 18), TIC 176968859 (campaign 19) |
+| Background excursion or scattered light at the event, stellar variability, or the event not seen in the second product | 16 |
+| **All survivors** | **19** |
+
+The operator gave the three readings of the other 16 as a group. The split between them, star by star, is in the survivor tables on TIKE and is not repeated here.
+
+**Eclipsing-binary side report.** Campaigns 17 to 20 gave 41 eclipsing-binary candidates (`docs/reports/p3-eb-candidates.md`), against one or two per earlier campaign. These four fields lie in the ecliptic band (|β| < 20°, `[field_rule] min_abs_ecl_lat_deg`), and the excess is most likely noise from it (scattered light and moving objects), not 20 times more binaries. From code `e82f712`, the side report writes each event's ecliptic latitude (`ecl_lat_deg`) and whether it lies in the band (`in_ecliptic_band`), and counts them, so the excess can be read per field. The campaign 20 report did not finish with `3c9ee73`. It failed on an empty list ("Can only use .str accessor with string values"); that is fixed in `e82f712`, with a test.
+
+## Part D. Results
+
+To be written from the TIKE run (`bash scripts/p3_vetting.sh 171516986 28245562 176968859`). Each star's `vetting.md` and `vetting.json` are under `<data>/previews/vetting@<commit>/<TIC>/`.
+
+The code was tried on this computer, in a scratch data folder, on TIC 176968859 and TIC 171516986 (public data, 4 and 9 minutes). It ran every test to its verdict, and that trial found the Gaia DR2 identifier error of Part B. The trial's outputs are not the record and are not kept in the repository.
+
+The secondary-eclipse error of T4 is the white-noise error of each window, as in Part A. In the trial, the depths at phase 0.5 of the excluded periods scatter beyond ±3 of these errors (down to −6.7), so a secondary near 3 to 4 sigma is within the noise of the light curve. The rule is unchanged; this is read with it.

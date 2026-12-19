@@ -908,6 +908,19 @@ secondary_sigma = 3.0
 # cutout; agreement with a product's depth within aperture_sigma.
 aperture_radii_px = [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
 aperture_sigma = 2.0
+# The targets of T5 (A1: target 3, whose QLP depth is about 2.5 times its
+# TESS-SPOC depth). T4 applies to every duo.
+aperture_test_tics = [176968859]
+# SIMBAD object types that list a star as a variable (T6: "the target is
+# listed as another variable"): the types of the SIMBAD object-type table
+# (otypedef, read from the CfA mirror on 2026-12-19) whose label names a
+# variable or a class of variable stars. A candidate type counts as the type
+# at the end of its otypedef path; "EB*" and its candidate are eclipsing
+# binaries (T6 FAIL on the target), not in this list.
+simbad_variable_types = [
+    "V*", "Ir*", "Er*", "Pu*", "Ro*", "gD*", "SX*", "dS*", "bC*", "RR*", "Ce*", "cC*",
+    "WV*", "RV*", "LP*", "Mi*", "RS*", "BY*", "El*", "CV*", "No*", "a2*", "RC*", "Or*",
+]
 
 [eb_candidates]
 # Long-period eclipsing-binary candidates among the promoted TCEs that the

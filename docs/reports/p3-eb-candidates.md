@@ -123,3 +123,10 @@ Reported per campaign and summed: the counts per class, the recovered share with
 ### B4. On TIKE
 
 `bash ~/golge-port/scripts/p3_eb_candidates.sh 4-14` writes the reports of campaigns 4 to 14 (minutes per campaign; one VizieR query per field; figures capped at 40 per campaign). Its last line says that it has finished and that nothing is running. In a series the report is written after each campaign's second look (`scripts/p3_campaign_series.sh`); a failure there is logged and stops nothing. `scripts/tike_pack_back.sh` takes the `eb_candidates` folders.
+
+## Part C. Campaigns 17 to 20 (2026-12-19, the operator's count from TIKE)
+
+Campaigns 17 to 20 gave **41** candidates, against one or two per earlier campaign. All four fields lie in the ecliptic band (|β| < 20°). The operator reads the excess as most likely noise from the band (scattered light, moving objects), not as more binaries. Nothing in the selection changes for it; it is a reading, not a rule.
+
+- From code `e82f712` the table has two more columns: `ecl_lat_deg`, the ecliptic latitude of the star, and `in_ecliptic_band`, whether it lies within `[field_rule] min_abs_ecl_lat_deg` (20°) of the ecliptic. `eb_candidates.json` counts the listed events in the band (`listed_in_ecliptic_band`), and the Turkish summary gives the latitude in its table.
+- The campaign 20 report failed with `3c9ee73` ("AttributeError: Can only use .str accessor with string values"). An empty list made the known-object columns numbers, not text. Fixed in `e82f712` (`known_columns`, with `test_an_empty_list_keeps_its_text_columns`). Write it again with `bash scripts/p3_eb_candidates.sh 20`. Reports of 17 to 19 written with `3c9ee73` lack the two columns; `bash scripts/p3_eb_candidates.sh 17-20` writes all four under the new commit, beside the old ones.
