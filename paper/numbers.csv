@@ -1,0 +1,347 @@
+name,value,printed,source
+campaignOneSelected,2000,"2{,}000",data:campaigns/campaign-1/selection.parquet#selected
+campaignOneSearched,2000,"2{,}000",data:campaigns/campaign-1/search_status.parquet#state==ready
+campaignOnePromoted,2677,"2{,}677",data:previews/campaign-1@bd55f79/triage/triage.json#promoted
+campaignOneForReview,55,55,data:previews/campaign-1@bd55f79/triage/triage.json#for_review
+campaignOneSurvivors,0,0,data:previews/campaign-1@bd55f79/triage/triage.json#survivors
+campaignTwoSelected,2000,"2{,}000",data:campaigns/campaign-2/selection.parquet#selected
+campaignTwoSearched,2000,"2{,}000",data:campaigns/campaign-2/search_status.parquet#state==ready
+campaignTwoPromoted,7506,"7{,}506",data:previews/campaign-2@28e6156/triage/triage.json#promoted
+campaignTwoForReview,230,230,data:previews/campaign-2@28e6156/triage/triage.json#for_review
+campaignTwoSurvivors,3,3,data:previews/campaign-2@28e6156/triage/triage.json#survivors
+campaignThreeSelected,2000,"2{,}000",data:campaigns/campaign-3/selection.parquet#selected
+campaignThreeSearched,0,0,data:campaigns/campaign-3/search_status.parquet#state==ready
+campaignFourSelected,2000,"2{,}000",tike:campaigns/campaign-4/selection.parquet#selected
+campaignFourSearched,2000,"2{,}000",tike:campaigns/campaign-4/search_status.parquet#state==ready
+campaignFourPromoted,38228,"38{,}228",tike:previews/campaign-4@3d8d536/triage/triage.json#promoted
+campaignFourForReview,221,221,tike:previews/campaign-4@3d8d536/triage/triage.json#for_review
+campaignFourSurvivors,1,1,tike:previews/campaign-4@3d8d536/triage/triage.json#survivors
+campaignFiveSelected,2000,"2{,}000",tike:campaigns/campaign-5/selection.parquet#selected
+campaignFiveSearched,2000,"2{,}000",tike:campaigns/campaign-5/search_status.parquet#state==ready
+campaignFivePromoted,6174,"6{,}174",tike:previews/campaign-5@3d8d536/triage/triage.json#promoted
+campaignFiveForReview,87,87,tike:previews/campaign-5@3d8d536/triage/triage.json#for_review
+campaignFiveSurvivors,1,1,tike:previews/campaign-5@3d8d536/triage/triage.json#survivors
+campaignSixSelected,2000,"2{,}000",tike:campaigns/campaign-6/selection.parquet#selected
+campaignSixSearched,2000,"2{,}000",tike:campaigns/campaign-6/search_status.parquet#state==ready
+campaignSixPromoted,23971,"23{,}971",tike:previews/campaign-6@3d8d536/triage/triage.json#promoted
+campaignSixForReview,221,221,tike:previews/campaign-6@3d8d536/triage/triage.json#for_review
+campaignSixSurvivors,4,4,tike:previews/campaign-6@3d8d536/triage/triage.json#survivors
+campaignSevenSelected,2000,"2{,}000",tike:campaigns/campaign-7/selection.parquet#selected
+campaignSevenSearched,2000,"2{,}000",tike:campaigns/campaign-7/search_status.parquet#state==ready
+campaignSevenPromoted,6537,"6{,}537",tike:previews/campaign-7/triage/triage.json#promoted
+campaignSevenForReview,240,240,tike:previews/campaign-7/triage/triage.json#for_review
+campaignSevenSurvivors,2,2,tike:previews/campaign-7/triage/triage.json#survivors
+campaignEightSelected,2000,"2{,}000",tike:campaigns/campaign-8/selection.parquet#selected
+campaignEightSearched,2000,"2{,}000",tike:campaigns/campaign-8/search_status.parquet#state==ready
+campaignEightPromoted,2222,"2{,}222",tike:previews/campaign-8/triage/triage.json#promoted
+campaignEightForReview,234,234,tike:previews/campaign-8/triage/triage.json#for_review
+campaignEightSurvivors,0,0,tike:previews/campaign-8/triage/triage.json#survivors
+campaignNineSelected,2000,"2{,}000",tike:campaigns/campaign-9/selection.parquet#selected
+campaignNineSearched,2000,"2{,}000",tike:campaigns/campaign-9/search_status.parquet#state==ready
+campaignNinePromoted,1236,"1{,}236",tike:previews/campaign-9/triage/triage.json#promoted
+campaignNineForReview,88,88,tike:previews/campaign-9/triage/triage.json#for_review
+campaignNineSurvivors,0,0,tike:previews/campaign-9/triage/triage.json#survivors
+campaignTenSelected,2000,"2{,}000",tike:campaigns/campaign-10/selection.parquet#selected
+campaignTenSearched,2000,"2{,}000",tike:campaigns/campaign-10/search_status.parquet#state==ready
+campaignTenPromoted,27081,"27{,}081",tike:previews/campaign-10/triage/triage.json#promoted
+campaignTenForReview,112,112,tike:previews/campaign-10/triage/triage.json#for_review
+campaignTenSurvivors,0,0,tike:previews/campaign-10/triage/triage.json#survivors
+campaignElevenSelected,2000,"2{,}000",tike:campaigns/campaign-11/selection.parquet#selected
+campaignElevenSearched,2000,"2{,}000",tike:campaigns/campaign-11/search_status.parquet#state==ready
+campaignElevenPromoted,23333,"23{,}333",tike:previews/campaign-11/triage/triage.json#promoted
+campaignElevenForReview,85,85,tike:previews/campaign-11/triage/triage.json#for_review
+campaignElevenSurvivors,1,1,tike:previews/campaign-11/triage/triage.json#survivors
+campaignTwelveSelected,2000,"2{,}000",tike:campaigns/campaign-12/selection.parquet#selected
+campaignTwelveSearched,2000,"2{,}000",tike:campaigns/campaign-12/search_status.parquet#state==ready
+campaignTwelvePromoted,2221,"2{,}221",tike:previews/campaign-12/triage/triage.json#promoted
+campaignTwelveForReview,69,69,tike:previews/campaign-12/triage/triage.json#for_review
+campaignTwelveSurvivors,0,0,tike:previews/campaign-12/triage/triage.json#survivors
+campaignThirteenSelected,2000,"2{,}000",tike:campaigns/campaign-13/selection.parquet#selected
+campaignThirteenSearched,2000,"2{,}000",tike:campaigns/campaign-13/search_status.parquet#state==ready
+campaignThirteenPromoted,3577,"3{,}577",tike:previews/campaign-13/triage/triage.json#promoted
+campaignThirteenForReview,106,106,tike:previews/campaign-13/triage/triage.json#for_review
+campaignThirteenSurvivors,0,0,tike:previews/campaign-13/triage/triage.json#survivors
+campaignFourteenSelected,1667,"1{,}667",tike:campaigns/campaign-14/selection.parquet#selected
+campaignFourteenSearched,1667,"1{,}667",tike:campaigns/campaign-14/search_status.parquet#state==ready
+campaignFourteenPromoted,40,40,tike:previews/campaign-14/triage/triage.json#promoted
+campaignFourteenForReview,40,40,tike:previews/campaign-14/triage/triage.json#for_review
+campaignFourteenSurvivors,0,0,tike:previews/campaign-14/triage/triage.json#survivors
+campaignFifteenSelected,2000,"2{,}000",tike:campaigns/campaign-15/selection.parquet#selected
+campaignFifteenSearched,1999,"1{,}999",tike:campaigns/campaign-15/search_status.parquet#state==ready
+campaignFifteenPromoted,4927,"4{,}927",tike:previews/campaign-15/triage/triage.json#promoted
+campaignFifteenForReview,54,54,tike:previews/campaign-15/triage/triage.json#for_review
+campaignFifteenSurvivors,0,0,tike:previews/campaign-15/triage/triage.json#survivors
+campaignSixteenSelected,2000,"2{,}000",tike:campaigns/campaign-16/selection.parquet#selected
+campaignSixteenSearched,2000,"2{,}000",tike:campaigns/campaign-16/search_status.parquet#state==ready
+campaignSixteenPromoted,9651,"9{,}651",tike:previews/campaign-16/triage/triage.json#promoted
+campaignSixteenForReview,89,89,tike:previews/campaign-16/triage/triage.json#for_review
+campaignSixteenSurvivors,0,0,tike:previews/campaign-16/triage/triage.json#survivors
+campaignSeventeenSelected,2000,"2{,}000",tike:campaigns/campaign-17/selection.parquet#selected
+campaignSeventeenSearched,2000,"2{,}000",tike:campaigns/campaign-17/search_status.parquet#state==ready
+campaignSeventeenPromoted,4844,"4{,}844",tike:previews/campaign-17/triage/triage.json#promoted
+campaignSeventeenForReview,205,205,tike:previews/campaign-17/triage/triage.json#for_review
+campaignSeventeenSurvivors,6,6,tike:previews/campaign-17/triage/triage.json#survivors
+campaignEighteenSelected,2000,"2{,}000",tike:campaigns/campaign-18/selection.parquet#selected
+campaignEighteenSearched,2000,"2{,}000",tike:campaigns/campaign-18/search_status.parquet#state==ready
+campaignEighteenPromoted,3678,"3{,}678",tike:previews/campaign-18/triage/triage.json#promoted
+campaignEighteenForReview,237,237,tike:previews/campaign-18/triage/triage.json#for_review
+campaignEighteenSurvivors,1,1,tike:previews/campaign-18/triage/triage.json#survivors
+campaignNineteenSelected,2000,"2{,}000",tike:campaigns/campaign-19/selection.parquet#selected
+campaignNineteenSearched,2000,"2{,}000",tike:campaigns/campaign-19/search_status.parquet#state==ready
+campaignNineteenPromoted,475,475,tike:previews/campaign-19/triage/triage.json#promoted
+campaignNineteenForReview,90,90,tike:previews/campaign-19/triage/triage.json#for_review
+campaignNineteenSurvivors,1,1,tike:previews/campaign-19/triage/triage.json#survivors
+campaignTwentySelected,2000,"2{,}000",tike:campaigns/campaign-20/selection.parquet#selected
+campaignTwentySearched,2000,"2{,}000",tike:campaigns/campaign-20/search_status.parquet#state==ready
+campaignTwentyPromoted,20096,"20{,}096",tike:previews/campaign-20/triage/triage.json#promoted
+campaignTwentyForReview,273,273,tike:previews/campaign-20/triage/triage.json#for_review
+campaignTwentySurvivors,11,11,tike:previews/campaign-20/triage/triage.json#survivors
+starsSearched,37666,"37{,}666",data|tike:campaigns/campaign-N/search_status.parquet#state==ready
+campaignsSearched,19,19,data|tike:campaigns/campaign-N/search_status.parquet#state==ready
+campaignsSearchedWord,19,nineteen,data|tike:campaigns/campaign-N/search_status.parquet#state==ready
+tmagMin,10.0,10.0,repo:configs/exploratory.toml#targets.tmag_min
+tmagMax,13.5,13.5,repo:configs/exploratory.toml#targets.tmag_max
+starsPerCampaign,2000,"2{,}000",repo:configs/exploratory.toml#targets.stars
+droppedStars,1,1,tike:campaigns/campaign-15/fetch_log.parquet#tic_id
+droppedTic,456780035,456780035,tike:campaigns/campaign-15/fetch_log.parquet#tic_id==456780035
+droppedBytes,213440,"213{,}440",tike:campaigns/campaign-15/fetch_log.parquet#failures[tic_id==456780035]
+droppedBytesDeclared,220376,"220{,}376",tike:campaigns/campaign-15/fetch_log.parquet#failures[tic_id==456780035]
+droppedSector,55,55,tike:campaigns/campaign-15/fetch_log.parquet#failures[tic_id==456780035]
+promotedTotal,188474,"188{,}474",previews/campaign-N[@newest]/triage/triage.json#promoted
+forReviewTotal,2736,"2{,}736",previews/campaign-N[@newest]/triage/triage.json#for_review
+survivorsTotal,31,31,previews/campaign-N[@newest]/triage/triage.json#survivors
+survivorsLate,19,19,previews/campaign-N[@newest]/triage/triage.json#survivors (17-20)
+recEvents,2597,"2{,}597",data:triage_recovery/recovery.json#survive.n
+recSurvive,1439,"1{,}439",data:triage_recovery/recovery.json#survive.k
+recShare,0.5541008856372738,55.4,data:triage_recovery/recovery.json#survive.share
+recShareLow,0.5347391342317431,53.5,data:triage_recovery/recovery.json#survive.low
+recShareHigh,0.5733405130761151,57.3,data:triage_recovery/recovery.json#survive.high
+recPlanetN,1873,"1{,}873",data:triage_recovery/recovery.json#survive_among_planet_sized.n
+recPlanetShare,0.7682861719167111,76.8,data:triage_recovery/recovery.json#survive_among_planet_sized.share
+recPlanetLow,0.7484993598693517,74.8,data:triage_recovery/recovery.json#survive_among_planet_sized.low
+recPlanetHigh,0.7872292273386661,78.7,data:triage_recovery/recovery.json#survive_among_planet_sized.high
+recKnownLeftOut,4,4,data:triage_recovery/recovery.json#known left out
+recEdgeSet,0.1613400077011937,16.1,data:triage_recovery/recovery.json#rules_in_force.edge.set.share
+recEdgeOnly,0.06199460916442048,6.2,data:triage_recovery/recovery.json#rules_in_force.edge.the only rule set.share
+recDepthSet,0.27878321139776663,27.9,data:triage_recovery/recovery.json#rules_in_force.stellar depth.set.share
+recDepthOnly,0.2052368117058144,20.5,data:triage_recovery/recovery.json#rules_in_force.stellar depth.the only rule set.share
+recSameTimeSet,0.08663842895648825,8.7,data:triage_recovery/recovery.json#rules_in_force.same time on other stars.set.share
+recSameTimeOnly,0.023103581055063535,2.3,data:triage_recovery/recovery.json#rules_in_force.same time on other stars.the only rule set.share
+recRepeatingSet,0.04389680400462072,4.4,data:triage_recovery/recovery.json#rules_in_force.repeating events.set.share
+recRepeatingOnly,0.022333461686561418,2.2,data:triage_recovery/recovery.json#rules_in_force.repeating events.the only rule set.share
+recManySet,0.0026954177897574125,0.3,data:triage_recovery/recovery.json#rules_in_force.many TCEs.set.share
+recManyOnly,0.0,0.0,data:triage_recovery/recovery.json#rules_in_force.many TCEs.the only rule set.share
+recSecondProductSet,0.009241432422025414,0.9,data:triage_recovery/recovery.json#rules_in_force.second product shows no dimming.set.share
+recSecondProductOnly,0.0034655371582595304,0.3,data:triage_recovery/recovery.json#rules_in_force.second product shows no dimming.the only rule set.share
+recMaxRemoved,0.02,2,data:triage_recovery/recovery.json#acceptance.max_removed_fraction
+recMaxUpper,0.04,4,data:triage_recovery/recovery.json#acceptance.max_removed_upper
+recStarsPerCampaign,400,400,data:triage_recovery/recovery.json#acceptance.stars_per_campaign
+gateObjects,407,407,data:campaigns/gate/gate_fold1_report.json#counts.objects
+gateDetectable,50,50,data:campaigns/gate/gate_fold1_report.json#detection.n
+gateRecovered,39,39,data:campaigns/gate/gate_fold1_report.json#detection.recovered
+gateDetFraction,0.78,0.78,data:campaigns/gate/gate_fold1_report.json#detection.fraction
+gateDetLow,0.6403881114342107,0.64,data:campaigns/gate/gate_fold1_report.json#detection.interval[0]
+gateDetHigh,0.8847341739621514,0.88,data:campaigns/gate/gate_fold1_report.json#detection.interval[1]
+gateDuoN,22,22,data:campaigns/gate/gate_fold1_report.json#duo_containment.n
+gateDuoContained,0,0,data:campaigns/gate/gate_fold1_report.json#duo_containment.contained
+gateDuoUpper,0.15437251281557454,0.15,data:campaigns/gate/gate_fold1_report.json#duo_containment.interval[1]
+gateFitJobs,22,22,data:campaigns/gate/gate_fold1_report.json#counts.fit_jobs
+gateCoverageFailed,3,3,data:campaigns/gate/gate_fold1_report.json#coverage.*.passed
+vettedCount,3,three,tike:previews/vetting@ef08fcd/<tic>/
+vettedCountCap,3,Three,tike:previews/vetting@ef08fcd/<tic>/
+vetATic,171516986,171516986,tike:previews/vetting@ef08fcd/171516986/vetting.json#tic_id
+vetADepth,0.0087121443852965,8.7,tike:previews/vetting@ef08fcd/171516986/vetting.json#tce.depth
+vetASnr,41.9750290192811,42.0,tike:previews/vetting@ef08fcd/171516986/vetting.json#tce.snr
+vetATmag,11.6992,11.70,tike:previews/vetting@ef08fcd/171516986/vetting.json#tce.tmag
+vetACampaign,campaign-20,20,tike:previews/vetting@ef08fcd/171516986/vetting.json#campaign
+vetANeighbours,14,14,tike:previews/vetting@ef08fcd/171516986/vetting.json#neighbours
+vetBTic,176968859,176968859,tike:previews/vetting@ef08fcd/176968859/vetting.json#tic_id
+vetBDepth,0.0102375039108407,10.2,tike:previews/vetting@ef08fcd/176968859/vetting.json#tce.depth
+vetBSnr,17.020079945064566,17.0,tike:previews/vetting@ef08fcd/176968859/vetting.json#tce.snr
+vetBTmag,12.7537,12.75,tike:previews/vetting@ef08fcd/176968859/vetting.json#tce.tmag
+vetBCampaign,campaign-19,19,tike:previews/vetting@ef08fcd/176968859/vetting.json#campaign
+vetBNeighbours,9,9,tike:previews/vetting@ef08fcd/176968859/vetting.json#neighbours
+vetCTic,28245562,28245562,tike:previews/vetting@ef08fcd/28245562/vetting.json#tic_id
+vetCDepth,0.0081230488686777,8.1,tike:previews/vetting@ef08fcd/28245562/vetting.json#tce.depth
+vetCSnr,18.737922862430377,18.7,tike:previews/vetting@ef08fcd/28245562/vetting.json#tce.snr
+vetCTmag,12.2217,12.22,tike:previews/vetting@ef08fcd/28245562/vetting.json#tce.tmag
+vetCCampaign,campaign-18,18,tike:previews/vetting@ef08fcd/28245562/vetting.json#campaign
+vetCNeighbours,14,14,tike:previews/vetting@ef08fcd/28245562/vetting.json#neighbours
+candTic,28245562,28245562,tike:previews/followup@c2f18e5/28245562/followup.json#tic_id
+candTzero,3630.687967411095,3630.688,tike:previews/followup@c2f18e5/28245562/followup.json#event.t0_btjd[1]
+candTzeroErr,0.0028131908597970323,0.003,tike:previews/followup@c2f18e5/28245562/followup.json#event.t0_btjd
+candDepth,0.008111594297231184,8.11,tike:previews/followup@c2f18e5/28245562/followup.json#event.depth[0]
+candDepthErr,0.0005103851538145498,0.51,tike:previews/followup@c2f18e5/28245562/followup.json#event.depth[1]
+candSector,85,85,tike:previews/followup@c2f18e5/28245562/followup.json#event.sector
+candTfourteen,0.22284642074550398,5.35,tike:previews/followup@c2f18e5/28245562/followup.json#event.t14_days[1]
+candTfourteenWindow,0.1589457194010416,3.81,tike:previews/followup@c2f18e5/28245562/followup.json#event.t14_window_days
+candB,0.93077074434824,0.93,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.b[1]
+candBLow,0.8082388420049521,0.81,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.b[0]
+candBHigh,1.2097588555243823,1.21,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.b[2]
+candK,0.1271640941175966,0.127,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.k[1]
+candKLow,0.10134262121126078,0.101,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.k[0]
+candKHigh,0.3436716499328506,0.344,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.k[2]
+candRadius,1.3909234279090679,1.39,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.radius_rjup[1]
+candRadiusLow,1.0948148857945361,1.09,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.radius_rjup[0]
+candRadiusHigh,3.7381202607816024,3.74,tike:previews/followup@c2f18e5/28245562/followup.json#fit.percentiles.radius_rjup[2]
+candGrazing,0.5989497866754184,60,tike:previews/followup@c2f18e5/28245562/followup.json#fit.grazing_probability
+candRadiusFloor,0.9663490205679726,0.97,tike:previews/followup@c2f18e5/28245562/followup.json#fit.radius_rjup_p2_5
+candRstar,1.12347,1.12,tike:previews/followup@c2f18e5/28245562/followup.json#fit.star.radius_rsun
+candRhoStar,0.722139,0.72,tike:previews/followup@c2f18e5/28245562/followup.json#fit.star.rho_solar
+candNeighbourSep,13.974560576676387,14.0,tike:previews/followup@c2f18e5/28245562/followup.json#neighbour_separation_arcsec
+candNeighbourDG,3.2030982971191406,3.2,tike:previews/followup@c2f18e5/28245562/followup.json#neighbour_delta_g
+candSectors,2,2,tike:previews/followup@c2f18e5/28245562/followup.json#F1.sectors_with_data
+candCoveredDays,66.35983784987206,66.4,tike:previews/followup@c2f18e5/28245562/followup.json#F1.covered_days
+candFutureSectors,0,0,tike:previews/followup@c2f18e5/28245562/followup.json#F1.future_sectors
+candExclTess,0.353298326222514,35.3,tike:previews/followup@c2f18e5/28245562/followup.json#F2.mass_excluded_by_tess
+candExclAll,0.36035444699704633,36.0,tike:previews/followup@c2f18e5/28245562/followup.json#F3_mass_excluded_total
+candRangesAllowed,1189,"1{,}189",tike:previews/followup@c2f18e5/28245562/followup.json#F2.ranges_allowed
+candGridPeriods,1500671,"1{,}500{,}671",tike:previews/followup@c2f18e5/28245562/followup.json#F2.grid_periods
+candSamples,6094,"6{,}094",tike:previews/followup@c2f18e5/28245562/followup.json#F2.posterior_samples
+candSpanYears,20.391456230290082,20.4,tike:previews/followup@c2f18e5/28245562/followup.json#F2.span_days
+candBandShort,0.014109799897383275,1.4,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
+candBandShortMin,10.0,10,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
+candBandShortMax,30.0,30,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[10.0-30.0]
+candBandMid,0.6854797331965111,68.5,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
+candBandMidMin,30.0,30,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
+candBandMidMax,100.0,100,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[30.0-100.0]
+candBandLong,0.3004104669061057,30.0,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
+candBandLongMin,100.0,100,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
+candBandLongMax,300.0,300,tike:previews/followup@c2f18e5/28245562/followup.json#F2.allowed_mass_by_band[100.0-300.0]
+candWaspPoints,8928,"8{,}928",tike:previews/followup@c2f18e5/28245562/followup.json#F3.SuperWASP.points
+candWaspLimit,18.612175630613745,18.6,tike:previews/followup@c2f18e5/28245562/followup.json#F3.SuperWASP.detection_limit_3sigma_ppt
+candWaspExcl,0.0,0.0,tike:previews/followup@c2f18e5/28245562/followup.json#F3.SuperWASP.share_tess_allowed_mass_excluded
+candWaspServed,9223,"9{,}223",tike:previews/followup@c2f18e5/28245562/followup.json#F3.SuperWASP.points+cuts
+candAsassnPoints,3425,"3{,}425",tike:previews/followup@c2f18e5/28245562/followup.json#F3.ASAS-SN.points
+candAsassnLimit,17.460806388949617,17.5,tike:previews/followup@c2f18e5/28245562/followup.json#F3.ASAS-SN.detection_limit_3sigma_ppt
+candAsassnExcl,0.0040598832783557475,0.4,tike:previews/followup@c2f18e5/28245562/followup.json#F3.ASAS-SN.share_tess_allowed_mass_excluded
+candAsassnServed,4990,"4{,}990",tike:previews/followup@c2f18e5/28245562/followup.json#F3.ASAS-SN.points+cuts
+candGaiaFourPoints,87,87,tike:previews/followup@c2f18e5/28245562/followup.json#F3.Gaia DR4.points
+candGaiaFourLimit,1.5278465703423763,1.5,tike:previews/followup@c2f18e5/28245562/followup.json#F3.Gaia DR4.detection_limit_3sigma_ppt
+candGaiaFourExcl,0.006851053032225325,0.7,tike:previews/followup@c2f18e5/28245562/followup.json#F3.Gaia DR4.share_tess_allowed_mass_excluded
+candGaiaFourServed,88,88,tike:previews/followup@c2f18e5/28245562/followup.json#F3.Gaia DR4.points+cuts
+candZtfPoints,0,0,tike:previews/followup@c2f18e5/28245562/followup.json#F3.ZTF.points
+candZtfServed,2024,"2{,}024",tike:previews/followup@c2f18e5/28245562/followup.json#F3.ZTF.points+cuts
+candShareTarget,0.9988256911858574,1.00,tike:previews/followup@c2f18e5/28245562/followup.json#F4.share_target
+candShareSigma,0.18919230961835481,0.19,tike:previews/followup@c2f18e5/28245562/followup.json#F4.sigma
+candShareNeighbour,0.001174308814142595,0.00,tike:previews/followup@c2f18e5/28245562/followup.json#F4.share_neighbour
+candPrfStars,6,6,tike:previews/followup@c2f18e5/28245562/followup.json#F4.stars_fitted
+candPrfChiOut,614.2486699231758,614,tike:previews/followup@c2f18e5/28245562/followup.json#F4.chi2_reduced_out
+candPrfChiIn,615.163961491011,615,tike:previews/followup@c2f18e5/28245562/followup.json#F4.chi2_reduced_in
+candCatalogueRows,4,4,tike:previews/followup@c2f18e5/28245562/followup.json#F5_entries
+candOtherEvents,1,1,tike:previews/followup@c2f18e5/28245562/events.csv
+candOtherTzero,3629.112649542076,3629.11,tike:previews/followup@c2f18e5/28245562/events.csv#time_btjd[0]
+limitStars,35523,"35{,}523","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitStarsWithout,2143,"2{,}143","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitNeff,78.7308128229299,79,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitTransit,0.011945388645990217,1.19,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitCovered,0.5909414713731967,59,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitEfficiency,0.36520042383880436,37,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitUpperZero,2.9957322735539895,3.00,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitUpperOne,4.743864518390577,4.74,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitRateZero,0.038050315577098925,3.8,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitRateOne,0.06025423018380109,6.0,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitPmin,50.0,50,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitPmax,500.0,500,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitConfidence,0.95,95,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+preregCount,20,20,repo:docs/preregistrations.md
+repoUrl,https://github.com/SpaceEngineerSS/golge,\url{https://github.com/SpaceEngineerSS/golge},repo:paper/release.toml#repository_url
+softwareDoi,none,(DOI to be assigned on release),repo:paper/release.toml#software_doi
+paperDoi,none,(DOI to be assigned on release),repo:paper/release.toml#paper_doi
+survivorStarsLate,17,17,tike:previews/campaign-17/triage/triage.json; tike:previews/campaign-18/triage/triage.json; tike:previews/campaign-19/triage/triage.json; tike:previews/campaign-20/triage/triage.json#survivors_shown.tic_id
+vetATOneOneSector,47,47,tike:previews/vetting@ef08fcd/171516986/vetting.json#T1[0].sector
+vetATOneOneOffset,3.867437516123295,3.9,tike:previews/vetting@ef08fcd/171516986/vetting.json#T1[0].offset_arcsec
+vetATOneOneSigma,4.196897708930005,4.2,tike:previews/vetting@ef08fcd/171516986/vetting.json#T1[0].offset_sigma
+vetATOneTwoSector,72,72,tike:previews/vetting@ef08fcd/171516986/vetting.json#T1[1].sector
+vetATOneTwoOffset,2.21949580883642,2.2,tike:previews/vetting@ef08fcd/171516986/vetting.json#T1[1].offset_arcsec
+vetATOneTwoSigma,2.4058677976562595,2.4,tike:previews/vetting@ef08fcd/171516986/vetting.json#T1[1].offset_sigma
+vetATThreeOneRadius,3.797214182498073,3.80,tike:previews/vetting@ef08fcd/171516986/vetting.json#T3[0].percentiles.radius_rjup[1]
+vetATThreeOneRadiusFloor,1.7251090440483516,1.73,tike:previews/vetting@ef08fcd/171516986/vetting.json#T3[0].radius_rjup_p2_5
+vetATThreeOneGrazing,0.9523652546563376,0.95,tike:previews/vetting@ef08fcd/171516986/vetting.json#T3[0].grazing_probability
+vetATThreeTwoRadius,4.418833790169691,4.42,tike:previews/vetting@ef08fcd/171516986/vetting.json#T3[1].percentiles.radius_rjup[1]
+vetATThreeTwoRadiusFloor,1.9624112127659454,1.96,tike:previews/vetting@ef08fcd/171516986/vetting.json#T3[1].radius_rjup_p2_5
+vetATThreeTwoGrazing,0.9954012052013955,1.00,tike:previews/vetting@ef08fcd/171516986/vetting.json#T3[1].grazing_probability
+vetATFourTested,680,680,tike:previews/vetting@ef08fcd/171516986/vetting.json#T4.periods_tested
+vetATFourAllowed,9,9,tike:previews/vetting@ef08fcd/171516986/vetting.json#T4.periods_allowed
+vetATFourLongest,680.7952886585108,680.80,tike:previews/vetting@ef08fcd/171516986/vetting.json#T4.periods_allowed
+vetATFourShortest,37.82196048102838,37.82,tike:previews/vetting@ef08fcd/171516986/vetting.json#T4.periods_allowed
+vetATFourSecondary,2,2,tike:previews/vetting@ef08fcd/171516986/vetting.json#T4.periods_with_secondary
+vetAVerdict,"TCE, vetting inconclusive","TCE, vetting inconclusive",tike:previews/vetting@ef08fcd/171516986/vetting.json#verdict
+vetBTOneOneSector,50,50,tike:previews/vetting@ef08fcd/176968859/vetting.json#T1[0].sector
+vetBTOneOneOffset,29.230713420602907,29.2,tike:previews/vetting@ef08fcd/176968859/vetting.json#T1[0].offset_arcsec
+vetBTOneOneSigma,37.461822724328854,37.5,tike:previews/vetting@ef08fcd/176968859/vetting.json#T1[0].offset_sigma
+vetBTThreeOneRadius,1.4560820418474765,1.46,tike:previews/vetting@ef08fcd/176968859/vetting.json#T3[0].percentiles.radius_rjup[1]
+vetBTThreeOneRadiusFloor,1.1477995147192819,1.15,tike:previews/vetting@ef08fcd/176968859/vetting.json#T3[0].radius_rjup_p2_5
+vetBTThreeOneGrazing,0.43056683449732014,0.43,tike:previews/vetting@ef08fcd/176968859/vetting.json#T3[0].grazing_probability
+vetBTFiveMask,0.01131470606110155,11.3,tike:previews/vetting@ef08fcd/176968859/vetting.json#T5.spoc_mask_depth[0]
+vetBTFiveSpoc,0.00997791613229737,10.0,tike:previews/vetting@ef08fcd/176968859/vetting.json#T5.tess_spoc_depth[0]
+vetBTFiveQlp,0.021771178586709294,21.8,tike:previews/vetting@ef08fcd/176968859/vetting.json#T5.qlp_depth[0]
+vetBVerdict,not a candidate,not a candidate,tike:previews/vetting@ef08fcd/176968859/vetting.json#verdict
+vetCTOneOneSector,85,85,tike:previews/vetting@ef08fcd/28245562/vetting.json#T1[0].sector
+vetCTOneOneOffset,1.02824493392146,1.0,tike:previews/vetting@ef08fcd/28245562/vetting.json#T1[0].offset_arcsec
+vetCTOneOneSigma,0.8161187387009722,0.8,tike:previews/vetting@ef08fcd/28245562/vetting.json#T1[0].offset_sigma
+vetCTThreeOneRadius,1.3909234279090679,1.39,tike:previews/vetting@ef08fcd/28245562/vetting.json#T3[0].percentiles.radius_rjup[1]
+vetCTThreeOneRadiusFloor,0.9663490205679726,0.97,tike:previews/vetting@ef08fcd/28245562/vetting.json#T3[0].radius_rjup_p2_5
+vetCTThreeOneGrazing,0.5989497866754184,0.60,tike:previews/vetting@ef08fcd/28245562/vetting.json#T3[0].grazing_probability
+vetCVerdict,"TCE, vetting inconclusive","TCE, vetting inconclusive",tike:previews/vetting@ef08fcd/28245562/vetting.json#verdict
+candOtherHoursFromStart,0.8159047829576593,0.8,tike:previews/followup@c2f18e5/28245562/events.csv#time_btjd[0] - (tike:previews/followup@c2f18e5/28245562/followup.json#tce.t0_btjd - tce.orbit_days_from_start)
+candOtherDepth,0.0060548887454544,6.05,tike:previews/followup@c2f18e5/28245562/events.csv#depth[0]
+candOtherSnr,10.567432379010224,10.6,tike:previews/followup@c2f18e5/28245562/events.csv#snr[0]
+candEventDaysFromStart,1.5976125415209026,1.60,tike:previews/followup@c2f18e5/28245562/followup.json#tce.orbit_days_from_start
+cBaselineDays,365.25,365.25,repo:configs/selection.toml#baseline.min_days
+cMinGalLat,15.0,15,repo:configs/exploratory.toml#field_rule.min_abs_gal_lat_deg
+cBasisMin,200,200,repo:configs/cotrend.toml#confirm.basis_min
+cBasisCap,600,600,repo:configs/cotrend.toml#confirm.basis_cap
+cSysremK,9,9,repo:configs/cotrend.toml#confirm.k
+cRetentionLoss,0.05,0.05,repo:configs/cotrend.toml#confirm.max_retention_loss
+cRetentionHoursMin,2.0,2,repo:configs/cotrend.toml#study.retention_hours.0
+cRetentionHoursMax,40.0,40,repo:configs/cotrend.toml#study.retention_hours.-1
+cWindowSpoc,4.0,4,repo:configs/detrend.toml#window.k.TESS-SPOC
+cWindowQlp,10.0,10,repo:configs/detrend.toml#window.k.QLP
+cBenchmarkRetainedPct,0.9,90,repo:configs/detrend.toml#benchmark.min_retained
+cBenchmarkHours,30.0,30,repo:configs/detrend.toml#benchmark.max_duration_hours
+cOrbitTrimHours,6.0,6,repo:configs/detrend.toml#masks.edge_trim_hours.QLP
+cDurationMinHours,1.0,1,repo:configs/search.toml#single.min_hours
+cDurationStep,1.25,1.25,repo:configs/search.toml#single.step_factor
+cDurationCentreStep,0.25,0.25,repo:configs/search.toml#single.step_fraction
+cPairSigma,3.0,3,repo:configs/search.toml#duo.depth_z_max
+cPminDuo,20.0,20,repo:configs/search.toml#aliases.p_min_days
+cFarTarget,0.01,0.01,repo:configs/search.toml#far.target_per_star
+cSingleSpoc,11.2,11.2,repo:configs/search.toml#single.snr_threshold.TESS-SPOC
+cDuoSpoc,11.2,11.2,repo:configs/search.toml#duo.snr_threshold.TESS-SPOC
+cDuoQlp,15.4,15.4,repo:configs/search.toml#duo.snr_threshold.QLP
+cDuoQlpUncot,57.3,57.3,repo:configs/search.toml#uncotrended.duo_snr_threshold.QLP
+cManyTces,20,20,repo:configs/exploratory.toml#review.max_promoted_tces
+cMaxDistinct,2,2,repo:configs/exploratory.toml#triage.repeating.max_distinct_events
+cBadFluxPct,0.02,2,repo:configs/exploratory.toml#triage.bad_flux.max_fraction
+cEdgeDays,0.45,0.45,repo:configs/exploratory.toml#triage.edge.edge_days
+cSameTimeStars,5,5,repo:configs/exploratory.toml#triage.same_time.min_other_stars
+cSameTimeDays,0.25,0.25,repo:configs/exploratory.toml#triage.same_time.tolerance_days
+cSameTimeRatio,2.4,2.4,repo:configs/exploratory.toml#triage.same_time.min_ratio
+cDepthRj,2.0,2,repo:configs/exploratory.toml#triage.depth.max_radius_rjup
+cBackgroundR,0.8,0.8,repo:configs/exploratory.toml#flags.flux_background_correlation.min_abs_correlation
+cSameTimeExcessSigma,5.0,5,repo:configs/exploratory.toml#triage.same_time_excess.min_sigma
+cSecondLookSigma,5.0,5,repo:configs/exploratory.toml#second_look.min_second_product_sigma
+cCentroidSigma,3.0,3,repo:configs/exploratory.toml#vetting.centroid_sigma
+cCentroidArcsec,21.0,21,repo:configs/exploratory.toml#vetting.centroid_min_arcsec
+cNeighbourArcsec,120.0,120,repo:configs/exploratory.toml#vetting.neighbour_arcsec
+cVetRadiusRj,2.0,2,repo:configs/exploratory.toml#vetting.max_radius_rjup
+cInjKMin,0.02,0.02,repo:configs/validation.toml#injection.radius_ratio_min
+cInjKMax,0.2,0.2,repo:configs/validation.toml#injection.radius_ratio_max
+cGateDetection,0.8,0.80,repo:configs/validation.toml#gate.min_detection_fraction
+cGateDuo,0.9,0.90,repo:configs/validation.toml#gate.min_duo_containment
+limitKLow,0.1,0.1,repo:paper/limit.toml#radius_ratio_bin
+limitKHigh,0.2,0.2,repo:paper/limit.toml#radius_ratio_bin
+cCalibrationTces,32,32,repo:docs/reports/p3-triage-calibration.md#Label paragraph
+planStars,50000,"50{,}000",repo:docs/reports/p3-second-look.md#continue to N stars
+rulesInForce,11,eleven,tike:previews/campaign-20/triage/triage.json#cumulative_in_order
+rulesNotAdopted,2,two,tike:previews/campaign-20/triage/triage.json#rules_written_after_campaigns_4_to_6
+ebStarsEarly,3,three,data:previews/campaign-1@0f605e4/eb_candidates/eb_candidates.csv; data:previews/campaign-2@0f605e4/eb_candidates/eb_candidates.csv; tike:previews/campaign-15@3c9ee73/eb_candidates/eb_candidates.csv; tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv#tic_id
+ebStarsLate,7,seven,data:previews/campaign-1@0f605e4/eb_candidates/eb_candidates.csv; data:previews/campaign-2@0f605e4/eb_candidates/eb_candidates.csv; tike:previews/campaign-15@3c9ee73/eb_candidates/eb_candidates.csv; tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv#tic_id
+dataDate,2026-12-19T15:54:27+00:00,2026-12-19,previews/campaign-N/triage/triage.json#written_utc (newest)
+candFirstSector,17,17,tike:previews/followup@c2f18e5/28245562/sectors.csv#sector
+survivorRows,19,19,previews/campaign-17..20/triage/triage.json#survivors_shown
+retriageBefore,4,4,data:previews/campaign-2@1c1300b/triage/triage.json#survivors
+retriageAfter,3,3,data:previews/campaign-2@28e6156/triage/triage.json#survivors
+retriageRulesBefore,8,8,data:previews/campaign-2@1c1300b/triage/triage.json#cumulative_in_order
+retriageTag,28e6156,\texttt{28e6156},data:previews/campaign-2@28e6156/triage/triage.json

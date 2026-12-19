@@ -69,7 +69,7 @@ packages = ["src/golge"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests", "scripts"]
+src = ["src", "tests", "scripts", "paper/scripts"]
 # The TIKE notebook's cell is one fixed statement on two lines, pinned by
 # tests/unit/test_campaign_foreground.py; lint and format would split it.
 extend-exclude = ["notebooks/tike_run.ipynb"]
@@ -94,11 +94,13 @@ convention = "numpy"
 "tests/**" = ["S101", "D", "PLR2004", "INP001", "E501"]
 "scripts/**" = ["T201", "INP001"]
 "envs/**" = ["T201", "INP001"]
+"paper/scripts/**" = ["T201", "INP001"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "scripts"]
+files = ["src", "scripts", "paper/scripts"]
+mypy_path = "paper/scripts"
 warn_unreachable = true
 
 # Libraries without type information. Listed explicitly; nothing is ignored globally.

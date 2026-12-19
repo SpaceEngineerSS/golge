@@ -71,3 +71,8 @@ paper/*.pdf
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# The paper's build directory and PDFs (paper/Makefile); figures/ is kept.
+/paper/build/
+/paper/golge.pdf
+/paper/rnaas.pdf
