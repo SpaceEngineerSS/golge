@@ -13,6 +13,17 @@ doc = "https://exoplanetarchive.ipac.caltech.edu/docs/TAP/usingTAP.html"
 checked = "2026-11-02"
 tap_sync = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 
+# SIMBAD TAP mirrors. CDS's fallback page (doc, "Last updated December 7,
+# 2026") reports degraded access in Strasbourg and names these two mirrors;
+# the CfA one holds data ingested up to 2026-10-14. On 2026-12-19 the
+# Strasbourg TAP answered 404, the CfA mirror "TAP service too busy" and the
+# IDIA one did not answer: a query tries CfA, then IDIA.
+[simbad]
+doc = "https://cds.unistra.fr/"
+checked = "2026-12-19"
+tap_cfa = "https://simbad.cfa.harvard.edu/simbad/sim-tap/"
+tap_idia = "https://simbad.idia.ac.za/simbad/sim-tap/"
+
 [gaia_esa]
 doc = "https://www.cosmos.esa.int/web/gaia-users/archive/programmatic-access"
 checked = "2026-11-02"

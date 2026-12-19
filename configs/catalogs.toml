@@ -26,5 +26,9 @@ columns = [
     # (configs/validation.toml [limb_darkening]); names checked on a TIC v8.2
     # row on 2026-11-15.
     "logg", "e_logg", "MH", "e_MH",
+    # Stellar density and contamination ratio for the vetting
+    # (configs/exploratory.toml [vetting]); names checked on a TIC v8.2 row
+    # on 2026-12-19.
+    "rho", "e_rho", "contratio",
 ]
 ids_per_query = 400

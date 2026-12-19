@@ -836,6 +836,79 @@ adopted = false
 # [triage.adjacent_brightening], [triage.repeating], [flags]) and are not
 # repeated here. All values below were written before the selection was
 # applied to any campaign or to the injected events.
+[vetting]
+# Vetting of triage survivors before any is called a candidate: pre-registered
+# in docs/reports/p3-vetting.md, Part A, before any result was computed
+# (scripts/p3_vetting.py). Every value below is written there with its reason.
+# TESScut cutout side, pixels: 15 px of 21 arcsec cover 2.6 arcmin each way
+# from the target, more than the 2 arcmin of the neighbour search.
+cutout_px = 15
+# In-event cadences lie within in_event_fraction x T14 of the mid-time (the
+# flat part for most geometries); out-of-event cadences between
+# out_inner and out_outer x T14 from it, on both sides.
+in_event_fraction = 0.4
+out_inner = 1.0
+out_outer = 3.0
+# Difference image: informative only when the summed in-minus-out flux over
+# the 3 x 3 pixels around its peak is at least diff_min_snr times its error.
+diff_min_snr = 3.0
+# Centroid test: FAIL when the difference-image centroid lies more than
+# centroid_sigma of its error and more than centroid_min_arcsec (one TESS
+# pixel) from the target, and within centroid_min_arcsec of a neighbour that
+# could cause the event (needed depth at most max_needed_depth).
+centroid_sigma = 3.0
+centroid_min_arcsec = 21.0
+# Neighbours: Gaia DR3 sources within neighbour_arcsec (the operator's 2
+# arcmin). A neighbour is ruled out as the source only when the eclipse depth
+# it would need, depth x (1 + 10^(0.4 x (G_neighbour - G_target))) with all of
+# its flux in the aperture (the least it could need), exceeds this.
+neighbour_arcsec = 120.0
+max_needed_depth = 1.0
+# Gaia RUWE above this marks a source whose astrometry does not fit a single
+# star well (UNVERIFIED: the value 1.4 of the Gaia DR2 technical note
+# GAIA-C3-TN-LU-LL-124-01, not checked). A flag, not a rule.
+ruwe_flag = 1.4
+# Catalogues: TESS EB (tess_ebs), VSX, Gaia DR3 variability, SIMBAD, ExoFOP
+# TOI and CTOI, within catalogue_arcsec (two TESS pixels, as elsewhere).
+catalogue_arcsec = 42.0
+# Transit fit (batman with dynesty, as configs/validation.toml [fit]): a free
+# fit of each event with mid-time, radius ratio k, impact parameter b, period
+# P (log-uniform between period_min_days and period_max_days, circular orbit)
+# and stellar density (Gaussian prior from the TIC rho and e_rho); quadratic
+# limb darkening with Gaussian priors from Claret (2017) as in the gate.
+# A local quadratic baseline over +-fit_window_t14 x T14 is fitted with it.
+fit_window_t14 = 4.0
+period_min_days = 1.0
+period_max_days = 3000.0
+fit_nlive = 400
+fit_dlogz = 0.1
+fit_seed = 20261219
+# Shape: grazing is preferred when the posterior probability of b > 1 - k
+# exceeds grazing_probability; V-shaped when the median of T12/T14 exceeds
+# v_shape_ratio (0.5 is a pure V). FAIL when the 2.5th percentile of the
+# radius, k x the TIC radius, exceeds max_radius_rjup (the triage's level).
+grazing_probability = 0.5
+v_shape_ratio = 0.4
+max_radius_rjup = 2.0
+# Duo (target 1): the two events agree when their depths and their T14
+# differ by less than agree_sigma combined errors.
+agree_sigma = 3.0
+# Periods P = separation / n: n from 1 while P >= alias_min_days. A predicted
+# event is observed when at least alias_coverage of its T14 window holds good
+# cadences of a sector; the period is excluded when such a window is
+# shallower than the measured depth by more than alias_sigma of its error.
+alias_min_days = 1.0
+alias_coverage = 0.5
+alias_sigma = 3.0
+# Secondary eclipse at phase 0.5 of each allowed period (circular orbit): the
+# windows with the same coverage rule; detected above secondary_sigma.
+secondary_sigma = 3.0
+# Target 3: depth through the SPOC aperture mask and through circular
+# apertures of radius 1.0 to 4.0 pixels in steps of 0.5, measured on the
+# cutout; agreement with a product's depth within aperture_sigma.
+aperture_radii_px = [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
+aperture_sigma = 2.0
+
 [eb_candidates]
 # Long-period eclipsing-binary candidates among the promoted TCEs that the
 # stellar-depth rule removed: a side report, never part of the triage
