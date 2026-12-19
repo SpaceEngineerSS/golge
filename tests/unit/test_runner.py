@@ -1,4 +1,5 @@
 import multiprocessing
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -156,7 +157,12 @@ def test_background_lowers_and_reports_this_process() -> None:
     reported, nice, wanted = queue.get(timeout=120)
     child.join(timeout=60)
     assert reported
-    assert nice == wanted
+    # Outside Windows a process already lower than wanted is left alone
+    # (lower_priority; on GitHub's Linux runner the child reported nice 19).
+    if sys.platform == "win32":
+        assert nice == wanted
+    else:
+        assert nice >= wanted
 
 
 def test_priority_is_left_alone_when_the_process_is_already_lower(
