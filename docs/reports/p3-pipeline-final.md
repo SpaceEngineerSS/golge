@@ -42,7 +42,7 @@ Thresholds at the per-product target of 0.0090 false events per star-equivalent 
 | Single events | SNR 11.1 | **not reached up to SNR 40** | SNR 30.4 |
 | Duos | SNR 5.0 | SNR 14.2 | SNR 5.0 |
 
-Periodic: SDE 22.0 (Phase 2: 23.4).
+Periodic: the Phase 3 curves meet the target at SDE 22.0; the threshold in force stayed SDE 23.4, from Phase 2 (`configs/search.toml [periodic] sde_threshold`, commit `06b4eae`), and every campaign ran with 23.4.
 
 ### Benchmark (85 Hawthorn et al. 2024 duos, 10 TOIs)
 

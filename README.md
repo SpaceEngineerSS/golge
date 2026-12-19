@@ -97,4 +97,4 @@ The code, the analysis scripts and much of the documentation were written with A
 
 MIT, Copyright (c) 2026 Mehmet Gümüş ([LICENSE](LICENSE)). Two dependencies, batman-package and leo-vetter, are GPL-3.0; they are installed separately from PyPI and not vendored. Third-party licences and data terms: [NOTICE](NOTICE).
 
-Author: Mehmet Gümüş, independent researcher, [github.com/SpaceEngineerSS](https://github.com/SpaceEngineerSS), spacegumus@gmail.com.
+Author: Mehmet Gümüş, independent researcher, ORCID [0009-0005-2847-2004](https://orcid.org/0009-0005-2847-2004), [github.com/SpaceEngineerSS](https://github.com/SpaceEngineerSS), spacegumus@gmail.com.

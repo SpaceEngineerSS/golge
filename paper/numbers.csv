@@ -325,6 +325,7 @@ cDurationCentreStep,0.25,0.25,repo:configs/search.toml#single.step_fraction
 cPairSigma,3.0,3,repo:configs/search.toml#duo.depth_z_max
 cPminDuo,20.0,20,repo:configs/search.toml#aliases.p_min_days
 cFarTarget,0.01,0.01,repo:configs/search.toml#far.target_per_star
+cSdeThreshold,23.4,23.4,repo:configs/search.toml#periodic.sde_threshold
 cSingleSpoc,11.2,11.2,repo:configs/search.toml#single.snr_threshold.TESS-SPOC
 cDuoSpoc,11.2,11.2,repo:configs/search.toml#duo.snr_threshold.TESS-SPOC
 cDuoQlp,15.4,15.4,repo:configs/search.toml#duo.snr_threshold.QLP
@@ -376,6 +377,8 @@ defectMaskedDepth,-0.00028979169147352624,$-$0.29,tike:campaigns/campaign-11/sea
 defectMaskedSnr,-2.8254878347229737,$-$2.8,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#masked_snr
 defectShift,1.156482317318023,1.16,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#masked_t0_btjd-search_t0_btjd
 defectFixCommit,b79f9a1,\texttt{b79f9a1},git log -S'No box near the event dims' -- src/golge/search/single.py
+sdeCampaigns,19,19,campaigns/campaign-N/runs.jsonl#explore-search utc; git show <commit before it>:configs/search.toml#periodic.sde_threshold
+sdeDistinct,1,1,campaigns/campaign-N/runs.jsonl#explore-search utc; git show <commit before it>:configs/search.toml#periodic.sde_threshold
 retriageBefore,4,4,data:previews/campaign-2@1c1300b/triage/triage.json#survivors
 retriageAfter,3,3,data:previews/campaign-2@28e6156/triage/triage.json#survivors
 retriageRulesBefore,8,8,data:previews/campaign-2@1c1300b/triage/triage.json#cumulative_in_order

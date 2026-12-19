@@ -120,9 +120,12 @@ Program." Cite Christiansen et al. (2025).
 
 SIMBAD and VizieR at CDS (including the VSX catalogue and the Claret 2017 TESS
 limb-darkening tables served by VizieR): acknowledge CDS, Strasbourg, as its
-pages request (Wenger et al. 2000; Ochsenbein et al. 2000). The CDS
-acknowledgement page could not be read on 2026-12-19; its exact wording is
-UNVERIFIED here.
+pages request (Wenger et al. 2000; Ochsenbein et al. 2000). VizieR, verbatim
+from the VizieR page of CfA's mirror (https://vizier.cfa.harvard.edu/viz-bin/VizieR,
+read 2026-12-19): "This research has made use of the VizieR catalogue access
+tool, CDS, Strasbourg, France (DOI: 10.26093/cds/vizier)." SIMBAD's wording
+could not be read on 2026-12-19 (cds.unistra.fr in a service incident, the
+mirror timed out) and is UNVERIFIED here.
 
 -------------------------------------------------------------------------------
 3. Data redistributed in this repository

@@ -836,6 +836,7 @@ CONFIG_VALUES: tuple[tuple[str, str, str, int], ...] = (
     ("PairSigma", "search", "duo.depth_z_max", 0),
     ("PminDuo", "search", "aliases.p_min_days", 0),
     ("FarTarget", "search", "far.target_per_star", 2),
+    ("SdeThreshold", "search", "periodic.sde_threshold", 1),
     ("SingleSpoc", "search", "single.snr_threshold.TESS-SPOC", 1),
     ("DuoSpoc", "search", "duo.snr_threshold.TESS-SPOC", 1),
     ("DuoQlp", "search", "duo.snr_threshold.QLP", 1),
@@ -1031,6 +1032,62 @@ def survivors_table(t: Table) -> None:
     )
 
 
+def _git(*args: str) -> str:
+    """Return the output of one git command in the repository."""
+    return subprocess.run(  # noqa: S603 - fixed git arguments
+        ["git", *args],  # noqa: S607 - git from PATH
+        cwd=paperlib.REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+def campaign_sde(t: Table) -> None:
+    """Add the periodic SDE threshold each campaign ran with, from the configuration in git.
+
+    A campaign's runs.jsonl records the date of its first search, not its
+    commit; the threshold is read from configs/search.toml at the last commit
+    before that date. A campaign run on TIKE ran a kit made at or before that
+    date, and the threshold has one value from long before the first campaign.
+    """
+    values: dict[int, float] = {}
+    for n in SEARCHED_CAMPAIGNS:
+        runs = paperlib.campaign_file(n, "runs.jsonl")
+        starts = [
+            str(record["utc"])
+            for record in (
+                json.loads(line)
+                for line in runs.path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            )
+            if record.get("command") == "explore-search"
+        ]
+        if not starts:
+            continue
+        commit = _git("rev-list", "-1", f"--before={min(starts)}", "HEAD").strip()
+        config = tomllib.loads(_git("show", f"{commit}:configs/search.toml"))
+        values[n] = float(config["periodic"]["sde_threshold"])
+    distinct = sorted(set(values.values()))
+    label = (
+        "campaigns/campaign-N/runs.jsonl#explore-search utc;"
+        " git show <commit before it>:configs/search.toml#periodic.sde_threshold"
+    )
+    t.add("sdeCampaigns", len(values), label)
+    t.add("sdeDistinct", len(distinct), label)
+    if len(distinct) != 1:
+        msg = f"the campaigns ran with different periodic thresholds: {values}"
+        raise ValueError(msg)
+    now = float(
+        tomllib.loads(Source("repo", "configs/search.toml").path.read_text(encoding="utf-8"))[
+            "periodic"
+        ]["sde_threshold"]
+    )
+    if distinct[0] != now:
+        msg = f"the campaigns ran with SDE {distinct[0]}, the configuration now holds {now}"
+        raise ValueError(msg)
+
+
 def masked_defect(t: Table) -> None:
     """Add the masked-pass defect: the events it touched, its one survivor and the fix's commit.
 
@@ -1210,6 +1267,7 @@ def main() -> None:
     survivors_table(t)
     triage_rules(t)
     masked_defect(t)
+    campaign_sde(t)
     retriage(t)
     write(t, rows)
     bad = [r for r in t.rows if r[2] in ("nan", "inf") or r[1] in ("nan", "inf")]

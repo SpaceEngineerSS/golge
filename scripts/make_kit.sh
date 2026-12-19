@@ -2,7 +2,8 @@
 # Make the kit for running golge on another machine: two archives.
 #
 #   golge-code.tar.gz   git archive of HEAD (no data, no .git) with the file
-#                       ARCHIVE_COMMIT ("commit=", "short=", "branch=") that
+#                       ARCHIVE_COMMIT ("commit=", "short=", "branch=",
+#                       "detached=") that
 #                       the chain scripts read where there is no git
 #                       checkout (scripts/lib_platform.sh).
 #   golge-data.tar.gz   what must travel with the code, relative to the data
@@ -33,14 +34,35 @@ fi
 commit=$(git -C "$repo" rev-parse HEAD)
 short=$(git -C "$repo" rev-parse --short HEAD)
 branch=$(git -C "$repo" branch --show-current)
+detached=no
+if [ -z "$branch" ]; then
+    # A detached checkout. The branch field must stay one name (the watcher
+    # compares it with main): a branch whose tip is this commit, main first;
+    # else a branch that contains it, main first; and detached=yes says so.
+    # Local and remote-tracking branches count (a local main can lag
+    # origin/main); the remote name is dropped, the detached HEAD is not a branch.
+    detached=yes
+    pick() {
+        names=$(git -C "$repo" branch -a "$@" --format="%(refname)" \
+            | sed -n -e "s#^refs/heads/##p" -e "s#^refs/remotes/[^/]*/##p" | grep -vx HEAD || true)
+        if printf "%s\n" "$names" | grep -qx main; then echo main; else printf "%s\n" "$names" | sed -n 1p; fi
+    }
+    branch=$(pick --points-at HEAD)
+    [ -n "$branch" ] || branch=$(pick --contains HEAD)
+    if [ -z "$branch" ]; then
+        echo "HEAD is on no local branch; check out a branch or make one" >&2
+        exit 1
+    fi
+fi
 stamp=$(date -u +%FT%TZ)
 git -C "$repo" archive --format=tar.gz \
     --add-virtual-file="ARCHIVE_COMMIT:commit=$commit
 short=$short
 branch=$branch
+detached=$detached
 archived_utc=$stamp
 " -o "$out/golge-code.tar.gz" HEAD
-echo "code: $out/golge-code.tar.gz (commit $short of $branch)"
+echo "code: $out/golge-code.tar.gz (commit $short of $branch, detached=$detached)"
 
 # The data, by explicit path. Directories are listed file by file so that
 # the exclusions are exact.

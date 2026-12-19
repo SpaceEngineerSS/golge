@@ -1,6 +1,6 @@
 # 0005. Ensemble cotrending, confirmatory test on held-out stars
 
-- Status: Proposed; pre-registered 2026-11-13, before any light curve for the test was downloaded
+- Status: Accepted 2026-11-15: the confirmatory test passed, and ensemble cotrending for QLP was adopted in commit `4d8e406`. Pre-registered 2026-11-13, before any light curve for the test was downloaded
 - Date: 2026-11-13
 - Author: Mehmet Gümüş
 

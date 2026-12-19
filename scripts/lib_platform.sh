@@ -80,7 +80,8 @@ golge_idle() {
 
 # The code's commit and branch: from git in a checkout, else from the file
 # ARCHIVE_COMMIT that scripts/make_kit.sh puts into an archive (lines
-# "commit=<sha>", "short=<sha>", "branch=<name>").
+# "commit=<sha>", "short=<sha>", "branch=<name>", and "detached=yes|no" from
+# kits made after 2026-12-19; a detached kit names a branch holding its commit).
 golge_commit() {
     if [ -e "$1/.git" ]; then
         git -C "$1" rev-parse --short HEAD

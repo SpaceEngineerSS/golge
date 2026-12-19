@@ -24,6 +24,8 @@ The first public release: the code and records of the exploratory survey of TESS
 
 ### Changed
 
+- Development Status is "4 - Beta" (it was "3 - Alpha").
+- A kit made from a detached checkout names a branch that holds its commit (main first) and says `detached=yes` in `ARCHIVE_COMMIT`; before, the branch field was empty.
 - The licence is MIT (it was BSD-3-Clause before the release). Third-party terms are in `NOTICE`.
 
 ### Fixed

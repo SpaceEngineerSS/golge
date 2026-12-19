@@ -15,7 +15,7 @@
 
 \title{A search for long-period single and double transits in TESS full-frame images of \gStarsSearched\ stars, and one single-transit candidate around TIC~\gCandTic}
 
-\author[gname=Mehmet,sname=G\"um\"u\c{s}]{Mehmet G\"um\"u\c{s}}
+\author[orcid=0009-0005-2847-2004,gname=Mehmet,sname=G\"um\"u\c{s}]{Mehmet G\"um\"u\c{s}}
 \affiliation{Independent researcher}
 \email[show]{spacegumus@gmail.com}
 
@@ -78,7 +78,7 @@ The single-event search runs a box filter over durations from \gCDurationMinHour
 
 \subsection{Promotion}
 
-A detection is promoted to a threshold-crossing event (TCE) when it meets a false-alarm rate measured on the star's own data. Null realisations (the light curve inverted, and its orbits shuffled) are searched like the data, and the threshold is the lowest SNR at which the false single events per star stay below \gCFarTarget. Single events are promoted at SNR \gCSingleSpoc\ for TESS-SPOC; QLP single events never met the target and are not promoted. Duo events are promoted at SNR \gCDuoSpoc\ (TESS-SPOC), \gCDuoQlp\ (QLP, cotrended) and \gCDuoQlpUncot\ (QLP, uncotrended), each event against its own product.
+A detection is promoted to a threshold-crossing event (TCE) when it meets a false-alarm rate measured on the star's own data. Null realisations (the light curve inverted, and its orbits shuffled) are searched like the data, and the threshold is the lowest SNR at which the false single events per star stay below \gCFarTarget. Single events are promoted at SNR \gCSingleSpoc\ for TESS-SPOC; QLP single events never met the target and are not promoted. Duo events are promoted at SNR \gCDuoSpoc\ (TESS-SPOC), \gCDuoQlp\ (QLP, cotrended) and \gCDuoQlpUncot\ (QLP, uncotrended), each event against its own product. Periodic signals are promoted at SDE \gCSdeThreshold, the level at which the periodic false alarms of the null realisations meet the target; all \gSdeCampaigns\ searched campaigns ran with this value, read from the configuration in force when each campaign's search began.
 
 \subsection{Triage}\label{sec:triage}
 
