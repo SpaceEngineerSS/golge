@@ -20,6 +20,10 @@ The gate record holds the search configuration hash, the git tree hashes of
 unless a passing record matches the current code, configuration and fold.
 An attempt is logged before its results are read; a changed parameter moves
 to the next fold.
+
+The tree hashes are git's, so a record made in a checkout also matches an
+install unpacked from ``git archive`` of the same commit (the TIKE kit),
+which has no ``.git`` of its own.
 """
 
 import json
@@ -34,6 +38,8 @@ import pandas as pd
 from scipy.stats import binomtest, norm
 
 from golge.validation.injection import clopper_pearson
+
+ARCHIVE_COMMIT = "ARCHIVE_COMMIT"  # names an archive install's commit (scripts/make_kit.sh)
 
 
 class GateError(RuntimeError):
@@ -187,7 +193,11 @@ def tree_hash(repo: Path, path: str, git_dir: Path | None = None) -> str:
     ``git add`` into a temporary index, then ``git write-tree``, so the hash
     covers the files as they are on disk, not only the last commit.
     ``git_dir``: the repository's .git when ``repo`` is a frozen copy of its
-    files (a detached chain runs from one; it has no .git of its own).
+    files (a detached chain runs from one; it has no .git of its own). An
+    install unpacked from an archive, with ``ARCHIVE_COMMIT`` and no .git,
+    is hashed through an empty temporary git directory: git computes tree
+    hashes from the files alone, so they equal a checkout's when the files
+    are the same.
     """
     import os  # noqa: PLC0415
     import shutil  # noqa: PLC0415
@@ -203,8 +213,16 @@ def tree_hash(repo: Path, path: str, git_dir: Path | None = None) -> str:
         # GIT_INDEX_FILE) would point git at another repository; drop them all.
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env["GIT_INDEX_FILE"] = str(Path(tmp) / "index")
-        where = [] if git_dir is None else ["--git-dir", str(git_dir), "--work-tree", str(repo)]
         try:
+            if git_dir is None and _archive_install(repo):
+                git_dir = Path(tmp) / "archive.git"
+                subprocess.run(  # noqa: S603 - fixed git arguments
+                    [git, "init", "-q", "--bare", str(git_dir)],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+            where = [] if git_dir is None else ["--git-dir", str(git_dir), "--work-tree", str(repo)]
             subprocess.run(  # noqa: S603 - fixed git arguments
                 [git, *where, "add", "--all", "--", path],
                 cwd=repo,
@@ -228,10 +246,16 @@ def tree_hash(repo: Path, path: str, git_dir: Path | None = None) -> str:
             detail = error.stderr if isinstance(error.stderr, str) else error.stderr.decode()
             msg = (
                 f"the tree hash of {path}/ cannot be computed in {repo} "
-                f"(not a git checkout, and no git directory was given): {detail.strip()[:200]}"
+                f"(not a git checkout, no {ARCHIVE_COMMIT} file, and no git directory "
+                f"was given): {detail.strip()[:200]}"
             )
             raise GateError(msg) from error
     return out.stdout.strip()
+
+
+def _archive_install(repo: Path) -> bool:
+    """Return whether ``repo`` is code unpacked from an archive: no .git, an ARCHIVE_COMMIT file."""
+    return not (repo / ".git").exists() and (repo / ARCHIVE_COMMIT).is_file()
 
 
 def state(

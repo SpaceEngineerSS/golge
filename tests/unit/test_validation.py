@@ -510,6 +510,20 @@ def test_export_refuses_when_the_code_state_cannot_be_established(
     assert "refusing to export" in result.output
 
 
+def test_an_archive_install_hashes_like_its_checkout(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    (repo / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
+    install = tmp_path / "unpacked"
+    shutil.copytree(repo / "src", install / "src")
+    shutil.copy(repo / ".gitignore", install / ".gitignore")
+    (install / "src" / "cached.pyc").write_bytes(b"ignored, as in the checkout")
+    (install / gate.ARCHIVE_COMMIT).write_text("commit=0\nshort=0\n", encoding="utf-8")
+    assert not (install / ".git").exists()
+    assert gate.tree_hash(install, "src") == gate.tree_hash(repo, "src")
+    (install / "src" / "a.txt").write_text("edited after unpacking", encoding="utf-8")
+    assert gate.tree_hash(install, "src") != gate.tree_hash(repo, "src")
+
+
 def test_tree_hash_of_a_frozen_copy_uses_the_repository_git_dir(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     copy = tmp_path / "frozen"
