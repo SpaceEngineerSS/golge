@@ -99,9 +99,25 @@ AST-2407205."
 ZTF public data releases through IRSA. IRSA data use terms
 (https://irsa.ipac.caltech.edu/data_use_terms.html): users are expected to
 acknowledge both IRSA and the mission. The mission's text is on the ZTF
-Publication Board page
-(https://www.oir.caltech.edu/twiki_ptf/bin/view/ZTF/PaperAcknowledgements),
-which needs a TWiki login (2026-12-19) and is UNVERIFIED here. IRSA acknowledgement
+Publication Board page PaperAcknowledgements
+(https://www.oir.caltech.edu/twiki_ptf/bin/view/ZTF/PaperAcknowledgements,
+behind a login; read through its diff view .../bin/rdiff/ZTF/PaperAcknowledgements,
+revision 14 of 2026-04-15, on 2026-12-19). For data spanning the whole period
+of ZTF operations from 2018 until the present, verbatim:
+"Based on observations obtained with the Samuel Oschin Telescope 48-inch and
+the 60-inch Telescope at the Palomar Observatory as part of the Zwicky
+Transient Facility project. ZTF is supported by the National Science Foundation
+under Grants No. AST-1440341, AST-2034437, and currently Award #2407588. ZTF
+receives additional funding from the ZTF partnership. Current members include
+Caltech, USA; Caltech/IPAC, USA; University of Maryland, USA; University of
+California, Berkeley, USA; Cornell University, USA; Drexel University, USA;
+University of North Carolina at Chapel Hill, USA; Institute of Science and
+Technology, Austria; National Central University, Taiwan, German Center for
+Astrophysics, Germany, and OKC, University of Stockholm, Sweden. Operations are
+conducted by Caltech's Optical Observatory (COO), Caltech/IPAC, and the
+University of Washington at Seattle, USA."
+The page has per-phase blocks for narrower spans and add-ons for SEDM, the
+forced-photometry service and Fritz. IRSA acknowledgement
 (https://irsa.ipac.caltech.edu/ack.html): "This research has made use of the
 NASA/IPAC Infrared Science Archive, which is funded by the National
 Aeronautics and Space Administration and operated by the California Institute
