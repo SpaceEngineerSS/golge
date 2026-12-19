@@ -146,3 +146,34 @@ def test_why_a_known_binary_is_missed() -> None:
         ),
     ]:
         assert eb.miss_reason(rows, eb.conditions(rows, TRIAGE, CFG)) == reason
+
+
+def test_an_empty_list_keeps_its_text_columns() -> None:
+    columns = eb.known_columns([], [])
+    assert columns.empty
+    assert list(columns["known_kind"]) == []
+    assert columns["known"].dtype == bool
+
+
+def test_known_kinds() -> None:
+    near = [
+        {"vsx_name": "", "vsx_type": "", "vsx_period_days": np.nan, "vsx_eclipsing": False},
+        {"vsx_name": "V1", "vsx_type": "EA", "vsx_period_days": 3.0, "vsx_eclipsing": True},
+        {"vsx_name": "V2", "vsx_type": "ROT", "vsx_period_days": np.nan, "vsx_eclipsing": False},
+        {"vsx_name": "", "vsx_type": "", "vsx_period_days": np.nan, "vsx_eclipsing": False},
+    ]
+    matches = [[], [], [], ["tess_ebs (within 42 arcsec)"]]
+    columns = eb.known_columns(matches, near)
+    assert list(columns["known_kind"]) == [
+        "not known",
+        "known eclipsing binary",
+        "known object or variable",
+        "known eclipsing binary",
+    ]
+    assert list(columns["known"]) == [False, True, True, True]
+
+
+def test_the_ecliptic_band_column() -> None:
+    frame = eb.ecliptic_columns(pd.Series([90.0, 90.0, np.nan]), pd.Series([23.4, 80.0, 0.0]), 20.0)
+    assert frame["in_ecliptic_band"].tolist() == [True, False, False]
+    assert abs(frame["ecl_lat_deg"].iloc[0]) < 1.0

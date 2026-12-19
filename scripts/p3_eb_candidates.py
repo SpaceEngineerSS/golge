@@ -53,8 +53,10 @@ from golge.campaign.eb_candidates import (
     SHORT,
     conditions,
     eb_config,
+    ecliptic_columns,
     funnel,
     is_eclipsing,
+    known_columns,
     miss_reason,
     period_class,
     star_counts,
@@ -291,8 +293,8 @@ def cell(value: Any, spec: str) -> str:  # noqa: ANN401 - a table cell
 def table_lines(shown: list[dict[str, Any]]) -> list[str]:
     """Return the Markdown table of the list, the reading left empty."""
     lines = [
-        "| # | TIC | tür | SNR | olay (BTJD) | derinlik (ppt) | süre (saat) | Tmag | R (R☉) | Teff (K) | eşlik eden ≥ (R_Jüp) | ikinci ürün (sigma) | yıldızdaki ayrı olay | yıldızın periyodik TCE'leri (gün) | bilinen | VSX | şekil | okuma |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| # | TIC | tür | SNR | olay (BTJD) | derinlik (ppt) | süre (saat) | Tmag | R (R☉) | Teff (K) | eşlik eden ≥ (R_Jüp) | ikinci ürün (sigma) | yıldızdaki ayrı olay | yıldızın periyodik TCE'leri (gün) | bilinen | VSX | ekliptik enlem (°) | şekil | okuma |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for s in shown:
         when = cell(s["t0_btjd"], ".2f") + (
@@ -303,7 +305,7 @@ def table_lines(shown: list[dict[str, Any]]) -> list[str]:
             f"| {s['rank']} | {int(s['tic_id'])} | {s['kind']} | {cell(s.get('snr'), '.1f')} | {when} | {1e3 * float(s['depth']):.1f} | "
             f"{24 * float(s['duration_days']):.1f} | {cell(s.get('tmag'), '.2f')} | {cell(s.get('radius_rsun'), '.2f')} | {cell(s.get('teff_k'), '.0f')} | "
             f"{cell(s['companion_radius_rjup'], '.1f')} | {cell(s['cross_product_sigma'], '.1f')} | {int(s['distinct_events_on_star'])} | "
-            f"{s['periodic_periods_on_star'] or '-'} | {s['known_matches'] or 'bilinmiyor'} | {vsx} | {s['figure'] or '-'} |  |"
+            f"{s['periodic_periods_on_star'] or '-'} | {s['known_matches'] or 'bilinmiyor'} | {vsx} | {cell(s['ecl_lat_deg'], '+.1f')}{' (kuşakta)' if s['in_ecliptic_band'] else ''} | {s['figure'] or '-'} |  |"
         )
     return lines
 
@@ -339,15 +341,9 @@ def eb_candidates(name: str, cfg: Mapping[str, Any] | None = None) -> dict[str, 
     rows = rows.merge(positions, on="tic_id", how="left")
     matches, tables_used = known_matches(rows, float(cfg["match_arcsec"]))
     near = vsx_matches(rows, vsx, float(cfg["match_arcsec"]))
-    rows["known_matches"] = ["; ".join(m) for m in matches]
-    for key in ("vsx_name", "vsx_type", "vsx_period_days", "vsx_eclipsing"):
-        rows[key] = [n[key] for n in near]
-    rows["known"] = (rows["known_matches"] != "") | (rows["vsx_name"] != "")
-    rows["known_kind"] = np.where(
-        rows["vsx_eclipsing"] | rows["known_matches"].str.contains("tess_ebs"),
-        "known eclipsing binary",
-        np.where(rows["known"], "known object or variable", "not known"),
-    )
+    rows = pd.concat([rows.reset_index(drop=True), known_columns(matches, near)], axis=1)
+    band = float(load_config("exploratory")["field_rule"]["min_abs_ecl_lat_deg"])
+    rows = pd.concat([rows, ecliptic_columns(rows["ra_deg"], rows["dec_deg"], band)], axis=1)
     rows["duo_separation_days"] = pd.to_numeric(rows["t0_2_btjd"], errors="coerce") - pd.to_numeric(
         rows["t0_btjd"], errors="coerce"
     )
@@ -412,6 +408,7 @@ def eb_candidates(name: str, cfg: Mapping[str, Any] | None = None) -> dict[str, 
         "listed_known": int(rows["known"].sum()),
         "listed_known_eclipsing": int((rows["known_kind"] == "known eclipsing binary").sum()),
         "listed_not_known": int((~rows["known"]).sum()),
+        "listed_in_ecliptic_band": int(rows["in_ecliptic_band"].sum()),
         "known_binaries_among_searched": len(known),
         "recovered_by_period_class": by_class,
         "missed_reasons_by_period_class": reasons,
@@ -436,7 +433,7 @@ def eb_candidates(name: str, cfg: Mapping[str, Any] | None = None) -> dict[str, 
         f"**Etiket: {label}.** Triyajın yıldız derinliği kuralıyla (eşlik eden > 2 Jüpiter yarıçapı) elediği, ikinci ürünün en az {cfg['min_second_product_sigma']} sigma ile gördüğü, artefakt kurallarına, kenar ve aynı-an kurallarına takılmayan tekil ve ikili TCE'ler. Gezegen aramasını, triyajı ve hiçbir eşiği değiştirmez; arama yapmaz. **Hiçbiri doğrulanmış değildir: her olay, biri denetleyene kadar {LABEL_NOTE}.** Seçim önceden yazıldı: `docs/reports/p3-eb-candidates.md`, Bölüm A.",
         "",
         f"- Okunan triyaj tablosu: `{source}` ({len(table)} yükseltilmiş TCE, {len(stars)} aranmış yıldız).",
-        f"- **Listede {len(rows)} olay, {counts['listed_stars']} yıldızda**; türlere göre {counts['listed_by_kind']}. Bilinmeyen: {counts['listed_not_known']}; bilinen örten çift: {counts['listed_known_eclipsing']}; başka bilinen nesne ya da değişen: {counts['listed_known'] - counts['listed_known_eclipsing']}.",
+        f"- **Listede {len(rows)} olay, {counts['listed_stars']} yıldızda**; türlere göre {counts['listed_by_kind']}. Bilinmeyen: {counts['listed_not_known']}; bilinen örten çift: {counts['listed_known_eclipsing']}; başka bilinen nesne ya da değişen: {counts['listed_known'] - counts['listed_known_eclipsing']}. Ekliptik kuşağında (|enlem| < {band:.0f}°, hareketli cisimler tek olay üretir): {counts['listed_in_ecliptic_band']}.",
         f"- VSX: {vsx_record['table']}, {vsx_record['retrieved_utc']} tarihinde {vsx_record['source_url']} üzerinden alındı ({len(vsx)} satır, {counts['vsx']['eclipsing_rows']} örten tür). Bilinen tablolar: {'; '.join(tables_used)}.",
         f"- {cap_line}",
         "",

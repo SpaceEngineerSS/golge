@@ -8,7 +8,7 @@ a campaign's triage table (``scripts/p3_campaign_triage.py``); nothing is
 measured again. An event of the list is a candidate until someone checks it.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -209,3 +209,56 @@ def miss_reason(star_rows: pd.DataFrame, passed: pd.DataFrame) -> str:
         return ONLY_PERIODIC
     best = passed_in_order(passed).idxmax()
     return str(first_failed(passed.loc[[best]]).iloc[0])
+
+
+def known_columns(
+    matches: Sequence[Sequence[str]], near: Sequence[Mapping[str, Any]]
+) -> pd.DataFrame:
+    """Return the known-object columns of the listed events, one row per event.
+
+    ``matches`` holds the known tables each event's star matches and ``near``
+    its nearest VSX star (``vsx_name`` empty when none). The text columns stay
+    text when the list is empty: campaign 20 listed no event and stopped on
+    an empty column read as numbers (2026-12-19).
+    """
+    joined = pd.Series(["; ".join(m) for m in matches], dtype="string")
+    vsx_name = pd.Series([str(n["vsx_name"]) for n in near], dtype="string")
+    eclipsing = pd.Series([bool(n["vsx_eclipsing"]) for n in near], dtype=bool)
+    known = (joined != "") | (vsx_name != "")
+    in_ebs = joined.str.contains("tess_ebs", regex=False).fillna(value=False).astype(bool)
+    kind = np.where(
+        eclipsing | in_ebs,
+        "known eclipsing binary",
+        np.where(known, "known object or variable", "not known"),
+    )
+    return pd.DataFrame(
+        {
+            "known_matches": joined.astype(object),
+            "vsx_name": vsx_name.astype(object),
+            "vsx_type": pd.Series([str(n["vsx_type"]) for n in near], dtype=object),
+            "vsx_period_days": pd.Series([n["vsx_period_days"] for n in near], dtype=float),
+            "vsx_eclipsing": eclipsing,
+            "known": known.astype(bool),
+            "known_kind": pd.Series(kind, dtype=object),
+        }
+    )
+
+
+def ecliptic_columns(ra_deg: pd.Series, dec_deg: pd.Series, band_deg: float) -> pd.DataFrame:
+    """Return each star's ecliptic latitude and whether it lies inside the ecliptic band.
+
+    Campaigns 17 to 20 lie in the band and listed 41 events against 1 or 2 in
+    earlier campaigns: moving objects crossing the aperture make single
+    stellar-depth dips. A column, not a condition of the selection.
+    """
+    from astropy import units as u  # noqa: PLC0415
+    from astropy.coordinates import SkyCoord  # noqa: PLC0415
+
+    ra = pd.to_numeric(ra_deg, errors="coerce").to_numpy(dtype=float)
+    dec = pd.to_numeric(dec_deg, errors="coerce").to_numpy(dtype=float)
+    lat = np.full(len(ra), np.nan)
+    good = np.isfinite(ra) & np.isfinite(dec)
+    if good.any():
+        sky = SkyCoord(ra[good] * u.deg, dec[good] * u.deg)
+        lat[good] = sky.barycentrictrueecliptic.lat.deg
+    return pd.DataFrame({"ecl_lat_deg": lat, "in_ecliptic_band": np.abs(lat) < band_deg})
