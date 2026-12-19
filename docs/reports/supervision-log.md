@@ -420,3 +420,28 @@ Operator away from 2026-11-14; checks every 2 hours. Times UTC. Chain log:
   - **Commits:** `3e4993e` (the vetting pre-registered: `docs/reports/p3-vetting.md` Part A and `configs/exploratory.toml [vetting]`, before any light curve, cutout or catalogue of the three stars was read), `e82f712` (the empty-list fix of the eclipsing-binary report, with a test; ecliptic latitude and band columns), `73c6dc3` (the vetting code `src/golge/vetting/` and `scripts/p3_vetting.sh`; Part B gives the choices the code makes, Part C records the readings), and the commit of this entry.
   - **Trial:** the vetting ran on this computer in a scratch data folder on TIC 176968859 and TIC 171516986 (public data). Its first run stopped on the TIC's Gaia DR2 identifier, read as a DR3 one, which was corrected (Part B). Its outputs are not the record.
   - **Run here:** TESScut, MAST, TIC, Gaia ESA, VizieR CfA and SIMBAD CfA queries for the trial; the tests (652). Written to the data directory: `tike-kit/` (code archive rebuilt after this commit). Pushed to the private repository.
+- 2026-12-19T15:30Z **(branch `linux-port`) Follow-up of TIC 28245562 pre-registered and built. Nothing started on TIKE from here; nothing submitted.**
+  - **Operator's report:** in `vetting@ef08fcd`, TIC 28245562 passed T1 (centroid 1.0 arcsec, 0.8 sigma): one event at BTJD 3630.68 in Sector 85, 8.1 ppt, 3.8 h. T2 left one Gaia neighbour at 14 arcsec not ruled out. T6 did not reach SIMBAD. These values are recorded in Part E of `docs/reports/p3-vetting.md`.
+  - **Commits:**
+    - `6601895`: the follow-up pre-registered as Part D (D1 to D8) and `configs/exploratory.toml [followup]`, before any datum of the star was read here.
+    - `cc5aa24`: the code (`src/golge/followup/`, `scripts/p3_followup.py` and `.sh`, 23 synthetic unit tests) and D9, which records the choices the code makes.
+    - The commit of this entry.
+  - **Set after the trial, at the operator's request (D9):**
+    - Each archive's documented point cuts: ZTF `catflags` 0, `chi` at most 4, and a light curve brighter than 13.2 mag dropped whole (saturation); SuperWASP from the DR1 FITS with FLAG 32; ASAS-SN `quality` 0, detected, with a limit.
+    - One outlier rule: per group, d0 plus 5 robust scatters.
+    - A check fold with the removed points put back, which must agree before a period counts as excluded or an event as found.
+    - The windows use the event's T14 of 3.8 h; the refit's T14 is reported beside it.
+  - **Sources:**
+    - ATLAS forced photometry is not used: it requires an account.
+    - ASAS-SN Sky Patrol V2 was retired on 2026-12-01, so the V3 HTTP API is used, without the GPL client.
+    - Gaia DR4 epochs are read through Sky Patrol V3.
+    - SIMBAD at CDS answered 404 during CDS's incident and CfA timed out, so T6 and F5 lack SIMBAD in the trial.
+    - `tess-point` 0.9.5.post1 was added.
+    - The PRF reader is reimplemented because `lkprf` needs numpy < 2 (ADR 0007, proposed).
+  - **Draft ExoFOP row:** written under `previews/` for review only. ExoFOP requires a refereed paper for a new community candidate, and a TESS candidate needs a period. The validation gate has not passed (CONVENTIONS).
+  - **Trial:** three runs on this computer in a scratch data folder (public data). They found two crashes (a missing cadence column; Gaia DR4's wide format) and the archive bad epochs, which led to the D9 rule. Their outputs are not the record.
+  - **Run here:**
+    - MAST, TESScut, TIC, Gaia ESA, SuperWASP CERIT, ZTF IRSA, ASAS-SN V3, VizieR CfA and SIMBAD queries for the trials.
+    - The ZTF Explanatory Supplement, the ZTF DR24 release notes and Butters et al. (2010, arXiv 1009.5306), read for the cuts.
+    - The tests: 675 passed.
+    - Written to the data directory: `tike-kit/` (code archive rebuilt after this commit). Pushed to the private repository.
