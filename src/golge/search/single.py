@@ -267,8 +267,8 @@ def refine(
     -------
     dict or None
         The highest-SNR box near the event, with its noise terms; None when no
-        box has enough coverage. Noise is measured outside the masked span, and
-        every box stays inside it.
+        box has enough coverage or when the best box does not dim (SNR <= 0).
+        Noise is measured outside the masked span, and every box stays inside it.
     """
     time, flux, _ = sector_data
     single_cfg, _ = cfg
@@ -278,6 +278,10 @@ def refine(
     for trial in _masked_boxes(sector_data, event, durations, cfg):
         if best is None or trial["snr"] > best["snr"]:
             best = trial
+    if best is not None and not best["snr"] > 0:
+        # No box near the event dims: the masked pass found no event, which the
+        # caller counts as a failed measurement (docs/reports/p3-masked-pass-sign.md).
+        return None
     if best is not None:
         # Mid-time uncertainty: trapezoid fit, floored at half the box step.
         _, err = fit_t0(

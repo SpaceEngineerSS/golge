@@ -239,6 +239,38 @@ def test_refine_measures_the_masked_depth() -> None:
     assert abs(found["t0_btjd"] - event.t0_btjd) + found["duration_days"] / 2 <= half + 1e-9
 
 
+def test_refine_returns_none_when_the_masked_flux_has_no_dip() -> None:
+    # docs/reports/p3-masked-pass-sign.md: campaign 11, TIC 73243990 kept a
+    # masked pass with SNR -2.8 next to a search pass with SNR 12.6.
+    cfg = load_config("search")["single"]
+    masked_cfg = load_config("detrend")["masked"]
+    durations = single.duration_grid(cfg, 1.5)
+    trial = min(durations, key=lambda d: abs(d - 30 / 24))
+    t0 = 13.0
+    time = np.arange(0.0, 27.0, 600 / 86400)
+    flux = 1.0 + np.random.default_rng(5).normal(0.0, 1e-3, time.size)
+    # What the search pass saw as a dip is, once the event is kept out of the
+    # trend fit, a slight brightening: every box near the event has SNR < 0.
+    half = 0.5 * float(masked_cfg["width_factor"]) * trial
+    flux[np.abs(time - t0) < half] += 1.5e-3
+    event = single.SingleEvent(
+        t0_btjd=t0,
+        duration_days=trial,
+        depth=2e-3,
+        depth_err=2e-4,
+        snr=12.0,
+        coverage=1.0,
+        n_points=180,
+        sector=30,
+        product="TESS-SPOC",
+        sigma_w=1e-3,
+        sigma_r=0.0,
+        window_days=3.4,
+    )
+    found = single.refine((time, flux, 600 / 86400), event, durations, (cfg, masked_cfg))
+    assert found is None
+
+
 def test_single_row_labels_both_passes() -> None:
     found = single.SingleEvent(13.0, 1.0, 2e-3, 2e-4, 10.0, 1.0, 144, 30, "QLP", 1e-3, 0.0, 3.4)
     better = single.SingleEvent(13.02, 1.25, 3e-3, 2e-4, 15.0, 1.0, 180, 30, "QLP", 1e-3, 0.0, 3.4)

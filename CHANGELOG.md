@@ -26,6 +26,10 @@ The first public release: the code and records of the exploratory survey of TESS
 
 - The licence is MIT (it was BSD-3-Clause before the release). Third-party terms are in `NOTICE`.
 
+### Fixed
+
+- A masked pass that finds no dip near a single event (best box with SNR ≤ 0) is reported as a failed measurement; the TCE keeps its search-pass values. Before, the least negative box was kept as the measurement ([report](docs/reports/p3-masked-pass-sign.md)).
+
 ### Removed
 
 - Work-in-progress fitter diagnosis tools (`scripts/wip_fit_dev/`); they remain in the git history.
@@ -33,6 +37,7 @@ The first public release: the code and records of the exploratory survey of TESS
 ### Known limitations
 
 - The validation gate failed on fold 1 ([report](docs/reports/p3-gate-fold1.md), [post-mortem](docs/reports/p3-gate-fold1-postmortem.md)), so no candidate can be exported.
+- Campaigns 1 to 20 ran before the masked-pass fix and were not run again: their tables keep six single events and at least two duos whose masked pass found no dip, among them one triage survivor ([report](docs/reports/p3-masked-pass-sign.md)).
 - batman-package and leo-vetter are GPL-3.0 dependencies, installed separately (`NOTICE`).
 
 [Unreleased]: https://github.com/SpaceEngineerSS/golge/compare/v1.0.0...HEAD
