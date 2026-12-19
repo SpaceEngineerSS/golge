@@ -1,6 +1,6 @@
 # The survey paper
 
-`golge.tex` is the survey paper (AASTeX v7.0.2, two columns); `rnaas.tex` is the research note on TIC 28245562. Both print every number through macros that `scripts/numbers_table.py` writes from the pipeline's own files: `numbers.tex`, `tab_campaigns.tex`, `tab_prereg.tex` and `tab_survivors.tex`. `numbers.csv` gives each value, the text the paper prints and the file and key it came from. Nothing in the text is typed by hand.
+`golge.tex` is the survey paper (AASTeX v7.0.2, two columns); `rnaas.tex` is the research note on TIC 28245562. Both print every number through macros that `scripts/numbers_table.py` writes from the pipeline's own files: `numbers.tex`, `tab_campaigns.tex`, `tab_prereg.tex` and `tab_survivors.tex`. `numbers.csv` gives each value, the text the paper prints and the file and key it came from. Nothing in the text is typed by hand; the readings of the survivors in `tab_survivors.tex` are words, kept in `readings.csv` with the report each was taken from (the three vetted stars print their vetting verdict).
 
 ## Build
 
@@ -9,7 +9,7 @@ make pdf        # both PDFs from the committed numbers and figures; no data need
 make            # numbers, every figure and both PDFs, from the data
 ```
 
-Pinned tools: tectonic 0.17.0 (`TECTONIC=` points at it) and AASTeX v7.0.2, which `make` fetches from the AAS and checks against its sha256. Python runs in the project's environment (`uv sync --frozen` at the repository root).
+Pinned tools: tectonic 0.17.0 (`TECTONIC=` points at it) and AASTeX v7.0.2, which `make` fetches from the AAS and checks against its sha256. The bibliography style is a copy of AASTeX's `aasjournalv7.1.bst` with one fix, written by `make` to `build/bst/aasjournalv7.1-golge.bst` from `bst-reset.bst`: the original gives the first entry its reverse pass visits a lone "a" suffix (2010a with no 2010b). A journal submission uses the journal's own style. Python runs in the project's environment (`uv sync --frozen` at the repository root).
 
 `make` (with data) reads two places:
 
@@ -25,6 +25,7 @@ A campaign's report is read from the newest tagged preview directory that holds 
 - `scripts/fig_*.py`: one script per figure, each writing a vector PDF under `figures/`.
 - `release.toml`: the repository URL and the DOIs the availability section prints; empty DOIs print a placeholder.
 - `ack_archives.tex`: the archives' acknowledgements, verbatim from the pages `NOTICE` names.
-- `refs.bib`: every entry fetched by its DOI from Crossref.
+- `refs.bib`: every entry fetched by its DOI from Crossref, with the collaborations written as corporate authors; `GumusSurvey` is a placeholder for the survey paper until it has a DOI.
+- `readings.csv`: the reading of every triage survivor that was not vetted, with its source report.
 
 The label of everything here: exploratory, validation incomplete. No object is called a planet.

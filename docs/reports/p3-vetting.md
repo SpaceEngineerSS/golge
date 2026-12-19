@@ -101,11 +101,30 @@ The triage of campaigns 17 to 20 (code `3c9ee73`, on TIKE) left 19 survivors. Th
 
 | Reading | Survivors |
 |---|---|
-| Transit-like: vetted under Part A | 3: TIC 171516986 (campaign 20, duo), TIC 28245562 (campaign 18), TIC 176968859 (campaign 19) |
-| Background excursion or scattered light at the event, stellar variability, or the event not seen in the second product | 16 |
-| **All survivors** | **19** |
+| Transit-like: vetted under Part A | 3 stars, 5 TCEs: TIC 171516986 (campaign 20, the duo and its two single events), TIC 28245562 (campaign 18), TIC 176968859 (campaign 19) |
+| Background excursion or scattered light at the event, stellar variability, or the event not seen in the second product | 14 TCEs on 14 stars |
+| **All survivors** | **19 TCEs on 17 stars** |
 
-The operator gave the three readings of the other 16 as a group. The split between them, star by star, is in the survivor tables on TIKE and is not repeated here.
+*Correction of 2026-12-19:* this table first gave the second row as 16, three stars subtracted from 19 TCEs; it is 14 TCEs.
+
+**The operator's readings, star by star (given 2026-12-19, after the paper's first draft).** The source of the paper's survivor table (`paper/readings.csv`) for these 14 TCEs:
+
+| Campaign | TIC | BTJD | Reading |
+|---|---|---|---|
+| 17 | 26926002 | 3281.63 | not confirmed by the second product (4.1 sigma) |
+| 17 | 337697076 | 2540.32 | background excursion |
+| 17 | 357332612 | 2572.56 | background excursion |
+| 17 | 358713596 | 2558.16 | background excursion |
+| 17 | 357331667 | 3263.24 | not confirmed by the second product |
+| 17 | 284992028 | 3266.59 | stellar variability at a data gap |
+| 20 | 126232432 | 2544.65 | background excursion, one cluster in Sector 45 (BTJD 2541-2548) |
+| 20 | 139193533 | 2547.79 | background excursion, the same cluster |
+| 20 | 367519171 | 2546.25 | background excursion, the same cluster |
+| 20 | 171522897 | 2541.54 | background excursion, the same cluster |
+| 20 | 139203038 | 1863.32 | background excursion, one-hour spike |
+| 20 | 43106338 | 2528.90 | background excursion |
+| 20 | 367518654 | 2597.88 | stellar variability |
+| 20 | 361980695 | 2591.62 | background excursion |
 
 **Eclipsing-binary side report.** Campaigns 17 to 20 gave 41 eclipsing-binary candidates (`docs/reports/p3-eb-candidates.md`), against one or two per earlier campaign. These four fields lie in the ecliptic band (|β| < 20°, `[field_rule] min_abs_ecl_lat_deg`), and the excess is most likely noise from it (scattered light and moving objects), not 20 times more binaries. From code `e82f712`, the side report writes each event's ecliptic latitude (`ecl_lat_deg`) and whether it lies in the band (`in_ecliptic_band`), and counts them, so the excess can be read per field. The campaign 20 report did not finish with `3c9ee73`. It failed on an empty list ("Can only use .str accessor with string values"); that is fixed in `e82f712`, with a test.
 

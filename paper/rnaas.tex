@@ -26,11 +26,11 @@ I report one single-transit candidate from a search of \gStarsSearched\ stars th
 
 \section{The search}
 
-I searched the TESS \citep{Ricker2015} full-frame-image light curves of the QLP \citep{Huang2020a} and TESS-SPOC \citep{Caldwell2020} products for single transits and for pairs of transits years apart, in \gStarsSearched\ stars with \gTmagMin\ $\le T \le$ \gTmagMax\ that never had a 2-minute or 20-second slot. Every rule that judges data was committed to the code's repository before the data it judges were read. Of \gSurvivorsLate\ events left by the triage in campaigns 17 to 20, \gVettedCount\ looked like transits and were vetted; one, TIC~\gCandTic, passed the pixel test and was followed up. The survey paper describes the search; this note gives the candidate.
+I searched the TESS \citep{Ricker2015} full-frame-image light curves of the QLP \citep{Huang2020a} and TESS-SPOC \citep{Caldwell2020} products for single transits and for pairs of transits years apart, in \gStarsSearched\ stars with \gTmagMin\ $\le T \le$ \gTmagMax\ that never had a 2-minute or 20-second slot. Every rule that judges data was committed to the code's repository before the data it judges were read. Of \gSurvivorsLate\ events left by the triage in campaigns 17 to 20, \gVettedCount\ looked like transits and were vetted; one, TIC~\gCandTic, was not ruled out by the vetting and was followed up. The survey paper \citep{GumusSurvey} describes the search; this note gives the candidate.
 
 \section{The event}
 
-The event is in the TESS-SPOC light curve of Sector~\gCandSector, \gCandDepth\,$\pm$\,\gCandDepthErr\,ppt deep at SNR~\gVetCSnr\ (Figure~\ref{fig:event}). I fitted a transit model \citep{Kreidberg2015} with nested sampling \citep{Speagle2020}, with the star's density from the TESS Input Catalog \citep{Stassun2019}, $R_\star = \gCandRstar\,R_\odot$. The impact parameter is \gCandB\ (\gCandBLow--\gCandBHigh) and the radius \gCandRadius\,\rj\ (\gCandRadiusLow--\gCandRadiusHigh); the 2.5th percentile of the radius is \gCandRadiusFloor\,\rj. With $b$ near 1 the event may be a grazing eclipse.
+The event is in the TESS-SPOC light curve of Sector~\gCandSector, \gCandDepth\,$\pm$\,\gCandDepthErr\,ppt deep at SNR~\gVetCSnr, with a duration of \gCandTriageDuration\,h in the search's triage (Figure~\ref{fig:event}). I fitted a transit model \citep{Kreidberg2015} with nested sampling \citep{Speagle2020}, with the star's density from the TESS Input Catalog \citep{Stassun2019}, $R_\star = \gCandRstar\,R_\odot$. The fit's duration $T_{14}$ is \gCandTfourteen\,h (\gCandTfourteenLow--\gCandTfourteenHigh, 16th to 84th percentile), the impact parameter \gCandB\ (\gCandBLow--\gCandBHigh) and the radius \gCandRadius\,\rj\ (\gCandRadiusLow--\gCandRadiusHigh); the 2.5th percentile of the radius is \gCandRadiusFloor\,\rj. With $b$ near 1 the event may be a grazing eclipse.
 
 \begin{figure}
 \plotone{figures/cand_fit.pdf}
@@ -58,6 +58,6 @@ AI tools were used to write the code and analysis scripts and to draft this manu
 \end{acknowledgments}
 
 \bibliography{refs}{}
-\bibliographystyle{aasjournalv7.1}
+\bibliographystyle{aasjournalv7.1-golge}
 
 \end{document}

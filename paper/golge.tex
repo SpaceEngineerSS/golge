@@ -20,7 +20,7 @@
 \email[show]{spacegumus@gmail.com}
 
 \begin{abstract}
-I searched the TESS full-frame-image light curves of \gStarsSearched\ stars that never had a 2-minute or 20-second slot, with \gTmagMin\ $\le T \le$ \gTmagMax\ and baselines of more than a year, for single transits and for pairs of transits years apart. The stars were drawn in \gCampaignsSearched\ campaigns of up to \gStarsPerCampaign\ stars each, one sky field per campaign. Every rule that judges data was committed before the data it judges were read. The search promoted \gPromotedTotal\ threshold crossings, and a triage of pre-registered rules left \gSurvivorsTotal. I read all of them; one is transit-like and on its target star. Injected transits measure what the triage costs: it keeps \gRecPlanetShare\,\% of recovered events from companions of at most \gCDepthRj\,\rj. TIC~\gCandTic\ shows one \gCandDepth\,\ppt\ event in Sector~\gCandSector; the dimming is on the target in a pixel-level fit, the period is not known, and the archives exclude \gCandExclAll\,\% of the period posterior. It remains a candidate: a bound or background companion inside the target's pixel is not excluded. From the null result, fewer than \gLimitRateOne\,\% of these stars host a giant companion (radius ratio \gLimitKLow--\gLimitKHigh) on a \gLimitPmin--\gLimitPmax\,d orbit (\gLimitConfidence\,\% confidence, the candidate counted). The pipeline's validation gate on known planets has not passed, so every result here is exploratory.
+I searched the TESS full-frame-image light curves of \gStarsSearched\ stars that never had a 2-minute or 20-second slot, with \gTmagMin\ $\le T \le$ \gTmagMax\ and baselines of more than a year, for single transits and for pairs of transits years apart. The stars were drawn in \gCampaignsSearched\ campaigns of up to \gStarsPerCampaign\ stars each, one sky field per campaign. Every rule that judges data was committed before the data it judges were read. The search promoted \gPromotedTotal\ threshold crossings, and a triage of pre-registered rules left \gSurvivorsTotal. I read all of them; \gVettedCount\ looked transit-like and were vetted, and one, TIC~\gCandTic, remains a candidate. Injected transits measure what the triage costs: it keeps \gRecPlanetShare\,\% of recovered events from companions of at most \gCDepthRj\,\rj. TIC~\gCandTic\ shows one \gCandDepth\,\ppt\ event in Sector~\gCandSector; the dimming is on the target in a pixel-level fit, the period is not known, and the archives exclude \gCandExclAll\,\% of the period posterior. It remains a candidate: a bound or background companion inside the target's pixel is not excluded. From the null result, fewer than \gLimitRateOne\,\% of these stars host a giant companion (radius ratio \gLimitKLow--\gLimitKHigh) on a \gLimitPmin--\gLimitPmax\,d orbit (\gLimitConfidence\,\% confidence, the candidate counted). The pipeline's validation gate on known planets has not passed, so every result here is exploratory.
 \end{abstract}
 
 \keywords{\uat{Exoplanet detection methods}{489} --- \uat{Transit photometry}{1709} --- \uat{Surveys}{1671}}
@@ -47,7 +47,7 @@ The first field was chosen among the pilot fields; from the third campaign on, a
 
 \begin{figure*}
 \plotone{figures/sky.pdf}
-\caption{The fields of the campaigns (Mollweide projection, equatorial coordinates). Each circle is a field, labelled by its campaign. Campaign~3 (hatched) drew its stars but was never searched. The ecliptic and the Galactic plane are drawn for orientation.}\label{fig:sky}
+\caption{The fields of the campaigns (Mollweide projection, equatorial coordinates; right ascension increases to the left, with $180^\circ$ on the central meridian and meridians every $30^\circ$). Each circle is a field, labelled by its campaign. Campaign~3 (hatched) drew its stars but was never searched. The ecliptic and the Galactic plane are drawn for orientation.}\label{fig:sky}
 \end{figure*}
 
 \begin{figure*}
@@ -84,7 +84,7 @@ A detection is promoted to a threshold-crossing event (TCE) when it meets a fals
 
 A campaign promotes thousands of TCEs, most of them on few stars. The triage adds report columns to every promoted TCE; it changes nothing in the search. A TCE survives if it is on no known object \citep[TOIs, CTOIs, the NASA Exoplanet Archive and TESS eclipsing binaries;][]{Christiansen2025} and no rule in force sets it. The rules, in their order, set a TCE if its star has more than \gCManyTces\ promoted TCEs; if the star has more than \gCMaxDistinct\ distinct event times or a periodic TCE; if more than \gCBadFluxPct\,\% of the segment's cadences are bad; if the event lies within \gCEdgeDays\,d plus half its duration of a sector or gap edge; if at least \gCSameTimeStars\ other stars of the CCD-sector have an event within \gCSameTimeDays\,d and that is at least \gCSameTimeRatio\ times the number expected; if the depth implies a companion larger than \gCDepthRj\,\rj\ for the star's catalogued radius; if the other product of the sector shows no dimming; if the flux follows the background ($|r| \ge \gCBackgroundR$); if the flux overshoots after the event; if a single cadence beside the event brightens by more than the event's depth; and if the same-time count exceeds its expectation by \gCSameTimeExcessSigma\ Poisson standard deviations.
 
-The first \gRetriageRulesBefore\ rules were calibrated on \gCCalibrationTces\ hand-read TCEs of campaigns 1 and 2. The others were written after I read the survivors of campaigns 4 to 6, and were adopted only after injected transits showed that each removes at most \gRecMaxRemoved\,\% of recovered events, with the upper end of its 95\,\% interval at most \gRecMaxUpper\,\% (Section~\ref{sec:sensitivity}). The other \gRulesNotAdopted\ rules written then failed that test and are reported, not applied. Campaign~2 had been triaged with the first \gRetriageRulesBefore\ rules; I ran its triage again with all of them (code \gRetriageTag), which left \gRetriageAfter\ of its \gRetriageBefore\ survivors.
+The first \gRetriageRulesBefore\ rules were calibrated on \gCCalibrationTces\ hand-read TCEs of campaigns 1 and 2. The others were written after I read the survivors of campaigns 4 to 6, and were adopted only after injected transits showed that each removes at most \gRecMaxRemoved\,\% of recovered events, with the upper end of its 95\,\% interval at most \gRecMaxUpper\,\% (Section~\ref{sec:sensitivity}). The other \gRulesNotAdopted\ rules written then failed that test and are reported, not applied. Campaign~2 had been triaged with the first \gRetriageRulesBefore\ rules; I ran its triage again with all of them (code \gRetriageTag), which left \gRetriageAfter\ of its \gRetriageBefore\ survivors. Campaigns 1 and 4 to 20 were triaged with all \gTriageRules\ rules, so the newest triage of every campaign (\gTriageCampaignsAllRules\ of \gCampaignsSearched) applies all of them; none lacks an adopted rule.
 
 A second look lists the TCEs that only the edge and same-time rules removed and that the other product confirms at \gCSecondLookSigma$\sigma$ or more. A side report lists, as eclipsing-binary candidates, the TCEs that only the depth rule removed and that the other product confirms, with their match in VSX and the TESS eclipsing binary catalogue.
 
@@ -125,7 +125,7 @@ The campaigns promoted \gPromotedTotal\ TCEs (Table~\ref{tab:campaigns}, Figure~
 
 \begin{figure}
 \plotone{figures/funnel.pdf}
-\caption{The triage of all campaigns together: TCEs left after known objects and after each rule, in order. Hatched rules were not run in every campaign.}\label{fig:funnel}
+\caption{The triage of all campaigns together: TCEs left after known objects and after each rule, in order. Every campaign's newest triage ran all \gTriageRules\ rules (campaign~2's after its re-run, Section~\ref{sec:triage}).}\label{fig:funnel}
 \end{figure}
 
 I read every survivor and every event of the second look by eye. The false positives fall into five classes (Figure~\ref{fig:fpclasses}). Background excursions: a short dip where the sky background jumps, often in one cadence. Orbit-start ramps: a slope or dip in the first hours of an orbit, when scattered light and the spacecraft's settling dominate. Same-time clusters: several stars of one CCD-sector dimming together. Stellar variability: spotted rotators and pulsators whose dips pass the shape tests. Neighbour blends: a dip that belongs to a nearby star, deeper in the product with the larger aperture.
@@ -135,7 +135,7 @@ I read every survivor and every event of the second look by eye. The false posit
 \caption{One example of each class of false positive: (a) background excursion, with the background on the right axis; (b) orbit-start ramp; (c) a same-time cluster, several stars of one CCD-sector offset vertically; (d) stellar variability; (e) a neighbour blend, the TESS-SPOC and QLP light curves of one event. Points: unflagged cadences; lines: binned medians.}\label{fig:fpclasses}
 \end{figure*}
 
-Campaigns 17 to 20 left \gSurvivorsLate\ TCEs on \gSurvivorStarsLate\ stars (Figure~\ref{fig:survivors}, Table~\ref{tab:survivors}). \gVettedCountCap\ of these stars looked like transits and were vetted (Section~\ref{sec:vetting}); I read the others as background excursions or scattered light, stellar variability, or events the second product does not show. The eclipsing-binary side report lists \gEbStarsEarly\ stars in campaigns 1, 2 and 15 that no catalogue knows as eclipsing, and in campaigns 17 to 20 \gEbStarsLate\ stars that I read as noise of the ecliptic band, where moving objects cross the fields (Figure~\ref{fig:eb}).
+Table~\ref{tab:survivors} lists all \gSurvivorRows\ survivors with their readings. Campaigns 17 to 20 left \gSurvivorsLate\ TCEs on \gSurvivorStarsLate\ stars (Figure~\ref{fig:survivors}). \gVettedCountCap\ of these stars looked like transits and were vetted (Section~\ref{sec:vetting}); I read the others as background excursions or scattered light, stellar variability, or events the second product does not show. The eclipsing-binary side report lists \gEbStarsEarly\ stars in campaigns 1, 2 and 15 that no catalogue knows as eclipsing, and in campaigns 17 to 20 \gEbStarsLate\ stars that I read as noise of the ecliptic band, where moving objects cross the fields (Figure~\ref{fig:eb}).
 
 \begin{figure*}
 \plotone{figures/survivors.pdf}
@@ -174,7 +174,7 @@ TIC~\gVetCTic\ (campaign~\gVetCCampaign) is the subject of Section~\ref{sec:cand
 
 \section{TIC \gCandTic}\label{sec:candidate}
 
-TIC~\gCandTic\ ($T = \gVetCTmag$, $R_\star = \gCandRstar\,R_\odot$) was observed in \gCandSectors\ sectors, \gCandFirstSector\ and \gCandSector, covering \gCandCoveredDays\,d (Figure~\ref{fig:candcoverage}). Its event, at BTJD~\gCandTzero\,$\pm$\,\gCandTzeroErr, is \gCandDepth\,$\pm$\,\gCandDepthErr\,\ppt\ deep in the TESS-SPOC light curve of Sector~\gCandSector. A fit with the star's catalogued density gives an impact parameter of \gCandB\ (\gCandBLow--\gCandBHigh), a radius of \gCandRadius\,\rj\ (\gCandRadiusLow--\gCandRadiusHigh) and a grazing probability of \gCandGrazing\,\%; the 2.5th percentile of the radius is \gCandRadiusFloor\,\rj\ (Figure~\ref{fig:candfit}).
+TIC~\gCandTic\ ($T = \gVetCTmag$, $R_\star = \gCandRstar\,R_\odot$) was observed in \gCandSectors\ sectors, \gCandFirstSector\ and \gCandSector, covering \gCandCoveredDays\,d (Figure~\ref{fig:candcoverage}). Its event, at BTJD~\gCandTzero\,$\pm$\,\gCandTzeroErr, is \gCandDepth\,$\pm$\,\gCandDepthErr\,\ppt\ deep in the TESS-SPOC light curve of Sector~\gCandSector; its duration in the triage is \gCandTriageDuration\,h. A fit with the star's catalogued density gives a duration $T_{14}$ of \gCandTfourteen\,h (\gCandTfourteenLow--\gCandTfourteenHigh, 16th to 84th percentile), an impact parameter of \gCandB\ (\gCandBLow--\gCandBHigh), a radius of \gCandRadius\,\rj\ (\gCandRadiusLow--\gCandRadiusHigh) and a grazing probability of \gCandGrazing\,\%; the 2.5th percentile of the radius is \gCandRadiusFloor\,\rj\ (Figure~\ref{fig:candfit}).
 
 \begin{figure*}
 \plotone{figures/cand_coverage.pdf}
@@ -243,17 +243,21 @@ M.G. designed the survey, wrote and ran the pipeline, read the survivors and wro
 
 \software{astropy \citep{Astropy2013,Astropy2022}, batman \citep{Kreidberg2015}, dynesty \citep{Speagle2020}, matplotlib \citep{Hunter2007}, numpy \citep{Harris2020}, scipy \citep{Virtanen2020}, transitleastsquares \citep{HippkeHeller2019}, wotan \citep{Hippke2019}}
 
+\clearpage
 \appendix
 
-\section{Survivors of campaigns 17 to 20}\label{app:survivors}
+\section{Survivors of the triage}\label{app:survivors}
 
-\begin{deluxetable*}{rrlrrrrl}
-\tablecaption{TCEs left by the triage in campaigns 17 to 20\label{tab:survivors}}
+Table~\ref{tab:survivors} lists every TCE the triage left, \gSurvivorRows\ in \gCampaignsSearched\ campaigns, with the vetting verdict of the vetted stars and my reading of the others.
+
+\begin{deluxetable*}{rrlrrrrp{6.6cm}}
+\tabletypesize{\small}
+\tablecaption{TCEs left by the triage in every campaign\label{tab:survivors}}
 \tablehead{\colhead{N} & \colhead{TIC} & \colhead{Kind} & \colhead{BTJD} & \colhead{Depth (\ppt)} & \colhead{Duration (h)} & \colhead{SNR} & \colhead{Reading}}
 \startdata
 \input{tab_survivors.tex}
 \enddata
-\tablecomments{BTJD: the event's mid-time (the first event of a duo). Reading: the vetting verdict for the three vetted stars; for the others, the class I read them as (Section~\ref{sec:results}).}
+\tablecomments{N: campaign. BTJD: the event's mid-time (the first event of a duo). Reading: the vetting verdict for the \gVettedCount\ vetted stars (Section~\ref{sec:vetting}); for the others, my reading as recorded in the repository's reports (\texttt{paper/readings.csv} names the report of each). ``Not a transit'' without a class: the reading recorded no class; ``columns'' names what the triage's report columns show for that event.}
 \end{deluxetable*}
 
 \section{Rules and pre-registrations}\label{app:rules}
@@ -271,9 +275,9 @@ The triage rules, in order, with their values, are in Section~\ref{sec:triage}; 
 
 \section{Data and code availability}\label{app:availability}
 
-The code, the configuration, every report and the scripts that make this paper's numbers, tables and figures are at \gRepoUrl, released under the MIT licence; the release is archived at \gSoftwareDoi. The light curves are public at MAST. The pipeline's outputs that this paper reads are listed in \texttt{paper/TIKE-FILES.md}; \texttt{paper/numbers.csv} gives the source file of every number. The vetting run is \texttt{vetting@ef08fcd} and the follow-up run \texttt{followup@c2f18e5}.
+The code, the configuration, every report and the scripts that make this paper's numbers, tables and figures are at \gRepoUrl, released under the MIT licence; the release is archived at \gSoftwareDoi. The light curves are public at MAST. The pipeline's outputs that this paper reads are listed in \texttt{paper/TIKE-FILES.md}; \texttt{paper/numbers.csv} gives the source file of every number. The vetting run is \texttt{vetting@ef08fcd} and the follow-up run \texttt{followup@\gCandRunCode}, a re-run of \texttt{followup@c2f18e5} with the same results that also saved the arrays behind its figures.
 
 \bibliography{refs}{}
-\bibliographystyle{aasjournalv7.1}
+\bibliographystyle{aasjournalv7.1-golge}
 
 \end{document}

@@ -3,7 +3,9 @@
 Each field is drawn from its ``field_sectors.json``: the first point is the
 field centre, the others its ring. Campaigns 1, 2 and 4 to 20 were searched;
 campaign 3 was drawn and fetched but never searched and is drawn open. The
-ecliptic and the Galactic plane are drawn for orientation.
+ecliptic and the Galactic plane are drawn for orientation. Right ascension
+increases to the left, 180 deg on the central meridian; the meridians are
+30 deg apart and are not labelled, as their labels would cover field labels.
 """
 
 import json
@@ -74,10 +76,10 @@ def main() -> None:
         )
     ax.plot([], [], "s", color=col["blue"], label="searched field")
     ax.plot([], [], "s", mfc="none", color=col["vermilion"], label="drawn, never searched")
-    ticks = np.arange(-150, 181, 30)
-    ax.set_xticks(np.radians(ticks))
-    ax.set_xticklabels([f"{(180 - t) % 360:d}°" for t in ticks], fontsize=5.5, color="0.5")
-    ax.tick_params(axis="x", pad=-12)
+    # The meridians stay every 30 deg; their labels would fall on the field labels
+    # inside the map, so the caption gives the orientation instead.
+    ax.set_xticks(np.radians(np.arange(-150, 181, 30)))
+    ax.set_xticklabels([])
     ax.set_xlabel("right ascension")
     ax.set_ylabel("declination")
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.16), ncol=4)

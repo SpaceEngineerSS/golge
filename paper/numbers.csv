@@ -174,6 +174,8 @@ candDepth,0.008111594297231184,8.11,tike:previews/followup@28e6156/28245562/foll
 candDepthErr,0.0005103851538145498,0.51,tike:previews/followup@28e6156/28245562/followup.json#event.depth[1]
 candSector,85,85,tike:previews/followup@28e6156/28245562/followup.json#event.sector
 candTfourteen,0.22284642074550398,5.35,tike:previews/followup@28e6156/28245562/followup.json#event.t14_days[1]
+candTfourteenLow,0.20405948814319602,4.90,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.t14_days[0]
+candTfourteenHigh,0.23592484728752428,5.66,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.t14_days[2]
 candTfourteenWindow,0.1589457194010416,3.81,tike:previews/followup@28e6156/28245562/followup.json#event.t14_window_days
 candB,0.93077074434824,0.93,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.b[1]
 candBLow,0.8082388420049521,0.81,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.b[0]
@@ -356,7 +358,11 @@ ebStarsEarly,3,three,data:previews/campaign-1@0f605e4/eb_candidates/eb_candidate
 ebStarsLate,7,seven,data:previews/campaign-1@0f605e4/eb_candidates/eb_candidates.csv; data:previews/campaign-2@0f605e4/eb_candidates/eb_candidates.csv; tike:previews/campaign-15@3c9ee73/eb_candidates/eb_candidates.csv; tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv#tic_id
 dataDate,2026-12-19T15:54:27+00:00,2026-12-19,previews/campaign-N/triage/triage.json#written_utc (newest)
 candFirstSector,17,17,tike:previews/followup@28e6156/28245562/sectors.csv#sector
-survivorRows,19,19,previews/campaign-17..20/triage/triage.json#survivors_shown
+candTriageDuration,0.1589457194010416,3.8,tike:previews/campaign-18/triage/triage.json#survivors_shown[28245562].duration_days
+survivorRows,31,31,previews/campaign-N[@newest]/triage/triage.json#survivors_shown
+triageRules,11,11,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
+triageCampaignsAllRules,19,19,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
+triageCampaignsLacking,0,0,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
 retriageBefore,4,4,data:previews/campaign-2@1c1300b/triage/triage.json#survivors
 retriageAfter,3,3,data:previews/campaign-2@28e6156/triage/triage.json#survivors
 retriageRulesBefore,8,8,data:previews/campaign-2@1c1300b/triage/triage.json#cumulative_in_order

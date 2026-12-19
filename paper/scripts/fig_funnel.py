@@ -3,8 +3,8 @@
 From each campaign's newest ``triage/triage.json``: the promoted TCEs, then
 the known objects (``known_object``), removed first, then
 ``cumulative_in_order``, the TCEs left after each rule in the order the
-triage applies them. A rule a campaign's triage did not run removes nothing
-there (campaign 2's newest triage predates the last three rules).
+triage applies them. A rule a campaign's triage did not run would remove nothing
+there and is hatched; today every newest triage runs every rule.
 """
 
 import json

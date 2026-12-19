@@ -49,7 +49,7 @@ def main() -> None:
     low = np.floor(np.log10(samples.min()) * 10) / 10
     high = np.ceil(np.log10(samples.max()) * 10) / 10
     edges = np.logspace(low, high, round((high - low) * BINS_PER_DECADE) + 1)
-    fig = plt.figure(figsize=(paperlib.COLUMN_IN, 3.3))
+    fig = plt.figure(figsize=(paperlib.COLUMN_IN, 3.7))
     layout = fig.add_gridspec(2, 1, height_ratios=[2.4, 1], hspace=0.08)
     ax = fig.add_subplot(layout[0])
     below = fig.add_subplot(layout[1], sharex=ax)
@@ -72,7 +72,7 @@ def main() -> None:
     ax.set_xscale("log")
     ax.set_ylabel("samples per bin")
     ax.tick_params(labelbottom=False)
-    ax.legend(loc="upper left")
+    ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.01), borderaxespad=0.0)
 
     index = np.digitize(grid_p, edges) - 1
     keep = (index >= 0) & (index < len(edges) - 1)

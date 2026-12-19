@@ -84,8 +84,8 @@ def main() -> None:
         ),
     )
 
-    fig = plt.figure(figsize=(paperlib.PAGE_IN, 3.55))
-    grid = fig.add_gridspec(2, 5, width_ratios=[1.0, 1.0, 1.0, 0.12, 0.95], wspace=0.5, hspace=0.25)
+    fig = plt.figure(figsize=(paperlib.PAGE_IN, 3.4))
+    grid = fig.add_gridspec(2, 5, width_ratios=[1.0, 1.0, 1.0, 0.12, 0.95], wspace=1.0, hspace=0.25)
     for r, (label, data, model, residual) in enumerate(panels):
         low, high = float(np.nanmin(data[mask])), float(np.nanmax(data[mask]))
         reach = float(np.nanmax(np.abs(residual)))

@@ -1,0 +1,27 @@
+campaign,tic_id,t0_btjd,reading,source
+2,63015614,2563.64,"likely eclipsing binary, leaning to a blend",docs/reports/resume-note.md (campaign 2)
+2,386838610,2534.64,eclipse of an eclipsing binary,docs/reports/resume-note.md (campaign 2)
+2,386838610,2507.09,eclipse of an eclipsing binary,docs/reports/resume-note.md (campaign 2)
+4,441573915,1861.27,not a transit; columns: background excursion,docs/reports/p3-triage-recovery.md Part C
+5,10659994,2028.15,not a transit; no class recorded,docs/reports/p3-triage-recovery.md Part C
+6,348765779,1799.17,"not a transit; columns: same-time excess, background excursion",docs/reports/p3-triage-recovery.md Part C
+6,94609703,2516.06,stellar variability,docs/reports/p3-triage-recovery.md Part C
+6,348888257,2491.66,not a transit; columns: background excursion,docs/reports/p3-triage-recovery.md Part C
+6,407928279,3657.27,not a transit; columns: near a sector edge,docs/reports/p3-triage-recovery.md Part C
+7,207363651,3381.68,"level shift after a gap, on a background ramp",docs/reports/p3-triage-recovery.md Part D
+7,198152175,3422.50,stellar variability (spotted rotator),docs/reports/p3-triage-recovery.md Part D
+11,73243990,3337.40,stellar variability,docs/reports/p3-triage-recovery.md Part D
+17,26926002,3281.63,not confirmed by the second product (4.1$\sigma$),docs/reports/p3-vetting.md Part C
+17,337697076,2540.32,background excursion,docs/reports/p3-vetting.md Part C
+17,357332612,2572.56,background excursion,docs/reports/p3-vetting.md Part C
+17,358713596,2558.16,background excursion,docs/reports/p3-vetting.md Part C
+17,357331667,3263.24,not confirmed by the second product,docs/reports/p3-vetting.md Part C
+17,284992028,3266.59,stellar variability at a data gap,docs/reports/p3-vetting.md Part C
+20,126232432,2544.65,"background excursion, one cluster in Sector 45 (BTJD 2541--2548)",docs/reports/p3-vetting.md Part C
+20,139203038,1863.32,"background excursion, one-hour spike",docs/reports/p3-vetting.md Part C
+20,43106338,2528.90,background excursion,docs/reports/p3-vetting.md Part C
+20,139193533,2547.79,"background excursion, one cluster in Sector 45 (BTJD 2541--2548)",docs/reports/p3-vetting.md Part C
+20,367519171,2546.25,"background excursion, one cluster in Sector 45 (BTJD 2541--2548)",docs/reports/p3-vetting.md Part C
+20,171522897,2541.54,"background excursion, one cluster in Sector 45 (BTJD 2541--2548)",docs/reports/p3-vetting.md Part C
+20,367518654,2597.88,stellar variability,docs/reports/p3-vetting.md Part C
+20,361980695,2591.62,background excursion,docs/reports/p3-vetting.md Part C
