@@ -1,0 +1,17 @@
+name: Feature or method change
+description: Propose a new capability or a change to the search, triage or vetting.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: For a change to a threshold or rule, say how it would be pre-registered and tested before it is applied.
+    validations:
+      required: true

@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to GÖLGE are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). A change to a rule that judges data is also recorded in [docs/preregistrations.md](docs/preregistrations.md) with its commit.
+
+## [Unreleased]
+
+## [1.0.0] - unreleased
+
+The first public release: the code and records of the exploratory survey of TESS full-frame-image light curves for long-period single and duo transits. Every result is labelled "exploratory, validation incomplete"; the validation gate has not passed.
+
+### Added
+
+- Star selection: FFI-only stars with 10 ≤ Tmag ≤ 16 and a multi-year baseline, per sky field (`golge select`, `explore-select`).
+- Light-curve fetch and normalisation of QLP and TESS-SPOC high-level science products, with an indexed fast path and a capped raw-file cache (ADR 0006).
+- Cotrending of QLP light curves with SysRem bases per CCD-sector, adopted after the confirmatory test of ADR 0005, and biweight detrending.
+- The search for single events, duo pairs and periodic signals, with promotion by false-alarm rates from null realisations.
+- Campaigns that run resumably in a chain, from selection to the reports, on Windows and Linux, including STScI's TIKE (`scripts/p3_campaign_continue.sh`, `scripts/p3_campaign_series.sh`).
+- The triage with ordered, pre-registered rules, its calibration, and its sensitivity measured by injection and recovery (`scripts/p3_triage_recovery.sh`).
+- The second look at events the triage removes, and the report of eclipsing-binary candidates no catalogue knows.
+- Pixel-level vetting of survivors, tests T1 to T6 (`scripts/p3_vetting.sh`), and the follow-up of one single event, steps F1 to F6, with a PRF fit and ground and space archives (`scripts/p3_followup.sh`).
+- The validation gate on sealed folds of known objects, which export requires (`golge export-candidates`). An install unpacked from a `git archive` now hashes like a checkout of the same commit, so the gate can run on TIKE.
+- Documentation: reproducibility, pre-registrations, glossary, TIKE, release steps; community files, issue forms and CI on pull requests and manual runs.
+
+### Changed
+
+- The licence is MIT (it was BSD-3-Clause before the release). Third-party terms are in `NOTICE`.
+
+### Removed
+
+- Work-in-progress fitter diagnosis tools (`scripts/wip_fit_dev/`); they remain in the git history.
+
+### Known limitations
+
+- The validation gate failed on fold 1 ([report](docs/reports/p3-gate-fold1.md), [post-mortem](docs/reports/p3-gate-fold1-postmortem.md)), so no candidate can be exported.
+- batman-package and leo-vetter are GPL-3.0 dependencies, installed separately (`NOTICE`).
+
+[Unreleased]: https://github.com/SpaceEngineerSS/golge/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/SpaceEngineerSS/golge/releases/tag/v1.0.0
