@@ -6,9 +6,10 @@ These rules bind every change to this repository. When a rule conflicts with con
 
 - The project name is GÖLGE; the code identifier is `golge`.
 - The name has one source: the `[project]` table in `pyproject.toml`. Everything else, including the web atlas, reads it from exported package metadata. Never type the name as a literal elsewhere in code.
-- Mehmet Gümüş (https://github.com/SpaceEngineerSS) is the sole author in `pyproject.toml`, `LICENSE`, `CITATION.cff`, the README, the documentation, the technical note and the web footer.
-- No co-author lines, credits for writing tools, or attribution notices of any kind in code, comments, documents, metadata or commits.
-- License: BSD-3-Clause, "Copyright (c) 2026 Mehmet Gümüş".
+- Mehmet Gümüş (https://github.com/SpaceEngineerSS, spacegumus@gmail.com) is the sole author in `pyproject.toml`, `LICENSE`, `CITATION.cff`, `.zenodo.json`, the README, the documentation, the paper and the web footer.
+- No co-author lines or attribution trailers in code, comments, metadata or commits.
+- AI assistance is disclosed plainly in `README.md`, `CONTRIBUTING.md` and the paper. Tool names appear nowhere else: not in code, comments or commit messages.
+- License: MIT, "Copyright (c) 2026 Mehmet Gümüş". Third-party software licences and data terms are listed in `NOTICE`.
 
 ## Scope
 
@@ -77,7 +78,7 @@ These rules bind every change to this repository. When a rule conflicts with con
 - Gate every commit on the real exit codes of ruff, mypy and pytest; never pipe test output through commands that hide the exit status.
 - Test with pytest, and use hypothesis where a property matters.
 - Unit tests never touch the network; they use recorded fixtures. Mark network tests and skip them by default.
-- CI runs lint, type checks and unit tests on ubuntu-latest and windows-latest.
+- CI runs lint, type checks and unit tests on ubuntu-latest and windows-latest, on pull requests and on manual runs only.
 - Library code logs through the standard `logging` module and never prints.
 - Keep modules small and focused. No speculative abstraction, no dead code, no unused parameters.
 - At module boundaries, physical quantities are astropy Quantities or carry a unit suffix: `period_days`, `depth_ppm`, `duration_hours`.
@@ -141,3 +142,4 @@ These rules apply to the web atlas, the documentation site and every figure. Bui
 
   Then wait for the author's approval.
 - Record architecture decisions as ADRs in `docs/decisions/`, each with context, decision and consequences.
+- Documentation is in English. Operator notes in Turkish live under `docs/tr/`; reports a script writes for the operator may be in Turkish.
