@@ -109,9 +109,87 @@ The operator gave the three readings of the other 16 as a group. The split betwe
 
 **Eclipsing-binary side report.** Campaigns 17 to 20 gave 41 eclipsing-binary candidates (`docs/reports/p3-eb-candidates.md`), against one or two per earlier campaign. These four fields lie in the ecliptic band (|β| < 20°, `[field_rule] min_abs_ecl_lat_deg`), and the excess is most likely noise from it (scattered light and moving objects), not 20 times more binaries. From code `e82f712`, the side report writes each event's ecliptic latitude (`ecl_lat_deg`) and whether it lies in the band (`in_ecliptic_band`), and counts them, so the excess can be read per field. The campaign 20 report did not finish with `3c9ee73`. It failed on an empty list ("Can only use .str accessor with string values"); that is fixed in `e82f712`, with a test.
 
-## Part D. Results
+## Part D. Follow-up of TIC 28245562: pre-registration (2026-12-19, written before any result was computed)
 
-To be written from the TIKE run (`bash scripts/p3_vetting.sh 171516986 28245562 176968859`). Each star's `vetting.md` and `vetting.json` are under `<data>/previews/vetting@<commit>/<TIC>/`.
+### D1. Why this star, and what was known
+
+TIC 28245562 (campaign 18) is the survivor that came through the vetting best (`vetting@ef08fcd` on TIKE, Part E): one event at BTJD 3630.68 in Sector 85 (TESS-SPOC), 8.1 ppt, 3.8 h. T1 passed (centroid 1.0 arcsec, 0.8 sigma from the target). T3 gave a radius of 1.39 (+2.35/−0.30) R_Jup with P(grazing) 0.60. T2 left one Gaia DR3 neighbour not ruled out: Gaia DR3 299142174359616384, 14 arcsec away, ΔG +3.20, needing 16 %. T6 did not reach SIMBAD. TIC: Teff 5733 K, R 1.12 R☉, density 0.72 solar. These are the operator's values from TIKE. When this part was written, nothing else about the star had been queried or read on this computer: no light curve, sector list, archive, PRF or catalogue. The levels are in `configs/exploratory.toml [followup]`, committed with this text; the levels of `[vetting]` are reused where named.
+
+The step asks four questions. Does TESS show a second event? Which periods do the data still allow, and how likely is each? Do ground or space archives see the event, and how deep could they see? Is the dimming on the target or on the 14-arcsec neighbour? It adds the catalogues for both stars, and a draft ExoFOP row for the operator to review. It names no planet and calls nothing confirmed. Label: **exploratory, validation incomplete**.
+
+### D2. F1: every TESS observation, and a second event
+
+- **What exists.** The MAST light-curve files of the star: SPOC 2-min and 20-s (mission products), TESS-SPOC, QLP and TGLC (HLSPs). The FFI sectors that TESScut serves. The sectors the official pointing tool `tess-point` (0.9.5.post1, MIT licence, released 2026-09-10; pointings for Sectors 1 to 134) puts the star on silicon, with dates from the HEASARC sector table read at run time. A sector with FFIs and no light-curve file gets a TESScut light curve: the vetting's cutout and background (Part B), a circular aperture of 2.0 pixels around the target, normalised by its median, nonzero quality flags dropped. QLP from Sector 94 on is TGLC photometry (CONVENTIONS): such a pair counts once.
+- **Times covered.** Each light curve on its own (product by product, sector by sector). Windows of T14 every T14/4, measured as in Part B: median good flux between 1 and 3 T14 from the centre, minus the mean good flux within T14/2. A window counts when at least half of T14 holds good cadences. A time is **covered** when the window there is shallower than the event depth d0 by more than 3 errors. That is the rule by which T4 excludes a period, so a covered time is one where an event like this one would have been seen. d0 and T14 are the event's, measured the same way on the searched product.
+- **A second event** is a window at least 1 T14 from the known event whose depth reaches 7 times its error. It **matches** when its depth agrees with d0 within 3 errors and its depth over a window of 2 T14 agrees with d0/2 within 3 errors (a dip that lasts T14, not longer). Windows within 1 day are one event. A matching event is listed with its figure for reading by eye, and the duo's period list (separation / n, as T4) is computed for it; it is not taken as the period without that reading.
+- **Reported:** every sector with its camera, CCD, products and cadence; the covered days per light curve; every event found, matching or not; the future sectors with dates.
+
+### D3. F2: the periods the data allow
+
+- **The duration and density.** The event is fitted again as in T3 (same model, priors, sampler and seed), keeping the posterior samples. The period samples are the periods that the T14, the impact parameter and the TIC density allow for a circular orbit, under the log-uniform prior from 1 to 3,000 d. This is the "period from the duration" with the b posterior folded in.
+- **The grid.** Log-spaced from 1 to 3,000 d, with a step in ln P of 0.25 T14 / span, where span is the longest time between the event and any datum used. Between neighbouring grid periods a predicted time then moves by at most a quarter of T14.
+- **Excluded by TESS:** a grid period is excluded when any predicted time t0 + nP (n ≠ 0) falls on a covered time (F1).
+- **Reported:** the allowed ranges (maximal runs of allowed grid periods), each with its bounds, the posterior mass in it as a fraction of all samples, and the same renormalised over the allowed ranges. Ranges under 1 % of the mass are counted together. Also reported: the mass TESS excludes, and the T14 each range implies at b = 0 (as T4).
+
+### D4. F3: ground and space archives
+
+- **Archives**, all free and without an account or key: SuperWASP DR1 (Butters et al. 2010, A&A 520, L10; Crossref 10.1051/0004-6361/201015655) from its public archive at CERIT. ZTF light curves from IRSA's light-curve API. ASAS-SN Sky Patrol V3 HTTP API (the V2 service and its client were retired on 2026-12-01; the V3 API answers anonymous requests). Gaia DR3 epoch photometry from the ESA archive (DataLink, through `astroquery.gaia`; it exists only for sources published as variable). Gaia DR4 epoch photometry served by Sky Patrol V3 for the same star (Gaia DR4 is public at the ESA archive since December 2026). **ATLAS forced photometry is not used:** its server needs registration and sign-in, and CONVENTIONS allows only sources without accounts or keys.
+- **Which light curve.** The archive's object nearest the target's Gaia DR3 position within 5 arcsec (SuperWASP: 10 arcsec, its pixels are 13.7 arcsec). Gaia by source ID. Every archive aperture also holds part of the neighbour's light (1/19 of the target's at ΔG 3.2), which dilutes a dip on the target by about 5 %. This is reported, not corrected.
+- **Times** to BJD_TDB: ASAS-SN gives BJD_TDB; SuperWASP and ZTF give HJD (UTC); Gaia gives BJD(TCB) − 2455197.5. Converted with astropy at the star's position.
+- **Points.** ZTF: `catflags` 0. ASAS-SN: `quality` 0 and `detected` 1. SuperWASP: every point served. Gaia: G-band transits not rejected by photometry or variability processing. Flux is normalised by its median per group (camera or field, filter, aperture). The error per point is the robust scatter of its group (1.4826 × MAD), not the catalogue error.
+- **Folding.** For every grid period, the good points within T14/2 of a predicted time are averaged with inverse-variance weights. The error is σ/√N times the red-noise factor β of Pont, Zucker & Queloz (2006, MNRAS 373, 231; Crossref 10.1111/j.1365-2966.2006.11012.x), from bins of T14 in each group and never below 1. A period is **tested** with at least 3 such points. It is **excluded by the archive** when the mean is shallower than d0 by more than 3 errors. An **event is found** when the depth reaches 7 errors and agrees with d0 within 3. A found event is a lead for reading by eye, never a period.
+- **The predicted times** carry the event's mid-time error and the grid step (at most T14/4). With 3 points needed in T14/2, a shift of up to T14/4 still leaves the window inside the dip.
+- **Reported, per archive:** the time span and the number of good points. The **detection limit for an 8 ppt, 3.8 h dip**: the median over the TESS-allowed grid periods of 3 errors (the depth it would exclude), and the share of the TESS-allowed posterior mass where it excludes 8.1 ppt. Also reported: the periods it excludes and any event found, and the allowed ranges and masses after TESS and every archive together.
+
+### D5. F4: the 14-arcsec neighbour, with the PRF
+
+- **Data:** the Sector 85 TESScut cube of T1 (15 × 15 pixels), the same in-event and out-of-event cadences and background.
+- **PRF:** the SPOC PRF models for Sector 4 on (MAST `models/prf_fitsfiles/start_s0004`, the README read 2026-12-19). For the cutout's camera and CCD, the 4 grid models nearest the target's CCD position are interpolated bilinearly, as the README prescribes (accurate to 1 to 5 %). A star's pixel values are the supersampled model (9 samples per pixel) read at 9 samples per pixel offset from the star, with bilinear interpolation, and normalised.
+- **The model:** every Gaia DR3 source on the cutout (plus 2 pixels) no fainter than the target by more than 5 magnitudes. Positions from Gaia DR3, moved to the sector's epoch by their proper motions and placed through the cutout's WCS. One free flux per star, a constant background, and one common shift of all positions (within 1 pixel). The shift is fitted on the out-of-event mean image over the central 11 × 11 pixels, with each pixel weighted by the scatter of its cadences.
+- **The shares:** with the shift fixed, the fluxes are fitted on the in-event and out-of-event mean images. Each star's drop is ΔF = F_out − F_in. The target's share of the dimming is s_t = ΔF_t / (ΔF_t + ΔF_n) and the neighbour's is s_n = 1 − s_t. Each star's own fractional depth ΔF/F_out is also given. **Errors:** the standard deviation over 200 bootstrap draws of the cadences (as T1). Added in quadrature: the largest change in s_n when the shift moves by 0.1 pixel along either axis.
+- **Rule,** with σ the error of the shares (s_t + s_n = 1, so both have the same σ):
+  - **On the target:** s_t > 3σ and s_n ≤ 3σ. The neighbour is excluded at 3 sigma: it can carry neither the dip nor a measurable part of it.
+  - **Shared:** s_t > 3σ and s_n > 3σ. The neighbour is excluded as the only source but dims too, which a single transiting body does not do. Read as a warning.
+  - **On the neighbour:** s_t ≤ 3σ and s_n > 3σ. Not a candidate.
+  - **Not decided:** otherwise (σ above 1/3), or when ΔF_t + ΔF_n is not above 3 times its own error.
+  - The reduced χ² of each fit is reported.
+- **Cannot show:** a source within a fraction of a pixel of either star, or a dip shared between the two in a way the 0.67-pixel separation cannot split. The bootstrap error includes the second; the first remains.
+
+### D6. F5: catalogues for both stars
+
+For the target and the neighbour, each by its Gaia DR3 position:
+
+- **SIMBAD:** CDS, then CfA, then IDIA, the first that answers. Objects within 3 arcsec (the stars are 14 arcsec apart). Object types read through `otypedef` as in Part B.
+- **VSX** (VizieR at CfA) within 3 arcsec.
+- **`tess_ebs`**, by TIC. The neighbour's TIC is the TIC entry nearest its Gaia position, within 2 arcsec.
+- **Gaia DR3** by source ID: `vari_summary`, `vari_classifier_result`, and the non-single-star tables `nss_two_body_orbit`, `nss_acceleration_astro`, `nss_non_linear_spectro` and `nss_vim_fl`; from `gaia_source`, RUWE, `non_single_star`, `ipd_frac_multi_peak` and `ipd_gof_harmonic_amplitude`.
+
+Reported as found. A known eclipsing binary on the neighbour, or an orbit solution on either star, is named in the summary. A mirror that does not answer is named.
+
+### D7. F6: outputs and the draft ExoFOP row
+
+- **Outputs:** `scripts/p3_followup.sh 28245562` writes `<data>/previews/followup@<commit>/28245562/`. It contains a one-page `followup.md`, the tables of each step, figures (light curves with covered times, the period ranges, each archive's folding, the PRF fit and its residuals) and `followup.json`, written last.
+- **The draft row** `ctoi_draft.txt` uses the column list of ExoFOP's planet-parameter bulk-upload template (`templates/params_planet_YYYYMMDD_001.txt`, read 2026-12-19). It has `flag` `newctoi`, the target name left for the operator (the next free `TIC28245562.nn` on ExoFOP), the period blank, and these values from the F2 fit: the mid-time in BJD_TDB (BTJD + 2457000) and the depth in ppm (d0), each with its error; T14 in hours; impact parameter; Rp/R★; radius in Earth radii; fitted stellar density in g cm⁻³. The note says single transit, period unknown, and gives the label. **Nothing is submitted.** Two obstacles are written at the head of the file:
+  - **ExoFOP's rules** (guidelines for community candidates, read 2026-12-19): a new community candidate needs a published, refereed paper and its URL, and a TESS candidate is considered by the TOI working group only with period, epoch, depth and duration all above zero. A single transit has no period.
+  - **CONVENTIONS:** no candidate may be exported until the validation gate passes on the current code and configuration. Its last record failed (fold 1, `docs/reports/p3-gate-fold1.md`). The draft is written for review only, under `previews/`, with the gate's state read from its record.
+
+### D8. What this cannot show
+
+- A single transit gives no period. F2 and F3 narrow it; they do not measure it.
+- The ground archives reach 8 ppt only on bright stars and over many nights. A limit is not a non-detection of a transit that the archive could not see.
+- No test here separates a planet from a bound companion within a pixel. Radial velocities and high-resolution imaging, which this project does not do, would.
+
+## Part E. Results of the vetting
+
+The TIKE run (`bash scripts/p3_vetting.sh 171516986 28245562 176968859`, code `ef08fcd`) writes each star's `vetting.md` and `vetting.json` under `<data>/previews/vetting@ef08fcd/<TIC>/`. The operator's report for TIC 28245562, the values as given:
+
+- T1 PASS: centroid 1.0 arcsec (0.8 sigma) from the target.
+- T2: Gaia DR3 299142174359616384 (14 arcsec, ΔG +3.20, needs 16 %) not ruled out.
+- T3: radius 1.39 (+2.35/−0.30) R_Jup, P(grazing) 0.60 (above 0.5: INCONCLUSIVE by the rule).
+- T6: SIMBAD not reached.
+- The event: BTJD 3630.68 (Sector 85, TESS-SPOC), 8.1 ppt, 3.8 h; TIC Teff 5733 K, R 1.12 R☉, density 0.72 solar.
+
+The tables of the other two stars have not been brought back to this computer yet.
 
 The code was tried on this computer, in a scratch data folder, on TIC 176968859 and TIC 171516986 (public data, 4 and 9 minutes). It ran every test to its verdict, and that trial found the Gaia DR2 identifier error of Part B. The trial's outputs are not the record and are not kept in the repository.
 

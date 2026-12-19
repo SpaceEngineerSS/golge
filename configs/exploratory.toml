@@ -988,3 +988,74 @@ max_events_per_2000_stars = 40
 # adopted rules in force: the measurement stops if the rule columns do not
 # reproduce them. A check, not a level.
 recovery_check = { events = 2597, survive = 1423, planet_sized = 1873, planet_sized_survive = 1423 }
+
+[followup]
+# Follow-up of one vetted single event (docs/reports/p3-vetting.md, Part D,
+# written and committed before any result; scripts/p3_followup.py). Every
+# value below is written there with its reason. The event's depth d0 and T14
+# are measured as in Part B of that report (median beside, mean inside).
+#
+# F1. Second event in every TESS light curve. Windows of T14 centred every
+# scan_step_t14 x T14; a window counts when at least coverage_min of T14 holds
+# good cadences (as [vetting] alias_coverage). A time is covered when the
+# window there is shallower than d0 by more than cover_sigma of its error (the
+# rule that excludes a period in T4). A window is an event when its depth
+# reaches event_snr times its error (the search's own SDE-scale level is not
+# used: this is a depth test on a known shape), and it matches when its depth
+# agrees with d0 within match_sigma and its depth over 2 T14 agrees with d0 / 2
+# within match_sigma (a dip lasting T14). Events closer than merge_days are
+# one event.
+scan_step_t14 = 0.25
+coverage_min = 0.5
+cover_sigma = 3.0
+event_snr = 7.0
+match_sigma = 3.0
+merge_days = 1.0
+# Sectors without any light-curve file but with FFIs at MAST: a TESScut light
+# curve through a circular aperture of tesscut_aperture_px around the target
+# (the core of a TESS PRF), on a cutout of [vetting] cutout_px.
+tesscut_aperture_px = 2.0
+# F2. Period grid: log-spaced over [vetting] period_min_days to
+# period_max_days with a step in ln P of grid_t14_fraction x T14 / span, where
+# span is the longest time between the event and any datum used (TESS and
+# archives): a predicted time then moves by at most that fraction of T14
+# between neighbouring grid periods.
+grid_t14_fraction = 0.25
+# Allowed ranges whose posterior mass is below report_mass are counted
+# together in the report, not listed one by one.
+report_mass = 0.01
+# F3. Archives. A light curve belongs to the target when the archive's object
+# is the nearest within archive_match_arcsec of the target's Gaia DR3
+# position (SuperWASP's pixels are 13.7 arcsec: its radius is wider).
+archive_match_arcsec = 5.0
+wasp_match_arcsec = 10.0
+# A period is tested by an archive when at least archive_min_points good
+# points fall within T14 / 2 of a predicted time. It is excluded by the
+# archive when the in-transit mean is shallower than d0 by more than
+# cover_sigma of its error, and an event is found when the depth reaches
+# event_snr times its error and agrees with d0 within match_sigma. The error
+# is the robust scatter per point (1.4826 x MAD per light-curve group) over
+# sqrt(N), times the red-noise factor beta of Pont, Zucker & Queloz (2006,
+# MNRAS 373, 231; Crossref 10.1111/j.1365-2966.2006.11012.x) from bins of
+# T14, never below 1.
+archive_min_points = 3
+# F4. PRF fit on the cutout of the event's sector: every Gaia DR3 source on
+# the cutout (plus prf_margin_px) no fainter than the target by more than
+# prf_delta_g, a constant background, and one common shift of all positions
+# within prf_max_shift_px, fitted on the out-of-event image over the central
+# prf_fit_px x prf_fit_px pixels. The shares of the dimming come from the in-
+# and out-of-event images with the shift fixed; their errors from
+# [vetting] bootstrap draws of the cadences (200, as T1) and, added in
+# quadrature, the largest change when the shift moves by prf_shift_test_px
+# in either axis (the PRF model is accurate to 1 to 5 % between its grid
+# points: MAST prf_fitsfiles README).
+prf_margin_px = 2.0
+prf_delta_g = 5.0
+prf_max_shift_px = 1.0
+prf_fit_px = 11
+prf_shift_test_px = 0.1
+prf_sigma = 3.0
+# F5. Catalogue entries belong to a star when they lie within
+# star_match_arcsec of its Gaia DR3 position (the two stars are 14 arcsec
+# apart).
+star_match_arcsec = 3.0
