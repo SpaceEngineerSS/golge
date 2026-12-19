@@ -830,6 +830,7 @@ dependencies = [
     { name = "requests" },
     { name = "scipy" },
     { name = "setuptools" },
+    { name = "tess-point" },
     { name = "transitleastsquares" },
     { name = "typer" },
     { name = "windows-curses", marker = "sys_platform == 'win32'" },
@@ -867,6 +868,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32" },
     { name = "scipy", specifier = ">=1.18" },
     { name = "setuptools", specifier = ">=84" },
+    { name = "tess-point", specifier = "==0.9.5.post1" },
     { name = "transitleastsquares", specifier = ">=2.0.4" },
     { name = "typer", specifier = ">=0.27" },
     { name = "windows-curses", marker = "sys_platform == 'win32'", specifier = ">=2.4.2" },
@@ -2655,6 +2657,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/cc/a3/ec228901fca4c996306b17f5c60a4105144df0bbd07b3a4a816f91f37b4a/tables-3.11.1-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:56bf6fb9132ead989b7e76695d7613d6d08f071a8019038d6565ba90c66b9f3e", size = 6903733, upload-time = "2026-03-01T11:42:58.349Z" },
     { url = "https://files.pythonhosted.org/packages/99/29/c2dc674ea70fa9a4819417289a9c0d3e4780835beeed573eb66964cfb763/tables-3.11.1-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:1e78fe190fdeb4afe430b79651bae2a4f341904eb85aa8dbafe5f1caee1c7f67", size = 7241357, upload-time = "2026-03-01T11:43:03.938Z" },
     { url = "https://files.pythonhosted.org/packages/60/b5/a59b62af4127790c618eb11c06c106706e07509a3fb9e346b2a3ffa74419/tables-3.11.1-cp311-abi3-win_amd64.whl", hash = "sha256:7fa6cb03f6fe55ae4f85e89ec5450e5c40cc4c52d8c3b60eb157a445c2219e89", size = 6526565, upload-time = "2026-03-01T11:43:08.58Z" },
+]
+
+[[package]]
+name = "tess-point"
+version = "0.9.5.post1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "astropy" },
+    { name = "numpy" },
+    { name = "scipy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/60/77/b14495dc0b0165d15003f71bfad568a92d16991526b4f2437eaf6110073d/tess_point-0.9.5.post1.tar.gz", hash = "sha256:214d95117487f2e7a67f4b42ed4309a52a2c74463b643bf5924cae20d8f2472b", size = 23684, upload-time = "2026-09-10T21:13:44.327Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a8/c0/833639fc4098b637416626fb1ea246d36a3722b018ab571cfcc66c0210dd/tess_point-0.9.5.post1-py3-none-any.whl", hash = "sha256:531ba098885f107f86e060e00861dbeb3c635243fd56da05599d62cfab15123d", size = 25358, upload-time = "2026-09-10T21:13:43.398Z" },
 ]
 
 [[package]]

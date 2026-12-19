@@ -285,11 +285,12 @@ def gaia_variability(source_ids: Sequence[int]) -> pd.DataFrame:
 
 
 def simbad_cone(
-    ra: float, dec: float, radius_arcsec: float
+    ra: float, dec: float, radius_arcsec: float, keys: Sequence[str] = ("tap_cfa", "tap_idia")
 ) -> tuple[pd.DataFrame, dict[str, str], str]:
     """Return the SIMBAD objects within a radius, the object-type paths and the mirror used.
 
-    The CfA mirror first, then IDIA; an EndpointError when neither answers.
+    The mirrors in the order of ``keys`` (``configs/endpoints.toml [simbad]``);
+    an EndpointError when none answers.
     """
     r = radius_arcsec / 3600.0
     cone = (
@@ -297,7 +298,7 @@ def simbad_cone(
         f"CIRCLE('ICRS', {ra:.7f}, {dec:.7f}, {r:.7f}))"
     )
     errors = []
-    for key in ("tap_cfa", "tap_idia"):
+    for key in keys:
         url = endpoint("simbad", key)
         try:
             objects = run_query(url, cone).to_pandas()
@@ -308,7 +309,7 @@ def simbad_cone(
         paths = {str(t).strip(): str(p) for t, p in zip(types["otype"], types["path"], strict=True)}
         return objects, paths, url
     reasons = "; ".join(errors)
-    raise EndpointError(endpoint("simbad", "tap_cfa"), None, reasons)
+    raise EndpointError(endpoint("simbad", keys[0]), None, reasons)
 
 
 def vsx_cone(

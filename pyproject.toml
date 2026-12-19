@@ -38,6 +38,7 @@ dependencies = [
     "scipy>=1.18",
     # batman 2.5.3 imports distutils at import time; setuptools provides it on Python 3.12 (ADR 0002).
     "setuptools>=84",
+    "tess-point==0.9.5.post1",
     "transitleastsquares>=2.0.4",
     "typer>=0.27",
     # radvel 1.6.7, required by juliet, imports curses at import time; Windows needs this (ADR 0002).
@@ -100,7 +101,7 @@ warn_unreachable = true
 # Libraries without type information. Listed explicitly; nothing is ignored globally.
 [[tool.mypy.overrides]]
 module = [
-    "astropy.*", "astroquery.*", "batman.*", "dynesty.*", "juliet.*", "leo_vetter.*", "lightkurve.*", "psutil.*", "pyarrow.*", "pyvo.*", "scipy.*", "threadpoolctl.*", "transitleastsquares.*", "wotan.*",
+    "astropy.*", "astroquery.*", "batman.*", "dynesty.*", "juliet.*", "leo_vetter.*", "lightkurve.*", "psutil.*", "pyarrow.*", "pyvo.*", "scipy.*", "tess_stars2px", "threadpoolctl.*", "transitleastsquares.*", "wotan.*",
 ]
 ignore_missing_imports = true
 

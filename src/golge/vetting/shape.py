@@ -68,6 +68,7 @@ class ShapeResult:
     ncall: int
     model_time: np.ndarray = field(repr=False)
     model_flux: np.ndarray = field(repr=False)
+    samples: dict[str, np.ndarray] = field(repr=False, default_factory=dict)
 
 
 def a_over_rstar(rho_solar: np.ndarray | float, period_days: np.ndarray | float) -> np.ndarray:
@@ -214,6 +215,7 @@ def fit(
         ncall=int(sampler.ncall),
         model_time=fine,
         model_flux=np.ones_like(fine) if curve is None else curve,
+        samples=col,
     )
 
 

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Pack the small files of campaigns 4 to 6, the second look of every campaign,
-# the vetting of triage survivors and the files of the platform-equivalence
-# check that the development machine does not have, into one archive in the
+# the vetting and follow-up of triage survivors and the files of the
+# platform-equivalence check that the development machine does not have,
+# into one archive in the
 # home directory, for one download. Reads only; changes nothing in the data
 # directory. A file that does not exist is left out and named.
 #
@@ -35,6 +36,11 @@ cd "$data" || exit 1
         find "$star" -path "$star/lightcurves" -prune -o -type f -print
     done
     find runs -maxdepth 1 -name 'p3_vetting.log' 2> /dev/null
+    # The follow-up of a vetted event (pages, tables, figures, archive replies; not the light curves).
+    find previews -maxdepth 2 -path 'previews/followup@*/*' -type d -prune 2> /dev/null | while read -r star; do
+        find "$star" -path "$star/lightcurves" -prune -o -type f -print
+    done
+    find runs -maxdepth 1 -name 'p3_followup.log' 2> /dev/null
     # What each fetch step spent on downloads and on writing tables.
     find campaigns -maxdepth 2 -path 'campaigns/campaign-*/fetch_log.parquet' 2> /dev/null
     # The first platform comparison: its report and two tables of each star.

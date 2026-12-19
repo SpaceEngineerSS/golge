@@ -7,6 +7,11 @@ doc = "https://exofop.ipac.caltech.edu/tess/view_toi.php"
 checked = "2026-11-02"
 toi_csv = "https://exofop.ipac.caltech.edu/tess/download_toi.php?sort=toi&output=csv"
 ctoi_csv = "https://exofop.ipac.caltech.edu/tess/download_ctoi.php?sort=ctoi&output=csv"
+# The planet-parameter bulk-upload template whose columns the follow-up's
+# draft row uses ([followup] ctoi_columns), from the guidelines for
+# community candidates (candidate_help.php), read 2026-12-19. Nothing is
+# uploaded by code (CONVENTIONS).
+params_planet_template = "https://exofop.ipac.caltech.edu/tess/templates/params_planet_YYYYMMDD_001.txt"
 
 [nasa_exoplanet_archive]
 doc = "https://exoplanetarchive.ipac.caltech.edu/docs/TAP/usingTAP.html"
@@ -23,6 +28,10 @@ doc = "https://cds.unistra.fr/"
 checked = "2026-12-19"
 tap_cfa = "https://simbad.cfa.harvard.edu/simbad/sim-tap/"
 tap_idia = "https://simbad.idia.ac.za/simbad/sim-tap/"
+# CDS's own SIMBAD TAP service (the SIMBAD home of https://cds.unistra.fr/);
+# it answered 404 on 2026-12-19, during CDS's security incident. Tried first
+# by the follow-up (docs/reports/p3-vetting.md, D6), then the mirrors.
+tap_cds = "https://simbad.cds.unistra.fr/simbad/sim-tap/"
 
 [gaia_esa]
 doc = "https://www.cosmos.esa.int/web/gaia-users/archive/programmatic-access"
@@ -128,3 +137,38 @@ checked = "2026-12-02"
 page = "https://tess.mit.edu/public/target_lists/target_lists.html"
 two_min_name = '2m/all_targets_S(?P<sector>\d{3})_v\d+\.csv$'
 twenty_s_name = '20s/all_targets_20s_S(?P<sector>\d{3})_v\d+\.csv$'
+
+# Follow-up of a vetted single event (docs/reports/p3-vetting.md, Part D;
+# docs/decisions/0007-followup-sources.md). Read on 2026-12-19.
+[superwasp]
+doc = "https://wasp.cerit-sc.cz/form"
+checked = "2026-12-19"
+# The public SuperWASP DR1 archive (Butters et al. 2010) at CERIT: the form's
+# action "search" (ra, dec, radius, radiusUnit, limit, ptsmin) lists objects,
+# each with a "csv?object=<name>" link (HJD, camera, magnitude, magnitude
+# error; no flags) and a "download?object=<name>" link to the DR1 FITS light
+# curve (TMID, FLUX2, TAMFLUX2, IMAGEID, FLAG; help/zip), which the follow-up
+# reads.
+archive = "https://wasp.cerit-sc.cz/"
+
+[ztf_lightcurves]
+doc = "https://irsa.ipac.caltech.edu/docs/program_interface/ztf_lightcurve_api.html"
+checked = "2026-12-19"
+# IRSA's ZTF light-curve API: POS=CIRCLE ra dec radius, FORMAT=csv. It did
+# not answer within 150 s on 2026-12-19.
+api = "https://irsa.ipac.caltech.edu/cgi-bin/ZTF/nph_light_curves"
+
+[asassn_v3]
+doc = "https://asassn-v3.ifa.hawaii.edu/docs/api.html"
+checked = "2026-12-19"
+# ASAS-SN Sky Patrol V3 HTTP API, anonymous: stars/cone (ra, dec, r in
+# arcsec), stars/{id}/lc?format=csv (bjd is BJD_TDB), stars/{id}/gaia/photometry
+# (Gaia DR4 epoch photometry). Sky Patrol V2 was retired on 2026-12-01.
+api = "https://asassn-v3.ifa.hawaii.edu/v3/"
+
+[tess_prf]
+doc = "https://archive.stsci.edu/missions/tess/models/prf_fitsfiles/start_s0004/00README.txt"
+checked = "2026-12-19"
+# SPOC PRF models valid from Sector 4 on: one directory per camera and CCD
+# (cam<c>_ccd<d>/), 25 FITS images each.
+start_s0004 = "https://archive.stsci.edu/missions/tess/models/prf_fitsfiles/start_s0004/"

@@ -1039,6 +1039,27 @@ wasp_match_arcsec = 10.0
 # MNRAS 373, 231; Crossref 10.1111/j.1365-2966.2006.11012.x) from bins of
 # T14, never below 1.
 archive_min_points = 3
+# F3 points (D9, added after the trial run and before the record run). The
+# documented cuts first:
+# - ZTF: catflags 0 and chi at most ztf_chi_max (Explanatory Supplement v5.0,
+#   section 13.6, notes 5 and 10). A light curve whose median magnitude is
+#   brighter than ztf_saturation_mag is dropped whole: "The saturation limits
+#   lie within ~ 12.5 to 13.2 mag for all filters" (section 13.4, note 1), and
+#   a saturated core flattens a dip.
+# - SuperWASP DR1 FITS: FLAG wasp_tamuz_flag, the TAMUZ-corrected flux
+#   (Butters et al. 2010, section 4.1). DR1 documents no saturation limit.
+# - ASAS-SN: quality 0, detected 1 and a finite limit (Sky Patrol V3 docs,
+#   flags.html and data-stars.html).
+# Then one outlier rule for every archive: within each light-curve group, a
+# point is removed when it lies further from the median than d0 plus
+# archive_outlier_sigma times the group's robust scatter, so no point is
+# removed for being as deep as the event. A period counts as excluded (or an
+# event as found) only when the fold without the removed points and the fold
+# with them both say so.
+ztf_chi_max = 4.0
+ztf_saturation_mag = 13.2
+wasp_tamuz_flag = 32
+archive_outlier_sigma = 5.0
 # F4. PRF fit on the cutout of the event's sector: every Gaia DR3 source on
 # the cutout (plus prf_margin_px) no fainter than the target by more than
 # prf_delta_g, a constant background, and one common shift of all positions
@@ -1059,3 +1080,13 @@ prf_sigma = 3.0
 # star_match_arcsec of its Gaia DR3 position (the two stars are 14 arcsec
 # apart).
 star_match_arcsec = 3.0
+# F6. The columns of ExoFOP's planet-parameter bulk-upload template
+# (configs/endpoints.toml [exofop]; header line read 2026-12-19), in order.
+ctoi_columns = [
+    "target", "flag", "disp", "discovery", "candname", "period", "period_unc", "epoch",
+    "epoch_unc", "depth", "depth_unc", "duration", "duration_unc", "inc", "inc_unc", "imp",
+    "imp_unc", "r_planet", "r_planet_err", "ar_star", "ar_star_err", "radius", "radius_unc",
+    "mass", "mass_unc", "temp", "temp_unc", "insol", "insol_unc", "dens", "dens_unc", "sma",
+    "sma_unc", "ecc", "ecc_unc", "arg_peri", "arg_peri_err", "time_peri", "time_peri_unc",
+    "vsa", "vsa_unc", "tag", "group", "prop_period", "paper", "notes",
+]
