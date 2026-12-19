@@ -10,7 +10,7 @@ Searches TESS full-frame-image light curves of faint, never-targeted stars for l
 
 ## The question
 
-A planet on an orbit of months to years transits once per TESS sector at most, often once in the whole mission. Searches built for periodic signals miss these events, and most published single-transit searches use the stars TESS observed at 2-minute cadence. GÖLGE asks what long-period transits remain in the full-frame images of stars that were **never** given a 2-minute or 20-second slot (10 ≤ Tmag ≤ 16), with baselines of several years, and how many it could have found if they were there.
+A planet on an orbit of months to years transits once per TESS sector at most, often once in the whole mission. Searches built for periodic signals miss these events, and most published single-transit searches use the stars TESS observed at 2-minute cadence. GÖLGE asks what long-period transits remain in the full-frame images of stars that were **never** given a 2-minute or 20-second slot (10 ≤ Tmag ≤ 13.5), with baselines of several years, and how many it could have found if they were there.
 
 It searches campaigns of about 2,000 such stars per sky field, keeps every threshold in `configs/` with its source, measures its own completeness by injecting synthetic transits, and pre-registers every rule before the data it judges are read.
 
@@ -18,7 +18,7 @@ It searches campaigns of about 2,000 such stars per sky field, keeps every thres
 
 ```mermaid
 flowchart TD
-    A["Select<br/>FFI-only stars, 10 ≤ Tmag ≤ 16,<br/>multi-year baseline (TIC, MAST)"] --> B["Fetch<br/>QLP and TESS-SPOC<br/>light curves (MAST HLSPs)"]
+    A["Select<br/>FFI-only stars, 10 ≤ Tmag ≤ 13.5,<br/>multi-year baseline (TIC, MAST)"] --> B["Fetch<br/>QLP and TESS-SPOC<br/>light curves (MAST HLSPs)"]
     B --> C["Cotrend and detrend<br/>SysRem bases per CCD-sector (QLP),<br/>biweight window"]
     C --> D["Search<br/>single events, duo pairs,<br/>periodic signals"]
     D --> E["Promote<br/>false-alarm rate from<br/>null realisations"]

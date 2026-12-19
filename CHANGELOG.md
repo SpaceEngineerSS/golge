@@ -10,7 +10,7 @@ The first public release: the code and records of the exploratory survey of TESS
 
 ### Added
 
-- Star selection: FFI-only stars with 10 ≤ Tmag ≤ 16 and a multi-year baseline, per sky field (`golge select`, `explore-select`).
+- Star selection: FFI-only stars with 10 ≤ Tmag ≤ 13.5 (campaigns; the general selection allows 10 to 16) and a multi-year baseline, per sky field (`golge select`, `explore-select`).
 - Light-curve fetch and normalisation of QLP and TESS-SPOC high-level science products, with an indexed fast path and a capped raw-file cache (ADR 0006).
 - Cotrending of QLP light curves with SysRem bases per CCD-sector, adopted after the confirmatory test of ADR 0005, and biweight detrending.
 - The search for single events, duo pairs and periodic signals, with promotion by false-alarm rates from null realisations.

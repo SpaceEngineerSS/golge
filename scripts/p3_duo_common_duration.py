@@ -47,6 +47,7 @@ import argparse
 import ctypes
 import json
 import os
+import sys
 from multiprocessing import Pool
 from pathlib import Path
 from typing import Any
@@ -66,7 +67,7 @@ def _idle() -> None:
     os.environ.update(
         dict.fromkeys(("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), "1")
     )
-    if os.name == "nt":
+    if sys.platform == "win32":
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
 
 
