@@ -425,16 +425,48 @@ def followup(t: Table) -> None:
     )
     f1 = f["F1"]
     t.add("candSectors", int(f1["sectors_with_data"]), at(src, "F1.sectors_with_data"))
-    t.add(
-        "candCoveredDays",
-        f1["covered_days"],
-        at(src, "F1.covered_days"),
-        fmt(f1["covered_days"], 1),
-    )
+    days, files = covered_union(f)
+    t.add("candCoveredDays", days, files, fmt(days, 1))
     t.add("candFutureSectors", len(f1["future_sectors"]), at(src, "F1.future_sectors"))
     followup_periods(t, f, src)
     followup_prf(t, f, src)
     followup_arrays(t, f, src)
+
+
+DAYS_TOLERANCE = 1e-6
+
+
+def covered_union(f: dict[str, Any]) -> tuple[float, str]:
+    """Return the days the candidate's light curves cover, each day counted once.
+
+    The follow-up run's F1.covered_days summed the covered days of every light
+    curve, so a day covered by TESS-SPOC and by QLP of one sector counted
+    twice (fixed in scripts/p3_followup.py for later runs). The scan is
+    repeated here on the run's saved points, with its own t14 and depth; each
+    light curve's covered days must equal those of its coverage.csv.
+    """
+    from golge.config import load_config  # noqa: PLC0415
+    from golge.followup import coverage  # noqa: PLC0415
+    from golge.vetting.aliases import Series  # noqa: PLC0415
+
+    cfg = load_config("exploratory")["followup"]
+    points_src = paperlib.followup_file(f"lightcurves/tic{paperlib.CANDIDATE_TIC}_points.parquet")
+    table_src = paperlib.followup_file("coverage.csv")
+    points = pd.read_parquet(points_src.path)
+    table = pd.read_csv(table_src.path)
+    t14, depth = float(f["tce"]["duration_days"]), float(f["event"]["depth"][0])
+    step = float(cfg["scan_step_t14"]) * t14
+    spans: list[tuple[float, float]] = []
+    for (sector, product), lc in points.groupby(["sector", "source_product"]):
+        found = coverage.scan(Series.of(lc), t14, float(cfg["scan_step_t14"]))
+        part = coverage.intervals(found.centre[coverage.covered(found, depth, cfg)], 0.5 * step)
+        row = table[(table["sector"] == int(str(sector))) & (table["product"] == str(product))]
+        days = sum(b - a for a, b in part)
+        if len(row) != 1 or abs(float(row["covered_days"].iloc[0]) - days) > DAYS_TOLERANCE:
+            msg = f"the scan of S{sector} {product} does not give the covered days of coverage.csv"
+            raise SystemExit(msg)
+        spans += part
+    return coverage.union_days(spans), f"{points_src}; {table_src}#covered_days (union)"
 
 
 def followup_periods(t: Table, f: dict[str, Any], src: Source) -> None:
@@ -640,9 +672,222 @@ def rate(t: Table) -> None:
     t.add("limitUpperOne", limit.upper_one, src, fmt(limit.upper_one, 2))
     t.add("limitRateZero", limit.rate_zero, src, pct(limit.rate_zero, 1))
     t.add("limitRateOne", limit.rate_one, src, pct(limit.rate_one, 1))
+    t.add("limitUpperTwo", limit.upper_two, src, fmt(limit.upper_two, 2))
+    t.add("limitRateTwo", limit.rate_two, src, pct(limit.rate_two, 1))
     t.add("limitPmin", limit.period_min, src, fmt(limit.period_min, 0))
     t.add("limitPmax", limit.period_max, src, fmt(limit.period_max, 0))
     t.add("limitConfidence", limit.confidence, src, pct(limit.confidence, 0))
+    t.add("limitPlanetShare", limit.mean_planet_share, src, pct(limit.mean_planet_share, 0))
+    t.add("limitThreeOrMore", limit.mean_three_or_more, src, pct(limit.mean_three_or_more, 0))
+    t.add("limitTriageShare", limit.triage_share, src, pct(limit.triage_share, 1))
+    t.add("limitSinglesRegenerated", limit.singles_regenerated, src)
+    old = limit.legacy
+    t.add("limitNeffOld", old.n_eff, src + " (first method)", fmt(old.n_eff, 0))
+    t.add("limitRateZeroOld", old.rate_zero, src + " (first method)", pct(old.rate_zero, 1))
+    t.add("limitRateOneOld", old.rate_one, src + " (first method)", pct(old.rate_one, 1))
+    t.add("limitCoveredOld", old.mean_covered, src + " (first method)", pct(old.mean_covered, 0))
+    t.add(
+        "limitEfficiencyOld",
+        old.mean_efficiency,
+        src + " (first method)",
+        pct(old.mean_efficiency, 0),
+    )
+
+
+def injection_artefact(t: Table) -> None:
+    """Add the injected single events recovered only through a duo TCE of two injected events.
+
+    The injection campaign put up to ten single events on a star in one
+    search. Two of them could be found together as one duo TCE, and the
+    campaign's completeness counted the single as recovered; a real lone
+    transit cannot be found that way. Only injections with a covered epoch
+    count, as in Figure 3.
+    """
+    src = rate_limit.INJECTION
+    inj = pd.read_parquet(src.path)
+    singles = inj[(inj["mode"] == "single") & (inj["n_covered"] > 0)]
+    old = singles["recovered"].astype(bool)
+    new = singles["recovered_as"].astype(str).str.contains("single")
+    label = f"{src}#mode=single, n_covered>0"
+    t.add("injSinglesCovered", len(singles), label)
+    t.add("injSinglesRecoveredOld", int(old.sum()), label + "; recovered")
+    t.add("injSinglesRecoveredNew", int(new.sum()), label + "; recovered_as contains single")
+    t.add("injSinglesOnlyDuo", int((old & ~new).sum()), label + "; recovered, no single TCE")
+    t.add("injSinglesShareOld", float(old.mean()), label, pct(float(old.mean()), 1))
+    t.add("injSinglesShareNew", float(new.mean()), label, pct(float(new.mean()), 1))
+
+
+ECC_EXAMPLE = 0.3
+ODD_RADIUS_TIC = 63015614
+
+
+def candidate_extra(t: Table) -> None:
+    """Add the Gaia DR3 astrometry and radial velocities of TIC 28245562 and the PRF chi-squares.
+
+    From ``paper/cand_extra.json`` (paper/scripts/cand_extra.py), with the
+    star's TIC parameters from its campaign's tic_params.parquet.
+    """
+    src = Source("repo", "paper/cand_extra.json")
+    x = read_json(src)
+    target = x["gaia_dr3"]["sources"][
+        str(read_json(paperlib.followup_file("followup.json"))["gaia_dr3_target"])
+    ]
+    g = "gaia_dr3.sources.<target>."
+    for name, key, digits in (
+        ("candRuwe", "ruwe", 2),
+        ("candAen", "astrometric_excess_noise", 3),
+        ("candAenSig", "astrometric_excess_noise_sig", 1),
+        ("candIpdMulti", "ipd_frac_multi_peak", 0),
+        ("candNonSingle", "non_single_star", 0),
+        ("candRvTransits", "rv_nb_transits", 0),
+        ("candRvGof", "rv_renormalised_gof", 1),
+        ("candRvAmp", "rv_amplitude_robust", 1),
+        ("candRvError", "radial_velocity_error", 1),
+        ("candGaiaTeff", "teff_gspphot", 0),
+        ("candGaiaLogg", "logg_gspphot", 2),
+    ):
+        t.add(name, float(target[key]), at(src, g + key), fmt(float(target[key]), digits))
+    p_value = float(target["rv_chisq_pvalue"])
+    mantissa, exponent = f"{p_value:.0e}".split("e")
+    t.add(
+        "candRvPvalue",
+        p_value,
+        at(src, g + "rv_chisq_pvalue"),
+        f"{mantissa}\\times10^{{{int(exponent)}}}",
+    )
+    distance = 1000.0 / float(target["parallax"])
+    t.add("candDistance", distance, at(src, g + "parallax"), fmt(distance, 0))
+    nss = sum(len(v) for v in x["gaia_dr3"]["nss_entries"].values())
+    t.add("candNssEntries", nss, at(src, "gaia_dr3.nss_entries"))
+    if not x["rv_variable_katz2023"]:
+        msg = "cand_extra.json: the radial velocity is not variable by the Katz et al. criterion"
+        raise SystemExit(msg)
+    comp = x["companion"]
+    t.add("candKmin", comp["k_min_kms"], at(src, "companion.k_min_kms"), fmt(comp["k_min_kms"], 0))
+    words = {"30": "Thirty", "100": "Hundred", "300": "ThreeHundred", "1000": "Thousand"}
+    for period, mass in comp["mass_msun_at_period_days"].items():
+        t.add(
+            f"candCompMass{words[period]}",
+            mass,
+            at(src, f"companion.mass_msun_at_period_days.{period}"),
+            fmt(mass, 2),
+        )
+    prf_ = x["prf"]
+    for name, key, digits in (
+        ("candChiTarget", "chi2_target_only", 0),
+        ("candChiNeighbour", "chi2_neighbour_only", 0),
+        ("candDeltaChi", "delta_chi2_neighbour_minus_target", 0),
+        ("candChiPixels", "pixels", 0),
+        ("candNegativeStars", "stars_with_negative_flux", 0),
+    ):
+        t.add(name, prf_[key], at(src, f"prf.{key}"), fmt(float(prf_[key]), digits))
+    # An eccentric orbit changes the duration by (1 + e sin w) / sqrt(1 - e^2)
+    # (Kipping 2010) and the period implied by a duration and a density by the
+    # cube of that factor; the range for e = ECC_EXAMPLE over all w.
+    low = ((1 - ECC_EXAMPLE) / np.sqrt(1 - ECC_EXAMPLE**2)) ** 3
+    high = ((1 + ECC_EXAMPLE) / np.sqrt(1 - ECC_EXAMPLE**2)) ** 3
+    t.add(
+        "candEccExample",
+        ECC_EXAMPLE,
+        "paper/scripts/numbers_table.py#ECC_EXAMPLE",
+        fmt(ECC_EXAMPLE, 1),
+    )
+    t.add("candEccPeriodLow", low, "Kipping (2010): ((1 - e) / sqrt(1 - e^2))^3", fmt(low, 1))
+    t.add("candEccPeriodHigh", high, "Kipping (2010): ((1 + e) / sqrt(1 - e^2))^3", fmt(high, 1))
+    fu = paperlib.followup_file("followup.json")
+    star = read_json(fu)["fit"]["star"]
+    for name, key, digits in (
+        ("candLdUOne", "u1", 2),
+        ("candLdUTwo", "u2", 2),
+        ("candLdSigma", "ld_sigma", 2),
+        ("candRhoStarErr", "rho_error_solar", 2),
+    ):
+        t.add(name, float(star[key]), at(fu, f"fit.star.{key}"), fmt(float(star[key]), digits))
+    tic = paperlib.campaign_file(18, "tic_params.parquet")
+    params = pd.read_parquet(tic.path)
+    row = params[params["ID"].astype("int64") == paperlib.CANDIDATE_TIC].iloc[0]
+    t.add(
+        "candNegativeStarsWord",
+        int(prf_["stars_with_negative_flux"]),
+        at(src, "prf.stars_with_negative_flux"),
+        WORDS[int(prf_["stars_with_negative_flux"])],
+    )
+    # The semi-amplitude a Jupiter-mass companion would cause on the fit's median period.
+    period = float(read_json(fu)["fit"]["percentiles"]["period"][1]) * 86400.0
+    m_star, m_jup = float(row["mass"]) * 1.98847e30, 1.89813e27
+    k_jup = (2 * np.pi * 6.674e-11 / period) ** (1 / 3) * m_jup / (m_star + m_jup) ** (2 / 3) / 1e3
+    t.add("candKJupiter", k_jup, f"{fu}#fit.percentiles.period[1]; {tic}#mass", fmt(k_jup, 2))
+    for name, key, digits in (
+        ("candTeff", "Teff", 0),
+        ("candLogg", "logg", 2),
+        ("candMass", "mass", 2),
+    ):
+        t.add(name, float(row[key]), f"{tic}#{key}", fmt(float(row[key]), digits))
+
+
+def eb_late_background(t: Table) -> None:
+    """Add the background and both products' depths in the event windows of the late EB stars.
+
+    For each star of the side report of campaigns 17 to 20 that no catalogue
+    knows, its strongest event: the median background of the TESS-SPOC
+    cadences within half a duration of the mid-time against that of the
+    cadences one to three durations away (in units of the latter's standard
+    deviation), and the depth in TESS-SPOC and in QLP the same way.
+    """
+    changes, depths, differences, files = [], [], [], []
+    for n in range(17, 21):
+        eb = paperlib.preview_file(n, "eb_candidates/eb_candidates.csv")
+        if eb is None:
+            continue
+        files.append(str(eb))
+        table = pd.read_csv(eb.path)
+        table = table[~table["known"].astype(bool)]
+        for tic in sorted(int(x) for x in table["tic_id"].unique()):
+            group = table[table["tic_id"] == tic]
+            event = group.sort_values("snr", ascending=False).iloc[0]
+            points = pd.read_parquet(
+                paperlib.campaign_file(n, f"lightcurves/tic{tic}_points.parquet").path
+            )
+            t0, d = float(event["t0_btjd"]), float(event["duration_days"])
+            near = np.abs(points["time_btjd"].to_numpy(dtype=float) - t0)
+            sector = int(points["sector"].to_numpy()[int(np.argmin(near))])
+            depth = {}
+            for product in ("TESS-SPOC", "QLP"):
+                q = points[
+                    (points["sector"] == sector)
+                    & (points["source_product"] == product)
+                    & (points["quality"] == 0)
+                ]
+                gap = (q["time_btjd"] - t0).abs()
+                inside, outside = gap < 0.5 * d, (gap > d) & (gap < 3 * d)
+                depth[product] = q["flux_norm"][outside].median() - q["flux_norm"][inside].median()
+                if product == "TESS-SPOC":
+                    spread = q["background"][outside].std()
+                    changes.append(
+                        abs(q["background"][inside].median() - q["background"][outside].median())
+                        / spread
+                    )
+            depths.append(depth["TESS-SPOC"])
+            differences.append(abs(depth["TESS-SPOC"] - depth["QLP"]))
+    label = "; ".join(files) + "; campaigns/campaign-N/lightcurves/tic<ID>_points.parquet"
+    t.add("ebLateBgMax", max(changes), label, fmt(max(changes), 1))
+    t.add("ebLateDepthMin", min(depths), label, fmt(1000 * min(depths), 0))
+    t.add("ebLateDepthMax", max(depths), label, fmt(1000 * max(depths), 0))
+    t.add("ebLateDepthDiffMax", max(differences), label, fmt(1000 * max(differences), 0))
+
+
+def campaign_pairs(t: Table) -> None:
+    """Add why campaign 4 has far more promoted TCEs than campaign 14: duos of a few stars."""
+    for n, tag in ((4, "Four"), (14, "Fourteen")):
+        src = paperlib.preview_file(n, "promoted_tces.csv")
+        if src is None:
+            msg = f"campaign {n}: no promoted_tces.csv"
+            raise SystemExit(msg)
+        tces = pd.read_csv(src.path, usecols=["tic_id", "kind"])
+        per_star = tces["tic_id"].value_counts()
+        t.add(f"campaign{tag}Duos", int((tces["kind"] == "duo").sum()), f"{src}#kind")
+        t.add(f"campaign{tag}TceStars", len(per_star), f"{src}#tic_id")
+        t.add(f"campaign{tag}TopFour", int(per_star.head(4).sum()), f"{src}#tic_id")
 
 
 def preregistrations(t: Table) -> None:
@@ -826,6 +1071,12 @@ def other_dip(t: Table) -> None:
 CONFIG_VALUES: tuple[tuple[str, str, str, int], ...] = (
     ("BaselineDays", "selection", "baseline.min_days", 2),
     ("MinGalLat", "exploratory", "field_rule.min_abs_gal_lat_deg", 0),
+    ("MaxQlpSectors", "exploratory", "field_rule.max_qlp_sectors", 0),
+    ("PmaxWindow", "detrend", "window.p_max_days", 0),
+    ("VetPmin", "exploratory", "vetting.period_min_days", 0),
+    ("AliasMin", "exploratory", "vetting.alias_min_days", 0),
+    ("VetPmax", "exploratory", "vetting.period_max_days", 0),
+    ("RpRsMax", "detrend", "window.rp_rs_max", 1),
     ("BasisMin", "cotrend", "confirm.basis_min", 0),
     ("BasisCap", "cotrend", "confirm.basis_cap", 0),
     ("SysremK", "cotrend", "confirm.k", 0),
@@ -852,6 +1103,7 @@ CONFIG_VALUES: tuple[tuple[str, str, str, int], ...] = (
     ("MaxDistinct", "exploratory", "triage.repeating.max_distinct_events", 0),
     ("BadFluxPct", "exploratory", "triage.bad_flux.max_fraction", -100),
     ("EdgeDays", "exploratory", "triage.edge.edge_days", 2),
+    ("GapDays", "exploratory", "triage.edge.gap_days", 1),
     ("SameTimeStars", "exploratory", "triage.same_time.min_other_stars", 0),
     ("SameTimeDays", "exploratory", "triage.same_time.tolerance_days", 2),
     ("SameTimeRatio", "exploratory", "triage.same_time.min_ratio", 1),
@@ -969,6 +1221,456 @@ SURVIVORS_HEADER = (
 )
 
 
+def survey_verdict(campaign: int, tic: int, not_run: dict[int, str]) -> str:
+    """Return the verdict of a survivor star vetted after the review, with its deciding tests.
+
+    A star whose vetting could not run is listed in ``paper/vetting_not_run.csv``
+    with the reason; a star in neither stops the table.
+    """
+    if tic in not_run:
+        return f"not vetted: {not_run[tic]}"
+    src = paperlib.survey_vetting_file(campaign, tic, "vetting.json")
+    if not src.exists():
+        msg = f"TIC {tic}: no vetting.json in {src} and not in paper/vetting_not_run.csv"
+        raise ValueError(msg)
+    v = paperlib.survey_vetting(campaign, tic)
+    tests = ", ".join(str(x) for x in v["deciding_tests"])
+    if v["verdict"] == "not a candidate":
+        return f"not a candidate ({tests} fail{'s' if len(v['deciding_tests']) == 1 else ''})"
+    if v["verdict"] == "TCE, vetting inconclusive":
+        return f"vetting inconclusive ({tests} open)"
+    return str(v["verdict"])
+
+
+def survey_vetting_counts(t: Table) -> None:
+    """Add how the survivor stars vetted after the review came out, by verdict."""
+    not_run_src = Source("repo", "paper/vetting_not_run.csv")
+    with not_run_src.path.open(encoding="utf-8", newline="") as fh:
+        not_run = {int(r["tic_id"]) for r in csv.DictReader(fh)}
+    stars: set[tuple[int, int]] = set()
+    for n in SEARCHED_CAMPAIGNS:
+        src = paperlib.preview_file(n, "triage/triage.json")
+        if src is None:
+            continue
+        stars |= {(n, int(r["tic_id"])) for r in read_json(src)["survivors_shown"]}
+    later = sorted((n, tic) for n, tic in stars if tic not in paperlib.VETTED_TICS)
+    counts = {"not a candidate": 0, "TCE, vetting inconclusive": 0, "candidate": 0, "not run": 0}
+    for n, tic in later:
+        if tic in not_run:
+            counts["not run"] += 1
+            continue
+        counts[str(paperlib.survey_vetting(n, tic)["verdict"])] += 1
+    label = (
+        f"previews/{paperlib.SURVEY_VETTING_RUN}/<TIC>/vetting.json and t6_rerun.json;"
+        f" {not_run_src}"
+    )
+    t.add("vetLaterStars", len(later), label)
+    t.add("vetSurvivorStars", len(stars), label)
+    t.add("vetLaterNotCandidate", counts["not a candidate"], label)
+    t.add("vetLaterInconclusive", counts["TCE, vetting inconclusive"], label)
+    t.add("vetLaterCandidate", counts["candidate"], label)
+    t.add("vetLaterNotRun", counts["not run"], label)
+
+
+INCONCLUSIVE_HEADER = (
+    "% Generated by paper/scripts/numbers_table.py from paper/inconclusive_extra.json; do not edit."
+)
+
+
+# Stars of Table tab:inconclusive the text names, by a tag (macro names have no digits).
+NOTED_STARS = {
+    348765779: "Vsx",
+    198152175: "Ztf",
+    361980695: "Orbit",
+    367518654: "Double",
+    207363651: "RuweA",
+    386838610: "RuweB",
+}
+
+
+def notes(t: Table, src: Source, data: dict[str, Any]) -> None:
+    """Add the TIC, RUWE and excess-noise significance of the stars the text names."""
+    stars = {s["tic_id"]: s for s in data["stars"]}
+    for tic, tag in NOTED_STARS.items():
+        star = stars[tic]
+        g = star["gaia_dr3"]
+        key = f"{src}#{tic}.gaia_dr3"
+        t.add(f"note{tag}Tic", tic, f"{src}#{tic}", str(tic))
+        t.add(f"note{tag}Ruwe", float(g["ruwe"]), key, fmt(float(g["ruwe"]), 1))
+        t.add(
+            f"note{tag}AenSig",
+            float(g["astrometric_excess_noise_sig"]),
+            key,
+            fmt(float(g["astrometric_excess_noise_sig"]), 0),
+        )
+        t.add(
+            f"note{tag}Ipd",
+            float(g["ipd_frac_multi_peak"]),
+            key,
+            fmt(float(g["ipd_frac_multi_peak"]), 0),
+        )
+    orbit = stars[361980695]["nss_two_body_orbits"][0]
+    label = f"{src}#361980695.nss_two_body_orbits[0]"
+    t.add("noteOrbitPeriod", orbit["period"], label, fmt(orbit["period"], 0))
+    t.add("noteOrbitPeriodErr", orbit["period_error"], label, fmt(orbit["period_error"], 0))
+    t.add("noteOrbitType", orbit["nss_solution_type"], label, str(orbit["nss_solution_type"]))
+    g = stars[386838610]["gaia_dr3"]
+    mant, expo = f"{float(g['rv_chisq_pvalue']):.0e}".split("e")
+    t.add(
+        "noteRuweBRvPvalue",
+        float(g["rv_chisq_pvalue"]),
+        f"{src}#386838610.gaia_dr3",
+        f"{mant}\\times10^{{{int(expo)}}}",
+    )
+    t.add(
+        "noteRuweBRvGof",
+        float(g["rv_renormalised_gof"]),
+        f"{src}#386838610.gaia_dr3",
+        fmt(float(g["rv_renormalised_gof"]), 1),
+    )
+
+
+def inconclusive_table(t: Table) -> None:
+    """Write the checks added after the review for every star the rules keep open or as candidate.
+
+    From ``paper/inconclusive_extra.json`` (paper/scripts/inconclusive_extra.py):
+    one row per star, TIC 28245562 first. Not pre-registered tests; no verdict
+    depends on them. Adds the Gaia radii of TIC 63015614 and T3's radius with
+    them, for the text.
+    """
+    src = Source("repo", "paper/inconclusive_extra.json")
+    data = read_json(src)
+    body = [INCONCLUSIVE_HEADER]
+    for star in data["stars"]:
+        g, rv, cat = star["gaia_dr3"], star["rv"], star["catalogues"]
+        nss = sum(len(v) for v in star["nss_entries"].values())
+        if rv["variable_katz2023"] is None:
+            rv_cell = "no RV"
+        else:
+            p_value = float(g["rv_chisq_pvalue"])
+            mant, expo = f"{p_value:.0e}".split("e")
+            p_text = f"${mant}\\times10^{{{int(expo)}}}$" if p_value < 0.001 else fmt(p_value, 2)  # noqa: PLR2004 - print small p in powers of ten
+            if p_value == 0:
+                p_text = "0"  # the archive's value: below its floating-point floor
+            rv_cell = (
+                f"{int(g['rv_nb_transits'])}; {p_text}; {fmt(float(g['rv_renormalised_gof']), 1)}; "
+                + ("yes" if rv["variable_katz2023"] else "no")
+            )
+        listed = [*(f"VSX {x}" for x in cat["vsx"]), *(f"TESS EB {x}" for x in cat["tess_ebs"])]
+        tic = star["tic"]
+        params = "/".join(
+            (
+                fmt(float(tic["teff_k"]), 0),
+                fmt(float(tic["mass_msun"]), 2),
+                fmt(float(tic["radius_rsun"]), 2),
+            )
+        )
+        noise = fmt(float(g["astrometric_excess_noise"]), 3)
+        noise_sig = fmt(float(g["astrometric_excess_noise_sig"]), 1)
+        flags = f"{fmt(float(g['ipd_frac_multi_peak']), 0)}/{fmt(float(g['non_single_star']), 0)}"
+        verdict = {"candidate": "cand.", "TCE, vetting inconclusive": "open"}[star["verdict"]]
+        cells = [
+            str(star["campaign"]),
+            str(star["tic_id"]),
+            verdict,
+            params,
+            fmt(float(star["distance_pc_from_parallax"]), 0),
+            fmt(float(g["ruwe"]), 2),
+            f"{noise} ({noise_sig})",
+            f"{flags}/{nss}",
+            rv_cell,
+            "; ".join(listed).replace("_", "\\_") or "none",
+        ]
+        body.append(" & ".join(cells) + r" \\")
+    (paperlib.PAPER / "tab_inconclusive.tex").write_text(
+        "\n".join(body) + "\n", encoding="utf-8", newline="\n"
+    )
+    later = data["stars"][1:]
+    open_ = sum(s["verdict"] == "TCE, vetting inconclusive" for s in later)
+    t.add("inconclusiveStars", open_, f"{src}#stars: verdict inconclusive, without TIC 28245562")
+    t.add("inconclusiveRows", len(data["stars"]), f"{src}#stars")
+    t.add(
+        "inconclusiveRvVariable",
+        sum(bool(s["rv"]["variable_katz2023"]) for s in data["stars"]),
+        f"{src}#stars.rv.variable_katz2023",
+    )
+    t.add(
+        "catalogueArcsec",
+        data["stars"][0]["catalogues_within_arcsec"],
+        f"{src}#catalogues_within_arcsec",
+        fmt(data["stars"][0]["catalogues_within_arcsec"], 0),
+    )
+    notes(t, src, data)
+    odd = next(s for s in data["stars"] if s["tic_id"] == ODD_RADIUS_TIC)
+    radii = odd["gaia_radii"]
+    t.add(
+        "oddRadiusFlame",
+        radii["radius_flame"],
+        f"{src}#{ODD_RADIUS_TIC}.gaia_radii.radius_flame",
+        fmt(radii["radius_flame"], 2),
+    )
+    t.add(
+        "oddRadiusGspphot",
+        radii["radius_gspphot"],
+        f"{src}#{ODD_RADIUS_TIC}.gaia_radii.radius_gspphot",
+        fmt(radii["radius_gspphot"], 2),
+    )
+    event = odd["t3_radius_with_gaia_radius"][0]["radii"]
+    for key, tag in (("tic", "Tic"), ("radius_flame", "Flame"), ("radius_gspphot", "Gspphot")):
+        mid = event[key]["radius_rjup"][1]
+        floor = event[key]["radius_rjup_p2_5"]
+        label = f"{src}#{ODD_RADIUS_TIC}.t3_radius_with_gaia_radius[0].{key}"
+        t.add(f"oddTThree{tag}", mid, label, fmt(mid, 2))
+        t.add(f"oddTThree{tag}Floor", floor, label, fmt(floor, 2))
+    for key, tag, digits in (
+        ("teff_k", "Teff", 0),
+        ("mass_msun", "Mass", 2),
+        ("radius_rsun", "Radius", 2),
+    ):
+        t.add(
+            f"odd{tag}",
+            float(odd["tic"][key]),
+            f"{src}#{ODD_RADIUS_TIC}.tic.{key}",
+            fmt(float(odd["tic"][key]), digits),
+        )
+
+
+GAP_TIC = 284992028
+
+
+def gap_extra(t: Table) -> None:  # noqa: PLR0915 - one star's added checks, one macro each
+    """Add the checks added after the review on TIC 284992028 (paper/gap_extra.json).
+
+    The star the rules keep as a candidate after T6 was run again; its event
+    lies at a data gap. Also its row of paper/inconclusive_extra.json.
+    """
+    src = Source("repo", "paper/gap_extra.json")
+    d = read_json(src)
+    spoc, qlp = d["event_products"]
+    second = d["second_event"]
+    fit, dur = d["t3_fit"], d["durations"]
+    t.add("gapTic", d["tic_id"], f"{src}#tic_id", str(d["tic_id"]))
+    t.add("gapCampaign", d["campaign"], f"{src}#campaign")
+    t.add("gapSector", d["event"]["sector"], f"{src}#event.sector")
+    t.add("gapTime", d["event"]["t0_btjd"], f"{src}#event.t0_btjd", fmt(d["event"]["t0_btjd"], 2))
+    t.add("gapDepth", d["event"]["depth"], f"{src}#event.depth", fmt(1e3 * d["event"]["depth"], 1))
+    hours = 24.0 * d["event"]["duration_days"]
+    t.add("gapTceHours", hours, f"{src}#event.duration_days", fmt(hours, 2))
+    t.add(
+        "gapReading",
+        d["reading_before_vetting"],
+        f"{src}#reading_before_vetting",
+        str(d["reading_before_vetting"]),
+    )
+    gap = spoc["gaps"][-1]
+    t.add("gapGapDays", gap["days"], f"{src}#event_products[0].gaps", fmt(gap["days"], 2))
+    minutes = 60.0 * float(spoc["hours_after_gap_end"])
+    t.add(
+        "gapMinutesAfter", minutes, f"{src}#event_products[0].hours_after_gap_end", fmt(minutes, 0)
+    )
+    for tag, e in (("Spoc", spoc), ("Qlp", qlp)):
+        key = f"{src}#event_products.{e['product']}"
+        t.add(f"gapDetrended{tag}", e["depth_detrended"], key, fmt(1e3 * e["depth_detrended"], 1))
+        t.add(
+            f"gapDetrended{tag}Err",
+            e["depth_detrended_error"],
+            key,
+            fmt(1e3 * e["depth_detrended_error"], 1),
+        )
+        t.add(f"gapWindow{tag}", e["detrend_window_days"], key, fmt(e["detrend_window_days"], 2))
+    s2 = second["products"][0]
+    t.add(
+        "gapSecondTime", second["t0_btjd"], f"{src}#second_event.t0_btjd", fmt(second["t0_btjd"], 2)
+    )
+    t.add("gapSecondSector", second["sector"], f"{src}#second_event.sector")
+    t.add(
+        "gapSecondToEnd",
+        second["orbit_days_to_end"],
+        f"{src}#second_event.orbit_days_to_end",
+        fmt(second["orbit_days_to_end"], 2),
+    )
+    t.add(
+        "gapSecondRaw",
+        s2["depth_raw"],
+        f"{src}#second_event.products[0]",
+        fmt(1e3 * s2["depth_raw"], 1),
+    )
+    t.add(
+        "gapSecondDetrended",
+        s2["depth_detrended"],
+        f"{src}#second_event.products[0]",
+        fmt(1e3 * s2["depth_detrended"], 1),
+    )
+    t.add(
+        "gapSecondDetrendedErr",
+        s2["depth_detrended_error"],
+        f"{src}#second_event.products[0]",
+        fmt(1e3 * s2["depth_detrended_error"], 1),
+    )
+    t.add(
+        "gapFitWindow", fit["window_days"], f"{src}#t3_fit.window_days", fmt(fit["window_days"], 2)
+    )
+    t.add(
+        "gapFitFirst",
+        fit["first_fitted_cadence_days_from_t0"],
+        f"{src}#t3_fit",
+        fmt(fit["first_fitted_cadence_days_from_t0"], 3),
+    )
+    for i, tag in enumerate(("Low", "", "High")):
+        t.add(
+            f"gapFitTFourteen{tag}",
+            fit["t14_days"][i],
+            f"{src}#t3_fit.t14_days",
+            fmt(fit["t14_days"][i], 2),
+        )
+        t.add(
+            f"gapFitRadius{tag}",
+            fit["radius_rjup"][i],
+            f"{src}#t3_fit.radius_rjup",
+            fmt(fit["radius_rjup"][i], 2),
+        )
+    t.add(
+        "gapFitFloor",
+        fit["radius_rjup_p2_5"],
+        f"{src}#t3_fit.radius_rjup_p2_5",
+        fmt(fit["radius_rjup_p2_5"], 2),
+    )
+    t1 = d["t1"]
+    t.add("gapTOneOffset", t1["offset_arcsec"], f"{src}#t1", fmt(t1["offset_arcsec"], 1))
+    t.add("gapTOneSigma", t1["offset_sigma"], f"{src}#t1", fmt(t1["offset_sigma"], 1))
+    t.add("gapTOneIn", t1["n_in"], f"{src}#t1")
+    t.add("gapTOneOut", t1["n_out"], f"{src}#t1")
+    central = dur["central_t14_days_at_rho_minus2sigma_rho_plus2sigma"]
+    mid = central[f"{dur['rho_solar']:.4f}"]
+    periods = dur["periods_days"]
+    for period, tag in ((1.0, "One"), (100.0, "Hundred"), (3000.0, "Long")):
+        value = 24.0 * mid[periods.index(period)]
+        t.add(f"gapCentral{tag}", value, f"{src}#durations", fmt(value, 0 if value > 10 else 1))  # noqa: PLR2004 - hours to the nearest hour above ten
+    t.add("gapCentralPmax", periods[-1], f"{src}#durations.periods_days", fmt(periods[-1], 0))
+    t.add(
+        "gapBMin",
+        min(dur["b_for_tce_duration"]),
+        f"{src}#durations.b_for_tce_duration",
+        fmt(min(dur["b_for_tce_duration"]), 2),
+    )
+    t.add("gapRho", dur["rho_solar"], f"{src}#durations.rho_solar", fmt(dur["rho_solar"], 2))
+    t.add(
+        "gapRhoErr",
+        dur["rho_error_solar"],
+        f"{src}#durations.rho_error_solar",
+        fmt(dur["rho_error_solar"], 2),
+    )
+    t.add(
+        "gapPeriod",
+        d["photometric_period_days"],
+        f"{src}#photometric_period_days",
+        fmt(d["photometric_period_days"], 2),
+    )
+    amps = [p["peak_to_peak"] for p in d["photometric_periods"]]
+    t.add("gapAmpLow", min(amps), f"{src}#photometric_periods.peak_to_peak", pct(min(amps), 1))
+    t.add("gapAmpHigh", max(amps), f"{src}#photometric_periods.peak_to_peak", pct(max(amps), 1))
+    t.add("gapKmin", d["rv_k_min_kms"], f"{src}#rv_k_min_kms", fmt(d["rv_k_min_kms"], 0))
+    masses = d["companion_mass_msun"]
+    t.add(
+        "gapMassP",
+        masses["at_photometric_period"],
+        f"{src}#companion_mass_msun",
+        fmt(masses["at_photometric_period"], 2),
+    )
+    t.add(
+        "gapMassTwoP",
+        masses["at_twice_photometric_period"],
+        f"{src}#companion_mass_msun",
+        fmt(masses["at_twice_photometric_period"], 2),
+    )
+    extra = Source("repo", "paper/inconclusive_extra.json")
+    star = next(s for s in read_json(extra)["stars"] if s["tic_id"] == GAP_TIC)
+    g = star["gaia_dr3"]
+    t.add(
+        "gapMassThirty",
+        star["rv"]["mass_msun_at_period_days"]["30"],
+        f"{extra}#{GAP_TIC}.rv",
+        fmt(star["rv"]["mass_msun_at_period_days"]["30"], 1),
+    )
+    for name, key, digits in (
+        ("gapRuwe", "ruwe", 2),
+        ("gapAen", "astrometric_excess_noise", 3),
+        ("gapAenSig", "astrometric_excess_noise_sig", 1),
+        ("gapRvGof", "rv_renormalised_gof", 1),
+        ("gapRvAmp", "rv_amplitude_robust", 0),
+        ("gapRvTransits", "rv_nb_transits", 0),
+        ("gapIpdMulti", "ipd_frac_multi_peak", 0),
+        ("gapNonSingle", "non_single_star", 0),
+    ):
+        t.add(name, float(g[key]), f"{extra}#{GAP_TIC}.gaia_dr3.{key}", fmt(float(g[key]), digits))
+    p_value = float(g["rv_chisq_pvalue"])
+    t.add(
+        "gapRvPvalue",
+        p_value,
+        f"{extra}#{GAP_TIC}.gaia_dr3.rv_chisq_pvalue",
+        "0" if p_value == 0 else f"{p_value:.0e}",
+    )
+    nss = sum(len(v) for v in star["nss_entries"].values())
+    t.add("gapNssEntries", nss, f"{extra}#{GAP_TIC}.nss_entries")
+    radii = star["gaia_radii"]
+    t.add(
+        "gapFlame",
+        radii["radius_flame"],
+        f"{extra}#{GAP_TIC}.gaia_radii",
+        fmt(radii["radius_flame"], 2),
+    )
+    t.add(
+        "gapGspphot",
+        radii["radius_gspphot"],
+        f"{extra}#{GAP_TIC}.gaia_radii",
+        fmt(radii["radius_gspphot"], 2),
+    )
+    t.add(
+        "gapDistance",
+        star["distance_pc_from_parallax"],
+        f"{extra}#{GAP_TIC}",
+        fmt(star["distance_pc_from_parallax"], 0),
+    )
+    for key, tag, digits in (
+        ("teff_k", "Teff", 0),
+        ("mass_msun", "Mass", 2),
+        ("radius_rsun", "Radius", 2),
+    ):
+        t.add(
+            f"gap{tag}",
+            float(star["tic"][key]),
+            f"{extra}#{GAP_TIC}.tic.{key}",
+            fmt(float(star["tic"][key]), digits),
+        )
+
+
+def limit_all_open(t: Table) -> None:
+    """Add the limit if every survivor star the vetting did not rule out were a detection.
+
+    The stars whose verdict is not "not a candidate", the two not vetted
+    included. Also the most detections for which the limit stays below one.
+    """
+    first = sum(
+        read_json(paperlib.vetting_file(tic, "vetting.json"))["verdict"] != "not a candidate"
+        for tic in paperlib.VETTED_TICS
+    )
+    n_open = first + sum(
+        int(t.value(name))
+        for name in ("vetLaterInconclusive", "vetLaterCandidate", "vetLaterNotRun")
+    )
+    n_eff = float(t.value("limitNeff"))
+    confidence = float(t.value("limitConfidence"))
+    src = "limitNeff; vetLater counts; the first run's vetting.json"
+    rate = rate_limit.poisson_upper(n_open, confidence) / n_eff
+    most = 0
+    while rate_limit.poisson_upper(most + 1, confidence) < n_eff:
+        most += 1
+    t.add("limitOpenStars", n_open, src)
+    t.add("limitOpenOthers", n_open - 2, src + " (without the two followed-up stars)")
+    t.add("limitRateOpen", rate, src, pct(rate, 0))
+    t.add("limitMostDetections", most, src)
+
+
 def survivors_table(t: Table) -> None:
     """Write the table of every TCE the triage left, with its vetting verdict or reading.
 
@@ -986,6 +1688,9 @@ def survivors_table(t: Table) -> None:
             (int(r["campaign"]), int(r["tic_id"]), r["t0_btjd"]): r["reading"]
             for r in csv.DictReader(fh)
         }
+    not_run_src = Source("repo", "paper/vetting_not_run.csv")
+    with not_run_src.path.open(encoding="utf-8", newline="") as fh:
+        not_run = {int(r["tic_id"]): r["reason"] for r in csv.DictReader(fh)}
     body = [SURVIVORS_HEADER]
     used: set[tuple[int, int, str]] = set()
     missing: list[str] = []
@@ -1005,8 +1710,10 @@ def survivors_table(t: Table) -> None:
                 )
             if tic in verdicts:
                 reading = str(verdicts[tic])
+                if tic == paperlib.CANDIDATE_TIC:
+                    reading += "; followed up (Section~\\ref{sec:candidate})"
             elif key in readings:
-                reading = readings[key]
+                reading = f"{survey_verdict(n, tic, not_run)}; read: {readings[key]}"
                 used.add(key)
             else:
                 missing.append(f"campaign {n}, TIC {tic}, BTJD {key[2]}")
@@ -1264,6 +1971,10 @@ def main() -> None:
     vetting(t)
     followup(t)
     rate(t)
+    injection_artefact(t)
+    candidate_extra(t)
+    eb_late_background(t)
+    campaign_pairs(t)
     preregistrations(t)
     release(t)
     survivor_stars(t)
@@ -1272,6 +1983,10 @@ def main() -> None:
     configuration(t)
     survey_extras(t)
     survivors_table(t)
+    survey_vetting_counts(t)
+    inconclusive_table(t)
+    gap_extra(t)
+    limit_all_open(t)
     triage_rules(t)
     masked_defect(t)
     campaign_sde(t)

@@ -1,0 +1,2168 @@
+{
+  "label": "exploratory, validation incomplete; checks added after the review, not pre-registered",
+  "written_utc": "2026-12-20T09:19:31+00:00",
+  "rv_assumptions": "K >= half the robust peak-to-peak amplitude; circular; sin i = 1; TIC mass",
+  "stars": [
+    {
+      "campaign": 18,
+      "tic_id": 28245562,
+      "vetting": "tike:previews/vetting@ef08fcd/28245562/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "PASS",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "INCONCLUSIVE"
+      },
+      "gaia_dr3_source_id": 299142174359616256,
+      "gaia_dr3": {
+        "ruwe": 1.0893748998641968,
+        "astrometric_excess_noise": 0.0677233561873436,
+        "astrometric_excess_noise_sig": 4.728824138641357,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.07728726416826248,
+        "non_single_star": 0.0,
+        "parallax": 2.4734259052187384,
+        "parallax_error": 0.021343065425753593,
+        "phot_g_mean_mag": 12.68459415435791,
+        "bp_rp": 0.890742301940918,
+        "teff_gspphot": 5427.5087890625,
+        "logg_gspphot": 4.292799949645996,
+        "distance_gspphot": 402.6393127441406,
+        "radial_velocity": -15.01539421081543,
+        "radial_velocity_error": 4.469137668609619,
+        "rv_nb_transits": 11.0,
+        "rv_chisq_pvalue": 5.364597654988756e-13,
+        "rv_renormalised_gof": 6.943564414978027,
+        "rv_amplitude_robust": 38.46687316894531,
+        "rv_time_duration": 922.1669311523438,
+        "rv_expected_sig_to_noise": 13.258979797363281,
+        "rv_template_teff": 5250.0,
+        "grvs_mag": 11.932523727416992
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5733.0,
+        "mass_msun": 1.024,
+        "radius_rsun": 1.12347
+      },
+      "distance_pc_from_parallax": 404.2975364210737,
+      "rv": {
+        "variable_katz2023": true,
+        "k_min_kms": 19.233436584472656,
+        "mass_msun_at_period_days": {
+          "30": 0.3462961659094649,
+          "100": 0.5728490769411636,
+          "300": 0.9524061330901882,
+          "1000": 1.80844491625424
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.1836891174316406,
+        "radius_flame_lower": 1.173383355140686,
+        "radius_flame_upper": 1.1921331882476807,
+        "radius_gspphot": 1.1800999641418457,
+        "radius_gspphot_lower": 1.163100004196167,
+        "radius_gspphot_upper": 1.2020000219345093
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 85,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.12347,
+              "radius_rjup": [
+                1.0948148857945361,
+                1.3909234279090679,
+                3.7381202607816024
+              ],
+              "radius_rjup_p2_5": 0.9663490205679726
+            },
+            "radius_flame": {
+              "radius_rsun": 1.1836891174316406,
+              "radius_rjup": [
+                1.1534980603996163,
+                1.4654783169970511,
+                3.938487251406722
+              ],
+              "radius_rjup_p2_5": 1.0181462961067353
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.1800999641418457,
+              "radius_rjup": [
+                1.1500004516970554,
+                1.4610347293648642,
+                3.926545066362498
+              ],
+              "radius_rjup_p2_5": 1.015059097724703
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": [
+          "SIMBAD"
+        ]
+      }
+    },
+    {
+      "campaign": 17,
+      "tic_id": 284992028,
+      "vetting": "tike:previews/vetting@7bcf3e1/284992028/vetting.json",
+      "verdict": "candidate",
+      "results": {
+        "T1": "PASS",
+        "T2": "INCONCLUSIVE",
+        "T3": "PASS",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 620288733191028608,
+      "gaia_dr3": {
+        "ruwe": 0.8949363231658936,
+        "astrometric_excess_noise": 0.07569020986557007,
+        "astrometric_excess_noise_sig": 6.811183452606201,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.0610007643699646,
+        "non_single_star": 0.0,
+        "parallax": 3.787465399419149,
+        "parallax_error": 0.01789727248251438,
+        "phot_g_mean_mag": 10.878523826599121,
+        "bp_rp": 0.8335866928100586,
+        "teff_gspphot": 5562.0693359375,
+        "logg_gspphot": 4.131199836730957,
+        "distance_gspphot": 261.4609069824219,
+        "radial_velocity": -15.116124153137207,
+        "radial_velocity_error": 13.082798957824707,
+        "rv_nb_transits": 14.0,
+        "rv_chisq_pvalue": 0.0,
+        "rv_renormalised_gof": 50.354034423828125,
+        "rv_amplitude_robust": 105.30436706542969,
+        "rv_time_duration": 937.2555541992188,
+        "rv_expected_sig_to_noise": 59.03921127319336,
+        "rv_template_teff": 5500.0,
+        "grvs_mag": 10.177294731140137
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5822.0,
+        "mass_msun": 1.05,
+        "radius_rsun": 1.55158
+      },
+      "distance_pc_from_parallax": 264.02881466675876,
+      "rv": {
+        "variable_katz2023": true,
+        "k_min_kms": 52.652183532714844,
+        "mass_msun_at_period_days": {
+          "30": 1.3943569668622207,
+          "100": 2.838368061706078,
+          "300": 6.203251051711987,
+          "1000": 17.044914113862987
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.6417795419692993,
+        "radius_flame_lower": 1.6078362464904785,
+        "radius_flame_upper": 1.675679326057434,
+        "radius_gspphot": 1.6404000520706177,
+        "radius_gspphot_lower": 1.63100004196167,
+        "radius_gspphot_upper": 1.6490000486373901
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 72,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.55158,
+              "radius_rjup": [
+                0.6443852995752692,
+                2.8471036641452923,
+                5.740774042040581
+              ],
+              "radius_rjup_p2_5": 0.08167312673841547
+            },
+            "radius_flame": {
+              "radius_rsun": 1.6417795419692993,
+              "radius_rjup": [
+                0.6818459905312232,
+                3.0126171706644658,
+                6.0745081641234275
+              ],
+              "radius_rjup_p2_5": 0.08642111177496248
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.6404000520706177,
+              "radius_rjup": [
+                0.6812730758174328,
+                3.010085847274639,
+                6.069404115475206
+              ],
+              "radius_rjup_p2_5": 0.08634849724440048
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [
+          "SIMBAD: TYC 1414-783-1",
+          "SIMBAD: DESI J147.6603+17.5832"
+        ],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 2,
+      "tic_id": 63015614,
+      "vetting": "data:previews/vetting@7bcf3e1/63015614/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "PASS",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "INCONCLUSIVE"
+      },
+      "gaia_dr3_source_id": 668739709503606400,
+      "gaia_dr3": {
+        "ruwe": 1.3889045715332031,
+        "astrometric_excess_noise": 0.14762666821479797,
+        "astrometric_excess_noise_sig": 31.83780288696289,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.021731145679950714,
+        "non_single_star": 0.0,
+        "parallax": 4.304605844549551,
+        "parallax_error": 0.022899406030774117,
+        "phot_g_mean_mag": 12.099823951721191,
+        "bp_rp": 0.7676687240600586,
+        "teff_gspphot": 6051.60205078125,
+        "logg_gspphot": 4.6107001304626465,
+        "distance_gspphot": 220.6842041015625,
+        "radial_velocity": 249.0983428955078,
+        "radial_velocity_error": 0.8159914016723633,
+        "rv_nb_transits": 28.0,
+        "rv_chisq_pvalue": 0.2465219795703888,
+        "rv_renormalised_gof": 0.3598555326461792,
+        "rv_amplitude_robust": 12.660964965820312,
+        "rv_time_duration": 942.4874877929688,
+        "rv_expected_sig_to_noise": 40.01456832885742,
+        "rv_template_teff": 5750.0,
+        "grvs_mag": 11.39145565032959
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 6005.0,
+        "mass_msun": 1.108,
+        "radius_rsun": 0.701228
+      },
+      "distance_pc_from_parallax": 232.3093068477315,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 6.330482482910156,
+        "mass_msun_at_period_days": {
+          "30": 0.10508621624795855,
+          "100": 0.16183634446873443,
+          "300": 0.2432853909064773,
+          "1000": 0.3891182799721244
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 0.7585155963897705,
+        "radius_flame_lower": 0.7424216866493225,
+        "radius_flame_upper": 0.774837851524353,
+        "radius_gspphot": 0.7185999751091003,
+        "radius_gspphot_lower": 0.7129999995231628,
+        "radius_gspphot_upper": 0.724399983882904
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 46,
+          "radii": {
+            "tic": {
+              "radius_rsun": 0.701228,
+              "radius_rjup": [
+                0.8767325821757108,
+                1.6721319909781356,
+                2.7584093741356512
+              ],
+              "radius_rjup_p2_5": 0.5885579947464259
+            },
+            "radius_flame": {
+              "radius_rsun": 0.7585155963897705,
+              "radius_rjup": [
+                0.9483582193571175,
+                1.8087386618606143,
+                2.983760676284514
+              ],
+              "radius_rjup_p2_5": 0.6366408905449478
+            },
+            "radius_gspphot": {
+              "radius_rsun": 0.7185999751091003,
+              "radius_rjup": [
+                0.8984524458932088,
+                1.7135567990668066,
+                2.8267452349230036
+              ],
+              "radius_rjup_p2_5": 0.6031387228904773
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": [
+          "SIMBAD"
+        ]
+      }
+    },
+    {
+      "campaign": 2,
+      "tic_id": 386838610,
+      "vetting": "data:previews/vetting@7bcf3e1/386838610/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "PASS",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "INCONCLUSIVE"
+      },
+      "gaia_dr3_source_id": 669866880719796224,
+      "gaia_dr3": {
+        "ruwe": 2.1016132831573486,
+        "astrometric_excess_noise": 0.1987784206867218,
+        "astrometric_excess_noise_sig": 50.191749572753906,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.02317182533442974,
+        "non_single_star": 0.0,
+        "parallax": 1.5155072417480506,
+        "parallax_error": 0.03151115030050278,
+        "phot_g_mean_mag": 12.640026092529297,
+        "bp_rp": 0.7666568756103516,
+        "teff_gspphot": 5992.80078125,
+        "logg_gspphot": 4.122700214385986,
+        "distance_gspphot": 670.888916015625,
+        "radial_velocity": 7.99903678894043,
+        "radial_velocity_error": 1.8869683742523193,
+        "rv_nb_transits": 18.0,
+        "rv_chisq_pvalue": 0.0005270426045171916,
+        "rv_renormalised_gof": 2.603085994720459,
+        "rv_amplitude_robust": 23.67891502380371,
+        "rv_time_duration": 941.4923095703125,
+        "rv_expected_sig_to_noise": 18.198532104492188,
+        "rv_template_teff": 6000.0,
+        "grvs_mag": 11.9762601852417
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5954.06,
+        "mass_msun": 1.09,
+        "radius_rsun": 1.52115
+      },
+      "distance_pc_from_parallax": 659.8450818661595,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 11.839457511901855,
+        "mass_msun_at_period_days": {
+          "30": 0.20531987319092254,
+          "100": 0.3253774029528476,
+          "300": 0.5090409074141196,
+          "1000": 0.8713024367688448
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.572243571281433,
+        "radius_flame_lower": 1.5377436876296997,
+        "radius_flame_upper": 1.6031395196914673,
+        "radius_gspphot": 1.6404999494552612,
+        "radius_gspphot_lower": 1.6039999723434448,
+        "radius_gspphot_upper": 1.6765999794006348
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 45,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.52115,
+              "radius_rjup": [
+                1.781552943592982,
+                3.253906804413015,
+                5.664276778880412
+              ],
+              "radius_rjup_p2_5": 1.4024421213057883
+            },
+            "radius_flame": {
+              "radius_rsun": 1.572243571281433,
+              "radius_rjup": [
+                1.841393131815784,
+                3.3632015611788937,
+                5.854532920194216
+              ],
+              "radius_rjup_p2_5": 1.449548439875963
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.6404999494552612,
+              "radius_rjup": [
+                1.9213341970983524,
+                3.5092094455981866,
+                6.10869787296054
+              ],
+              "radius_rjup_p2_5": 1.5124782099832856
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": [
+          "SIMBAD"
+        ]
+      }
+    },
+    {
+      "campaign": 6,
+      "tic_id": 348765779,
+      "vetting": "tike:previews/vetting@7bcf3e1/348765779/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "INCONCLUSIVE"
+      },
+      "gaia_dr3_source_id": 167150407651990528,
+      "gaia_dr3": {
+        "ruwe": 4.883542537689209,
+        "astrometric_excess_noise": 0.5379331111907959,
+        "astrometric_excess_noise_sig": 237.31793212890625,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.05374765768647194,
+        "non_single_star": 0.0,
+        "parallax": 4.1276537693343425,
+        "parallax_error": 0.1019682064652443,
+        "phot_g_mean_mag": 13.380594253540039,
+        "bp_rp": 1.3284282684326172,
+        "teff_gspphot": 5164.232421875,
+        "logg_gspphot": 4.629199981689453,
+        "distance_gspphot": 201.947998046875,
+        "radial_velocity": 34.07527542114258,
+        "radial_velocity_error": 1.7516634464263916,
+        "rv_nb_transits": 18.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 733.317138671875,
+        "rv_expected_sig_to_noise": 12.748920440673828,
+        "rv_template_teff": 5000.0,
+        "grvs_mag": 12.320055961608887
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5074.4,
+        "mass_msun": 0.849,
+        "radius_rsun": 0.72983
+      },
+      "distance_pc_from_parallax": 242.26838196297356,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 0.7753360271453857,
+        "radius_flame_lower": 0.7500101327896118,
+        "radius_flame_upper": 0.7984621524810791,
+        "radius_gspphot": 0.6488999724388123,
+        "radius_gspphot_lower": 0.6373999714851379,
+        "radius_gspphot_upper": 0.6765000224113464
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 18,
+          "radii": {
+            "tic": {
+              "radius_rsun": 0.72983,
+              "radius_rjup": [
+                1.8683356628370125,
+                2.391452010497638,
+                3.152599751354503
+              ],
+              "radius_rjup_p2_5": 1.5999713729426108
+            },
+            "radius_flame": {
+              "radius_rsun": 0.7753360271453857,
+              "radius_rjup": [
+                1.9848292755821082,
+                2.5405627350589643,
+                3.3491692125491292
+              ],
+              "radius_rjup_p2_5": 1.6997320579363306
+            },
+            "radius_gspphot": {
+              "radius_rsun": 0.6488999724388123,
+              "radius_rjup": [
+                1.661158023267593,
+                2.126266587699409,
+                2.8030115119473624
+              ],
+              "radius_rjup_p2_5": 1.422552347540316
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [
+          "Gaia DR3 167150407651990528"
+        ],
+        "tess_ebs": [],
+        "other": [
+          "Gaia DR3 vari_summary: Gaia DR3 167150407651990528"
+        ],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 6,
+      "tic_id": 348888257,
+      "vetting": "tike:previews/vetting@7bcf3e1/348888257/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "PASS",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 164149496823771520,
+      "gaia_dr3": {
+        "ruwe": 1.1187901496887207,
+        "astrometric_excess_noise": 0.04660027101635933,
+        "astrometric_excess_noise_sig": 2.412321090698242,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.020709846168756485,
+        "non_single_star": 0.0,
+        "parallax": 2.1684188992936493,
+        "parallax_error": 0.016437705606222153,
+        "phot_g_mean_mag": 13.396524429321289,
+        "bp_rp": 1.5414724349975586,
+        "teff_gspphot": 6323.90869140625,
+        "logg_gspphot": 4.0177001953125,
+        "distance_gspphot": 450.198486328125,
+        "radial_velocity": 26.421058654785156,
+        "radial_velocity_error": 1.5422815084457397,
+        "rv_nb_transits": 33.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 765.7147216796875,
+        "rv_expected_sig_to_noise": 23.21802520751953,
+        "rv_template_teff": 6250.0,
+        "grvs_mag": 12.19701099395752
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 6304.81,
+        "mass_msun": 1.24,
+        "radius_rsun": 1.42738
+      },
+      "distance_pc_from_parallax": 461.1655065014166,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.5237562656402588,
+        "radius_flame_lower": 1.491633415222168,
+        "radius_flame_upper": 1.5573835372924805,
+        "radius_gspphot": 1.5046000480651855,
+        "radius_gspphot_lower": 1.490399956703186,
+        "radius_gspphot_upper": 1.520400047302246
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 43,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.42738,
+              "radius_rjup": [
+                0.8420574184344018,
+                0.9057378284255784,
+                0.9798647775894993
+              ],
+              "radius_rjup_p2_5": 0.7875087705080394
+            },
+            "radius_flame": {
+              "radius_rsun": 1.5237562656402588,
+              "radius_rjup": [
+                0.8989128805001337,
+                0.9668929725026809,
+                1.0460249508415407
+              ],
+              "radius_rjup_p2_5": 0.8406811243735246
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.5046000480651855,
+              "radius_rjup": [
+                0.8876120109922003,
+                0.9547374771844792,
+                1.0328746314636206
+              ],
+              "radius_rjup_p2_5": 0.8301123274518005
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 7,
+      "tic_id": 207363651,
+      "vetting": "tike:previews/vetting@7bcf3e1/207363651/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 1509975300000119552,
+      "gaia_dr3": {
+        "ruwe": 2.461311101913452,
+        "astrometric_excess_noise": 0.31373506784439087,
+        "astrometric_excess_noise_sig": 78.55551147460938,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.011681869626045227,
+        "non_single_star": 0.0,
+        "parallax": 1.1821357265715076,
+        "parallax_error": 0.030268535017967224,
+        "phot_g_mean_mag": 13.679801940917969,
+        "bp_rp": 0.824493408203125,
+        "teff_gspphot": 5583.791015625,
+        "logg_gspphot": 4.224999904632568,
+        "distance_gspphot": 806.905517578125,
+        "radial_velocity": -53.9621696472168,
+        "radial_velocity_error": 2.7643423080444336,
+        "rv_nb_transits": 33.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 988.9408569335938,
+        "rv_expected_sig_to_noise": 9.9882173538208,
+        "rv_template_teff": 5500.0,
+        "grvs_mag": 12.900191307067871
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5802.0,
+        "mass_msun": 1.04,
+        "radius_rsun": 1.46341
+      },
+      "distance_pc_from_parallax": 845.9265526981853,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.4105771780014038,
+        "radius_flame_lower": 1.3666900396347046,
+        "radius_flame_upper": 1.455674171447754,
+        "radius_gspphot": 1.3767000436782837,
+        "radius_gspphot_lower": 1.345900058746338,
+        "radius_gspphot_upper": 1.406599998474121
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 76,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.46341,
+              "radius_rjup": [
+                2.122411436745725,
+                3.747798446980424,
+                5.9906793281138855
+              ],
+              "radius_rjup_p2_5": 1.579258457783276
+            },
+            "radius_flame": {
+              "radius_rsun": 1.4105771780014038,
+              "radius_rjup": [
+                2.045786987243964,
+                3.6124933935532013,
+                5.774400571926002
+              ],
+              "radius_rjup_p2_5": 1.522243211891939
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.3767000436782837,
+              "radius_rjup": [
+                1.9966543331473259,
+                3.5257339266885928,
+                5.635719649774825
+              ],
+              "radius_rjup_p2_5": 1.4856842496699727
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 7,
+      "tic_id": 198152175,
+      "vetting": "tike:previews/vetting@7bcf3e1/198152175/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "INCONCLUSIVE"
+      },
+      "gaia_dr3_source_id": 1499255199067891840,
+      "gaia_dr3": {
+        "ruwe": 1.026612401008606,
+        "astrometric_excess_noise": 0.0,
+        "astrometric_excess_noise_sig": 0.0,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.03636560216546059,
+        "non_single_star": 0.0,
+        "parallax": 2.3470040679544413,
+        "parallax_error": 0.011241338215768337,
+        "phot_g_mean_mag": 13.290005683898926,
+        "bp_rp": 1.1077852249145508,
+        "teff_gspphot": 4852.412109375,
+        "logg_gspphot": 4.286499977111816,
+        "distance_gspphot": 420.52099609375,
+        "radial_velocity": -16.3685359954834,
+        "radial_velocity_error": 6.936769008636475,
+        "rv_nb_transits": 31.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 981.4404907226562,
+        "rv_expected_sig_to_noise": 17.67224884033203,
+        "rv_template_teff": 5000.0,
+        "grvs_mag": 12.380831718444824
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5163.47,
+        "mass_msun": 0.87,
+        "radius_rsun": 1.06148
+      },
+      "distance_pc_from_parallax": 426.0751030020845,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.200860619544983,
+        "radius_flame_lower": 1.176002860069275,
+        "radius_flame_upper": 1.22588050365448,
+        "radius_gspphot": 1.1965999603271484,
+        "radius_gspphot_lower": 1.1901999711990356,
+        "radius_gspphot_upper": 1.2036999464035034
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 77,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.06148,
+              "radius_rjup": [
+                1.8608111619945478,
+                2.022518692205893,
+                2.285885555446149
+              ],
+              "radius_rjup_p2_5": 1.7334811745702274
+            },
+            "radius_flame": {
+              "radius_rsun": 1.200860619544983,
+              "radius_rjup": [
+                2.105150209941772,
+                2.2880912026262172,
+                2.5860401932415025
+              ],
+              "radius_rjup_p2_5": 1.9611008000753365
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.1965999603271484,
+              "radius_rjup": [
+                2.0976811269350257,
+                2.2799730441030333,
+                2.576864910275525
+              ],
+              "radius_rjup_p2_5": 1.9541428050633012
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [
+          "ZTF J140304.93+430017.3"
+        ],
+        "tess_ebs": [],
+        "other": [
+          "Gaia DR3 vari_summary: Gaia DR3 1499255199067891840",
+          "SIMBAD: SDSS J140302.58+430039.8",
+          "SIMBAD: ZTF J140304.93+430017.3"
+        ],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 17,
+      "tic_id": 26926002,
+      "vetting": "tike:previews/vetting@7bcf3e1/26926002/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 626215405807323392,
+      "gaia_dr3": {
+        "ruwe": 1.0356208086013794,
+        "astrometric_excess_noise": 0.08726180344820023,
+        "astrometric_excess_noise_sig": 9.41028118133545,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.008677688427269459,
+        "non_single_star": 0.0,
+        "parallax": 2.2606654108439383,
+        "parallax_error": 0.02105100266635418,
+        "phot_g_mean_mag": 11.977113723754883,
+        "bp_rp": 0.7118749618530273,
+        "teff_gspphot": 5968.9013671875,
+        "logg_gspphot": 4.0605998039245605,
+        "distance_gspphot": 435.4114074707031,
+        "radial_velocity": 33.738853454589844,
+        "radial_velocity_error": 1.0571638345718384,
+        "rv_nb_transits": 15.0,
+        "rv_chisq_pvalue": 0.3479679524898529,
+        "rv_renormalised_gof": 0.24136702716350555,
+        "rv_amplitude_robust": 12.937826156616211,
+        "rv_time_duration": 900.4580078125,
+        "rv_expected_sig_to_noise": 27.579355239868164,
+        "rv_template_teff": 5750.0,
+        "grvs_mag": 11.35003662109375
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 6246.0,
+        "mass_msun": 1.21,
+        "radius_rsun": 1.36023
+      },
+      "distance_pc_from_parallax": 442.3476358788919,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 6.4689130783081055,
+        "mass_msun_at_period_days": {
+          "30": 0.11382366746038677,
+          "100": 0.175249768599734,
+          "300": 0.26336131983254074,
+          "1000": 0.4209913440497331
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.4190951585769653,
+        "radius_flame_lower": 1.388181209564209,
+        "radius_flame_upper": 1.4499839544296265,
+        "radius_gspphot": 1.4190000295639038,
+        "radius_gspphot_lower": 1.4041999578475952,
+        "radius_gspphot_upper": 1.4345999956130981
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 72,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.36023,
+              "radius_rjup": [
+                1.4238173065172988,
+                1.8089348348912635,
+                5.1131019954509265
+              ],
+              "radius_rjup_p2_5": 1.2977732222490168
+            },
+            "radius_flame": {
+              "radius_rsun": 1.4190951585769653,
+              "radius_rjup": [
+                1.4854342621297822,
+                1.8872180928044626,
+                5.334376015125846
+              ],
+              "radius_rjup_p2_5": 1.3539355084246103
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.4190000295639038,
+              "radius_rjup": [
+                1.4853346860763583,
+                1.8870915831806963,
+                5.3340184253458025
+              ],
+              "radius_rjup_p2_5": 1.3538447473872783
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [
+          "SIMBAD: TYC 1415-1476-1"
+        ],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 17,
+      "tic_id": 357332612,
+      "vetting": "tike:previews/vetting@7bcf3e1/357332612/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 3882020076119199872,
+      "gaia_dr3": {
+        "ruwe": 1.1304823160171509,
+        "astrometric_excess_noise": 0.09878568351268768,
+        "astrometric_excess_noise_sig": 9.9220609664917,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.04927605018019676,
+        "non_single_star": 0.0,
+        "parallax": 1.9773032614330948,
+        "parallax_error": 0.01935614086687565,
+        "phot_g_mean_mag": 12.877496719360352,
+        "bp_rp": 0.7411613464355469,
+        "teff_gspphot": 6025.9990234375,
+        "logg_gspphot": 4.273600101470947,
+        "distance_gspphot": 499.1354064941406,
+        "radial_velocity": 17.404207229614258,
+        "radial_velocity_error": 1.993209958076477,
+        "rv_nb_transits": 17.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 936.4287719726562,
+        "rv_expected_sig_to_noise": 16.261550903320312,
+        "rv_template_teff": 6000.0,
+        "grvs_mag": 12.239147186279297
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 6207.0,
+        "mass_msun": 1.19,
+        "radius_rsun": 1.07311
+      },
+      "distance_pc_from_parallax": 505.73931652508765,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.0828213691711426,
+        "radius_flame_lower": 1.0583158731460571,
+        "radius_flame_upper": 1.106385350227356,
+        "radius_gspphot": 1.0784000158309937,
+        "radius_gspphot_lower": 1.0688999891281128,
+        "radius_gspphot_upper": 1.0884000062942505
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 46,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.07311,
+              "radius_rjup": [
+                1.9779465999759946,
+                3.1235521501226424,
+                4.429184341398492
+              ],
+              "radius_rjup_p2_5": 1.401479782552296
+            },
+            "radius_flame": {
+              "radius_rsun": 1.0828213691711426,
+              "radius_rjup": [
+                1.9958465073789389,
+                3.151819492757747,
+                4.469267319160664
+              ],
+              "radius_rjup_p2_5": 1.41416281369939
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.0784000158309937,
+              "radius_rjup": [
+                1.9876971090819886,
+                3.1389500499866667,
+                4.451018501255718
+              ],
+              "radius_rjup_p2_5": 1.4083885339724853
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 17,
+      "tic_id": 358713596,
+      "vetting": "tike:previews/vetting@7bcf3e1/358713596/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 622759129660280576,
+      "gaia_dr3": {
+        "ruwe": 0.9900418519973755,
+        "astrometric_excess_noise": 0.0,
+        "astrometric_excess_noise_sig": 0.0,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.05983730033040047,
+        "non_single_star": 0.0,
+        "parallax": 0.8507418837695175,
+        "parallax_error": 0.017680801451206207,
+        "phot_g_mean_mag": 13.531868934631348,
+        "bp_rp": 0.6912994384765625,
+        "teff_gspphot": 6027.48779296875,
+        "logg_gspphot": 4.051000118255615,
+        "distance_gspphot": 1111.9306640625,
+        "radial_velocity": 65.56175994873047,
+        "radial_velocity_error": 7.219149589538574,
+        "rv_nb_transits": 15.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 937.255615234375,
+        "rv_expected_sig_to_noise": 9.532085418701172,
+        "rv_template_teff": 6000.0,
+        "grvs_mag": 12.871146202087402
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 6342.0,
+        "mass_msun": 1.26,
+        "radius_rsun": 1.66658
+      },
+      "distance_pc_from_parallax": 1175.4446549276977,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.7794336080551147,
+        "radius_flame_lower": 1.731760025024414,
+        "radius_flame_upper": 1.8253486156463623,
+        "radius_gspphot": 1.7548999786376953,
+        "radius_gspphot_lower": 1.7199000120162964,
+        "radius_gspphot_upper": 1.7897000312805176
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 46,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.66658,
+              "radius_rjup": [
+                1.9762515704983947,
+                4.076267690379456,
+                6.946989682079106
+              ],
+              "radius_rjup_p2_5": 1.4424614076782571
+            },
+            "radius_flame": {
+              "radius_rsun": 1.7794336080551147,
+              "radius_rjup": [
+                2.1100748013996,
+                4.352294953551827,
+                7.417409854374634
+              ],
+              "radius_rjup_p2_5": 1.5401386714980263
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.7548999786376953,
+              "radius_rjup": [
+                2.0809825144009557,
+                4.292288448660392,
+                7.315143614274091
+              ],
+              "radius_rjup_p2_5": 1.5189042791346792
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 17,
+      "tic_id": 357331667,
+      "vetting": "tike:previews/vetting@7bcf3e1/357331667/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 621524098928912768,
+      "gaia_dr3": {
+        "ruwe": 0.9955374002456665,
+        "astrometric_excess_noise": 0.05606565997004509,
+        "astrometric_excess_noise_sig": 3.9215235710144043,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.0517524778842926,
+        "non_single_star": 0.0,
+        "parallax": 1.4568822426708956,
+        "parallax_error": 0.016090409830212593,
+        "phot_g_mean_mag": 12.358114242553711,
+        "bp_rp": 0.7659740447998047,
+        "teff_gspphot": null,
+        "logg_gspphot": null,
+        "distance_gspphot": null,
+        "radial_velocity": -13.23691177368164,
+        "radial_velocity_error": 1.0276081562042236,
+        "rv_nb_transits": 20.0,
+        "rv_chisq_pvalue": 0.5822835564613342,
+        "rv_renormalised_gof": -0.7176488041877747,
+        "rv_amplitude_robust": 15.374364852905273,
+        "rv_time_duration": 897.2061157226562,
+        "rv_expected_sig_to_noise": 27.912731170654297,
+        "rv_template_teff": 5750.0,
+        "grvs_mag": 11.683615684509277
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 6101.0,
+        "mass_msun": 1.15,
+        "radius_rsun": 1.82965
+      },
+      "distance_pc_from_parallax": 686.3972740629363,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 7.687182426452637,
+        "mass_msun_at_period_days": {
+          "30": 0.13242489783534972,
+          "100": 0.20523477991590416,
+          "300": 0.3112405406071806,
+          "1000": 0.5052169084719521
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": null,
+        "radius_flame_lower": null,
+        "radius_flame_upper": null,
+        "radius_gspphot": null,
+        "radius_gspphot_lower": null,
+        "radius_gspphot_upper": null
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 72,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.82965,
+              "radius_rjup": [
+                1.9008591945239257,
+                3.932535842659216,
+                7.016336870913994
+              ],
+              "radius_rjup_p2_5": 1.2898820470099208
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [
+          "SIMBAD: TYC  836-1161-1"
+        ],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 20,
+      "tic_id": 171516986,
+      "vetting": "tike:previews/vetting@ef08fcd/171516986/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "PASS",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T4": "INCONCLUSIVE",
+        "T6": "INCONCLUSIVE"
+      },
+      "gaia_dr3_source_id": 877089981780848256,
+      "gaia_dr3": {
+        "ruwe": 0.982198178768158,
+        "astrometric_excess_noise": 0.0805618017911911,
+        "astrometric_excess_noise_sig": 9.26071548461914,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.030159974470734596,
+        "non_single_star": 0.0,
+        "parallax": 1.6551707193142877,
+        "parallax_error": 0.015182742848992348,
+        "phot_g_mean_mag": 12.026829719543457,
+        "bp_rp": 0.6338882446289062,
+        "teff_gspphot": null,
+        "logg_gspphot": null,
+        "distance_gspphot": null,
+        "radial_velocity": 25.02625274658203,
+        "radial_velocity_error": 1.5562587976455688,
+        "rv_nb_transits": 20.0,
+        "rv_chisq_pvalue": 0.36270084977149963,
+        "rv_renormalised_gof": 0.3187028169631958,
+        "rv_amplitude_robust": 21.550907135009766,
+        "rv_time_duration": 946.0745849609375,
+        "rv_expected_sig_to_noise": 32.346126556396484,
+        "rv_template_teff": 7250.0,
+        "grvs_mag": 11.452836990356445
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 6524.0,
+        "mass_msun": 1.34,
+        "radius_rsun": 1.60359
+      },
+      "distance_pc_from_parallax": 604.1672851814857,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 10.775453567504883,
+        "mass_msun_at_period_days": {
+          "30": 0.21068437704109028,
+          "100": 0.3307652961032142,
+          "300": 0.5107118409557544,
+          "1000": 0.8547337902032812
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": null,
+        "radius_flame_lower": null,
+        "radius_flame_upper": null,
+        "radius_gspphot": null,
+        "radius_gspphot_lower": null,
+        "radius_gspphot_upper": null
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 47,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.60359,
+              "radius_rjup": [
+                2.0774859292167482,
+                3.797214182498073,
+                6.179891340547041
+              ],
+              "radius_rjup_p2_5": 1.7251090440483516
+            }
+          }
+        },
+        {
+          "sector": 72,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.60359,
+              "radius_rjup": [
+                2.659736328650961,
+                4.418833790169691,
+                6.6089471060932565
+              ],
+              "radius_rjup_p2_5": 1.9624112127659454
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": [
+          "SIMBAD"
+        ]
+      }
+    },
+    {
+      "campaign": 20,
+      "tic_id": 126232432,
+      "vetting": "tike:previews/vetting@7bcf3e1/126232432/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 876438688643419904,
+      "gaia_dr3": {
+        "ruwe": 0.9233859777450562,
+        "astrometric_excess_noise": 0.036666642874479294,
+        "astrometric_excess_noise_sig": 1.8631283044815063,
+        "ipd_frac_multi_peak": 1.0,
+        "ipd_gof_harmonic_amplitude": 0.013545781373977661,
+        "non_single_star": 0.0,
+        "parallax": 9.020618969275853,
+        "parallax_error": 0.011410052888095379,
+        "phot_g_mean_mag": 12.197976112365723,
+        "bp_rp": 1.5129899978637695,
+        "teff_gspphot": 4548.38232421875,
+        "logg_gspphot": 4.63730001449585,
+        "distance_gspphot": 109.95989990234375,
+        "radial_velocity": 42.639278411865234,
+        "radial_velocity_error": 0.49347567558288574,
+        "rv_nb_transits": 18.0,
+        "rv_chisq_pvalue": 0.696007490158081,
+        "rv_renormalised_gof": -0.5109192728996277,
+        "rv_amplitude_robust": 6.630088806152344,
+        "rv_time_duration": 972.0709228515625,
+        "rv_expected_sig_to_noise": 36.832401275634766,
+        "rv_template_teff": 4500.0,
+        "grvs_mag": 11.071541786193848
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 4302.0,
+        "mass_msun": 0.672,
+        "radius_rsun": 0.742306
+      },
+      "distance_pc_from_parallax": 110.8571377868848,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 3.315044403076172,
+        "mass_msun_at_period_days": {
+          "30": 0.038523230812272304,
+          "100": 0.05862646326423712,
+          "300": 0.08670680159620428,
+          "1000": 0.13495756302549194
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 0.7027605175971985,
+        "radius_flame_lower": 0.6859263777732849,
+        "radius_flame_upper": 0.7196428775787354,
+        "radius_gspphot": 0.6947000026702881,
+        "radius_gspphot_lower": 0.6851999759674072,
+        "radius_gspphot_upper": 0.6972000002861023
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 45,
+          "radii": {
+            "tic": {
+              "radius_rsun": 0.742306,
+              "radius_rjup": [
+                0.5619880377334306,
+                1.1665018716983058,
+                2.6688037550038137
+              ],
+              "radius_rjup_p2_5": 0.46562607451586113
+            },
+            "radius_flame": {
+              "radius_rsun": 0.7027605175971985,
+              "radius_rjup": [
+                0.5320487834949194,
+                1.1043578512537984,
+                2.526626361947535
+              ],
+              "radius_rjup_p2_5": 0.4408203909621076
+            },
+            "radius_gspphot": {
+              "radius_rsun": 0.6947000026702881,
+              "radius_rjup": [
+                0.5259462961556073,
+                1.091691099605431,
+                2.497646490433358
+              ],
+              "radius_rjup_p2_5": 0.43576427404537277
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [
+          "SIMBAD: UCAC4 598-043584"
+        ],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 20,
+      "tic_id": 139203038,
+      "vetting": "tike:previews/vetting@7bcf3e1/139203038/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 877889704691088256,
+      "gaia_dr3": {
+        "ruwe": 0.8719365000724792,
+        "astrometric_excess_noise": 0.033383965492248535,
+        "astrometric_excess_noise_sig": 1.2460623979568481,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.0318104550242424,
+        "non_single_star": 0.0,
+        "parallax": 1.9023115425886428,
+        "parallax_error": 0.013716899789869785,
+        "phot_g_mean_mag": 12.727757453918457,
+        "bp_rp": 0.8115997314453125,
+        "teff_gspphot": 5660.373046875,
+        "logg_gspphot": 4.26609992980957,
+        "distance_gspphot": 513.6965942382812,
+        "radial_velocity": 78.86962890625,
+        "radial_velocity_error": 1.5173640251159668,
+        "rv_nb_transits": 17.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 946.8289794921875,
+        "rv_expected_sig_to_noise": 18.66488265991211,
+        "rv_template_teff": 5750.0,
+        "grvs_mag": 12.049418449401855
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5878.0,
+        "mass_msun": 1.06,
+        "radius_rsun": 1.26857
+      },
+      "distance_pc_from_parallax": 525.6762510304764,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.322171688079834,
+        "radius_flame_lower": 1.294657588005066,
+        "radius_flame_upper": 1.3499959707260132,
+        "radius_gspphot": 1.3083000183105469,
+        "radius_gspphot_lower": 1.2996000051498413,
+        "radius_gspphot_upper": 1.3179999589920044
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 20,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.26857,
+              "radius_rjup": [
+                1.7416822441183217,
+                3.115330238712287,
+                5.041065845888623
+              ],
+              "radius_rjup_p2_5": 1.418422010653129
+            },
+            "radius_flame": {
+              "radius_rsun": 1.322171688079834,
+              "radius_rjup": [
+                1.8152746421597508,
+                3.2469642515938237,
+                5.254069179611813
+              ],
+              "radius_rjup_p2_5": 1.478355490225088
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.3083000183105469,
+              "radius_rjup": [
+                1.7962295434001707,
+                3.212898467053994,
+                5.198945693561063
+              ],
+              "radius_rjup_p2_5": 1.4628452056327765
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 20,
+      "tic_id": 43106338,
+      "vetting": "tike:previews/vetting@7bcf3e1/43106338/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 877912175959884032,
+      "gaia_dr3": {
+        "ruwe": 0.8402289152145386,
+        "astrometric_excess_noise": 0.0814872607588768,
+        "astrometric_excess_noise_sig": 8.458842277526855,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.01754206418991089,
+        "non_single_star": 0.0,
+        "parallax": 5.044576947533275,
+        "parallax_error": 0.017386892810463905,
+        "phot_g_mean_mag": 11.039273262023926,
+        "bp_rp": 0.8599843978881836,
+        "teff_gspphot": 5636.7099609375,
+        "logg_gspphot": 4.35290002822876,
+        "distance_gspphot": 196.64939880371094,
+        "radial_velocity": 43.16195297241211,
+        "radial_velocity_error": 0.4887014627456665,
+        "rv_nb_transits": 14.0,
+        "rv_chisq_pvalue": 0.2381649762392044,
+        "rv_renormalised_gof": 0.578995943069458,
+        "rv_amplitude_robust": 5.619670867919922,
+        "rv_time_duration": 902.2185668945312,
+        "rv_expected_sig_to_noise": 50.93445587158203,
+        "rv_template_teff": 5500.0,
+        "grvs_mag": 10.330057144165039
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5541.88,
+        "mass_msun": 0.975,
+        "radius_rsun": 1.17987
+      },
+      "distance_pc_from_parallax": 198.23267845859414,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 2.809835433959961,
+        "mass_msun_at_period_days": {
+          "30": 0.041456036970984385,
+          "100": 0.06279062316428877,
+          "300": 0.09226648237409814,
+          "1000": 0.14208412306679002
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 1.1009827852249146,
+        "radius_flame_lower": 1.07856285572052,
+        "radius_flame_upper": 1.1234095096588135,
+        "radius_gspphot": 1.1217999458312988,
+        "radius_gspphot_lower": 1.1176999807357788,
+        "radius_gspphot_upper": 1.126099944114685
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 45,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.17987,
+              "radius_rjup": [
+                0.6802291165031795,
+                1.3993215915246218,
+                3.8044182135968705
+              ],
+              "radius_rjup_p2_5": 0.5301028493128652
+            },
+            "radius_flame": {
+              "radius_rsun": 1.1009827852249146,
+              "radius_rjup": [
+                0.6347483598012946,
+                1.3057616375212,
+                3.5500512437525122
+              ],
+              "radius_rjup_p2_5": 0.49465967563557134
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.1217999458312988,
+              "radius_rjup": [
+                0.6467500538585939,
+                1.330450715394821,
+                3.617174897177296
+              ],
+              "radius_rjup_p2_5": 0.5040126010867209
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [
+          "SIMBAD: TYC 2469-1203-1",
+          "SIMBAD: DESI J121.6445+31.8087"
+        ],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 20,
+      "tic_id": 139193533,
+      "vetting": "tike:previews/vetting@7bcf3e1/139193533/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "PASS",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 876873687227407104,
+      "gaia_dr3": {
+        "ruwe": 0.8796518445014954,
+        "astrometric_excess_noise": 0.0,
+        "astrometric_excess_noise_sig": 0.0,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.015412388369441032,
+        "non_single_star": 0.0,
+        "parallax": 1.1120434741924252,
+        "parallax_error": 0.01580447517335415,
+        "phot_g_mean_mag": 13.039721488952637,
+        "bp_rp": 0.9619054794311523,
+        "teff_gspphot": null,
+        "logg_gspphot": null,
+        "distance_gspphot": null,
+        "radial_velocity": -5.05558443069458,
+        "radial_velocity_error": 1.7199381589889526,
+        "rv_nb_transits": 14.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 920.157958984375,
+        "rv_expected_sig_to_noise": 14.493961334228516,
+        "rv_template_teff": 5250.0,
+        "grvs_mag": 12.205912590026855
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5424.0,
+        "mass_msun": 0.94,
+        "radius_rsun": 2.22945
+      },
+      "distance_pc_from_parallax": 899.245419093177,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": null,
+        "radius_flame_lower": null,
+        "radius_flame_upper": null,
+        "radius_gspphot": null,
+        "radius_gspphot_lower": null,
+        "radius_gspphot_upper": null
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 45,
+          "radii": {
+            "tic": {
+              "radius_rsun": 2.22945,
+              "radius_rjup": [
+                1.637802425333982,
+                1.8150993366591979,
+                2.8274566417806977
+              ],
+              "radius_rjup_p2_5": 1.500458396223018
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 20,
+      "tic_id": 367519171,
+      "vetting": "tike:previews/vetting@7bcf3e1/367519171/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "PASS",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 876506965739845504,
+      "gaia_dr3": {
+        "ruwe": 1.0682315826416016,
+        "astrometric_excess_noise": 0.10898387432098389,
+        "astrometric_excess_noise_sig": 11.044490814208984,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.020532673224806786,
+        "non_single_star": 0.0,
+        "parallax": 6.045450710009264,
+        "parallax_error": 0.020288439467549324,
+        "phot_g_mean_mag": 12.94848918914795,
+        "bp_rp": 1.378462791442871,
+        "teff_gspphot": 4594.72314453125,
+        "logg_gspphot": 4.64169979095459,
+        "distance_gspphot": 163.55670166015625,
+        "radial_velocity": -37.302947998046875,
+        "radial_velocity_error": 1.8010427951812744,
+        "rv_nb_transits": 14.0,
+        "rv_chisq_pvalue": 0.01299519743770361,
+        "rv_renormalised_gof": 2.3940491676330566,
+        "rv_amplitude_robust": 22.51787567138672,
+        "rv_time_duration": 972.145263671875,
+        "rv_expected_sig_to_noise": 18.187259674072266,
+        "rv_template_teff": 4500.0,
+        "grvs_mag": 11.879572868347168
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 4512.0,
+        "mass_msun": 0.709,
+        "radius_rsun": 0.683676
+      },
+      "distance_pc_from_parallax": 165.41363877871527,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 11.25893783569336,
+        "mass_msun_at_period_days": {
+          "30": 0.14828429807935287,
+          "100": 0.23644426798236573,
+          "300": 0.3731352540667416,
+          "1000": 0.648254838533544
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 0.6669955253601074,
+        "radius_flame_lower": 0.6505574584007263,
+        "radius_flame_upper": 0.6834359765052795,
+        "radius_gspphot": 0.6812999844551086,
+        "radius_gspphot_lower": 0.6779999732971191,
+        "radius_gspphot_upper": 0.6840000152587891
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 45,
+          "radii": {
+            "tic": {
+              "radius_rsun": 0.683676,
+              "radius_rjup": [
+                0.4194940909541942,
+                0.4655963602075759,
+                0.519953835854238
+              ],
+              "radius_rjup_p2_5": 0.37823144035168166
+            },
+            "radius_flame": {
+              "radius_rsun": 0.6669955253601074,
+              "radius_rjup": [
+                0.40925918356276,
+                0.45423663969834527,
+                0.5072678899194949
+              ],
+              "radius_rjup_p2_5": 0.36900326801742356
+            },
+            "radius_gspphot": {
+              "radius_rsun": 0.6812999844551086,
+              "radius_rjup": [
+                0.418036200840899,
+                0.463978248427291,
+                0.5181468126493639
+              ],
+              "radius_rjup_p2_5": 0.3769169525214196
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 20,
+      "tic_id": 367518654,
+      "vetting": "tike:previews/vetting@7bcf3e1/367518654/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "PASS",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 876377493949403776,
+      "gaia_dr3": {
+        "ruwe": 2.0434374809265137,
+        "astrometric_excess_noise": 0.25055965781211853,
+        "astrometric_excess_noise_sig": 50.88468933105469,
+        "ipd_frac_multi_peak": 39.0,
+        "ipd_gof_harmonic_amplitude": 0.05155564099550247,
+        "non_single_star": 0.0,
+        "parallax": 3.828969128350144,
+        "parallax_error": 0.03743297979235649,
+        "phot_g_mean_mag": 12.79841136932373,
+        "bp_rp": 1.0495176315307617,
+        "teff_gspphot": 5045.25927734375,
+        "logg_gspphot": 4.476799964904785,
+        "distance_gspphot": 256.91009521484375,
+        "radial_velocity": -7.888510704040527,
+        "radial_velocity_error": 3.5101916790008545,
+        "rv_nb_transits": 6.0,
+        "rv_chisq_pvalue": 0.3091708719730377,
+        "rv_renormalised_gof": 0.1931157410144806,
+        "rv_amplitude_robust": 20.63690185546875,
+        "rv_time_duration": 653.7066040039062,
+        "rv_expected_sig_to_noise": 10.689355850219727,
+        "rv_template_teff": 5750.0,
+        "grvs_mag": 11.833596229553223
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 5224.0,
+        "mass_msun": 0.89,
+        "radius_rsun": 0.809309
+      },
+      "distance_pc_from_parallax": 261.1669006667828,
+      "rv": {
+        "variable_katz2023": false,
+        "k_min_kms": 10.318450927734375,
+        "mass_msun_at_period_days": {
+          "30": 0.15508247026241054,
+          "100": 0.2447276290840394,
+          "300": 0.380599399289171,
+          "1000": 0.6448647911889478
+        }
+      },
+      "nss_two_body_orbits": [],
+      "gaia_radii": {
+        "radius_flame": 0.8552194237709045,
+        "radius_flame_lower": 0.8358086943626404,
+        "radius_flame_upper": 0.8746224641799927,
+        "radius_gspphot": 0.8565000295639038,
+        "radius_gspphot_lower": 0.8482000231742859,
+        "radius_gspphot_upper": 0.8658999800682068
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 47,
+          "radii": {
+            "tic": {
+              "radius_rsun": 0.809309,
+              "radius_rjup": [
+                0.48054537728974517,
+                0.5385193249642517,
+                0.6378904658805663
+              ],
+              "radius_rjup_p2_5": 0.4338372433238355
+            },
+            "radius_flame": {
+              "radius_rsun": 0.8552194237709045,
+              "radius_rjup": [
+                0.5078057215000795,
+                0.5690684111821614,
+                0.6740766711593864
+              ],
+              "radius_rjup_p2_5": 0.45844793181067844
+            },
+            "radius_gspphot": {
+              "radius_rsun": 0.8565000295639038,
+              "radius_rjup": [
+                0.5085661099227415,
+                0.5699205343726749,
+                0.6750860337463657
+              ],
+              "radius_rjup_p2_5": 0.45913441186590986
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [
+          "SIMBAD: UCAC4 595-042937"
+        ],
+        "not_reached": []
+      }
+    },
+    {
+      "campaign": 20,
+      "tic_id": 361980695,
+      "vetting": "tike:previews/vetting@7bcf3e1/361980695/vetting.json",
+      "verdict": "TCE, vetting inconclusive",
+      "results": {
+        "T1": "INCONCLUSIVE",
+        "T2": "INCONCLUSIVE",
+        "T3": "INCONCLUSIVE",
+        "T6": "PASS"
+      },
+      "gaia_dr3_source_id": 878048687200973824,
+      "gaia_dr3": {
+        "ruwe": 1.7219107151031494,
+        "astrometric_excess_noise": 0.1565467268228531,
+        "astrometric_excess_noise_sig": 27.314794540405273,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.042803894728422165,
+        "non_single_star": 1.0,
+        "parallax": 1.1726499632607152,
+        "parallax_error": 0.025666333734989166,
+        "phot_g_mean_mag": 12.709484100341797,
+        "bp_rp": 0.6443624496459961,
+        "teff_gspphot": 6440.62158203125,
+        "logg_gspphot": 4.030099868774414,
+        "distance_gspphot": 900.1254272460938,
+        "radial_velocity": 20.76813316345215,
+        "radial_velocity_error": 3.0560576915740967,
+        "rv_nb_transits": 14.0,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": 784.6564331054688,
+        "rv_expected_sig_to_noise": 15.721421241760254,
+        "rv_template_teff": 6500.0,
+        "grvs_mag": 12.146374702453613
+      },
+      "nss_entries": {
+        "nss_two_body_orbit": [
+          878048687200973824
+        ],
+        "nss_acceleration_astro": [],
+        "nss_non_linear_spectro": [],
+        "nss_vim_fl": []
+      },
+      "tic": {
+        "teff_k": 6587.54,
+        "mass_msun": 1.37,
+        "radius_rsun": 1.47611
+      },
+      "distance_pc_from_parallax": 852.7693952416643,
+      "rv": {
+        "variable_katz2023": null,
+        "k_min_kms": null,
+        "mass_msun_at_period_days": null
+      },
+      "nss_two_body_orbits": [
+        {
+          "nss_solution_type": "Orbital",
+          "period": 487.30249451991773,
+          "period_error": 8.681021690368652,
+          "eccentricity": 0.00028812850906231657,
+          "eccentricity_error": null,
+          "semi_amplitude_primary": null,
+          "significance": 15.970483779907227,
+          "goodness_of_fit": 2.633527994155884
+        }
+      ],
+      "gaia_radii": {
+        "radius_flame": 1.724527359008789,
+        "radius_flame_lower": 1.6773613691329956,
+        "radius_flame_upper": 1.7737095355987549,
+        "radius_gspphot": 1.875100016593933,
+        "radius_gspphot_lower": 1.7388999462127686,
+        "radius_gspphot_upper": 2.265700101852417
+      },
+      "t3_radius_with_gaia_radius": [
+        {
+          "sector": 47,
+          "radii": {
+            "tic": {
+              "radius_rsun": 1.47611,
+              "radius_rjup": [
+                1.3164228674338492,
+                2.9971850672746303,
+                5.485827958507504
+              ],
+              "radius_rjup_p2_5": 1.0122694322729349
+            },
+            "radius_flame": {
+              "radius_rsun": 1.724527359008789,
+              "radius_rjup": [
+                1.537966175227099,
+                3.501587041973632,
+                6.409048378008091
+              ],
+              "radius_rjup_p2_5": 1.1826261800563445
+            },
+            "radius_gspphot": {
+              "radius_rsun": 1.875100016593933,
+              "radius_rjup": [
+                1.672249724322607,
+                3.8073190814924005,
+                6.9686379036988315
+              ],
+              "radius_rjup_p2_5": 1.2858841341448206
+            }
+          }
+        }
+      ],
+      "catalogues_within_arcsec": 42.0,
+      "catalogues": {
+        "vsx": [],
+        "tess_ebs": [],
+        "other": [],
+        "not_reached": []
+      }
+    }
+  ]
+}

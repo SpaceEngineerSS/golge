@@ -76,6 +76,23 @@ def intervals(centres: np.ndarray, half_width: float) -> list[tuple[float, float
     return out
 
 
+def union_days(spans: list[tuple[float, float]]) -> float:
+    """Return the days covered by the union of ``spans``, each overlap counted once.
+
+    The light curves of one sector (TESS-SPOC and QLP) cover the same days, so
+    summing their covered days would count a day once per product.
+    """
+    total, end = 0.0, -np.inf
+    for lo, hi in sorted(spans):
+        if lo > end:
+            total += hi - lo
+            end = hi
+        elif hi > end:
+            total += hi - end
+            end = hi
+    return float(total)
+
+
 def events(  # noqa: PLR0913, PLR0917 - one scan and the event it is compared with
     found: Scan,
     t0: float,

@@ -6,6 +6,11 @@ with 95 % Clopper-Pearson intervals. Only injections with at least one
 transit in the light curve count, as in the campaign's own completeness
 table, against whose totals per mode the figure is checked.
 
+A single event counts as recovered only by a promoted single TCE. The
+injection campaign put up to ten single events on a star in one search, and
+two of them could be found together as one duo TCE; the campaign's own table
+counts those, but a real lone transit cannot be found that way.
+
 Reads ``data:campaigns/injection/injection_recovery.parquet`` (one row per
 injected signal) and ``completeness_mode.parquet`` beside it.
 """
@@ -63,6 +68,11 @@ def main() -> None:
         if (len(part), int(part["recovered"].sum())) != totals[mode]:
             msg = f"injection_recovery.parquet does not give the {mode} totals of the table"
             raise SystemExit(msg)
+    covered = covered.copy()
+    lone = covered["mode"] == "single"
+    covered.loc[lone, "recovered"] = (
+        covered.loc[lone, "recovered_as"].astype(str).str.contains("single")
+    )
 
     panels: list[tuple[str, np.ndarray, bool, str, list[float] | None]] = [
         ("radius_ratio", np.linspace(0.02, 0.2, 10), False, "Injected radius ratio", None),

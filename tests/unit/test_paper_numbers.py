@@ -3,6 +3,7 @@
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
@@ -48,17 +49,26 @@ def test_configuration_values_are_read_by_their_key_path() -> None:
         numbers_table.config_value(data, "single.missing")
 
 
-def test_the_covered_share_of_phases() -> None:
-    # One window of 10 d: a 40 d orbit puts a transit in it for a quarter of phases.
-    assert rate_limit.covered_share([(0.0, 10.0)], 40.0) == pytest.approx(0.25)
-    # Two windows a period apart cover the same phases once.
-    assert rate_limit.covered_share([(0.0, 10.0), (40.0, 50.0)], 40.0) == pytest.approx(0.25)
-    # Half a period apart, they cover half of the phases.
-    assert rate_limit.covered_share([(0.0, 10.0), (20.0, 30.0)], 40.0) == pytest.approx(0.5)
-    # A window longer than the period covers every phase.
-    assert rate_limit.covered_share([(0.0, 50.0)], 40.0) == 1.0
+def test_the_transit_count_of_each_phase() -> None:
+    # One window of 10 d: a 40 d orbit puts one transit in it for a quarter of phases.
+    one = rate_limit.transit_counts([(0.0, 10.0)], 40.0)
+    assert np.mean(one >= 1) == pytest.approx(0.25)
+    assert one.max() == 1
+    # Two windows a period apart: the same quarter of phases, now with two transits.
+    two = rate_limit.transit_counts([(0.0, 10.0), (40.0, 50.0)], 40.0)
+    assert np.mean(two >= 1) == pytest.approx(0.25)
+    assert set(np.unique(two)) == {0, 2}
+    # Half a period apart, they cover half of the phases once each.
+    half = rate_limit.transit_counts([(0.0, 10.0), (20.0, 30.0)], 40.0)
+    assert np.mean(half >= 1) == pytest.approx(0.5)
+    assert half.max() == 1
+    # A window longer than the period holds a transit at every phase, two at a quarter.
+    long = rate_limit.transit_counts([(0.0, 50.0)], 40.0)
+    assert long.min() == 1
+    assert np.mean(long == 2) == pytest.approx(0.25)
 
 
 def test_the_poisson_upper_limits() -> None:
     assert rate_limit.poisson_upper(0, 0.95) == pytest.approx(2.9957, abs=1e-4)
     assert rate_limit.poisson_upper(1, 0.95) == pytest.approx(4.7439, abs=1e-4)
+    assert rate_limit.poisson_upper(2, 0.95) == pytest.approx(6.2958, abs=1e-4)

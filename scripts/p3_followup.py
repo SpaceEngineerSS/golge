@@ -1395,7 +1395,9 @@ def run(tic: int) -> dict[str, Any]:  # noqa: PLR0915 - the steps in their pre-r
             "sectors": len(sectors),
             "sectors_with_data": int(sectors["products"].astype(bool).sum()),
             "future_sectors": sectors.loc[sectors["future"], "sector"].astype(int).tolist(),
-            "covered_days": float(coverage_table["covered_days"].sum()),
+            # The union of the light curves' covered intervals: TESS-SPOC and QLP of one
+            # sector cover the same days (the sum counted them once per product).
+            "covered_days": coverage.union_days(spans),
             "events_found": len(events),
             "events_matching": len(matching),
         },

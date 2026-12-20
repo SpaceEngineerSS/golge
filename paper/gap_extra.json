@@ -1,0 +1,211 @@
+{
+ "label": "exploratory, validation incomplete; checks added after the review, not pre-registered",
+ "written_utc": "2026-12-20T09:19:42+00:00",
+ "tic_id": 284992028,
+ "campaign": 17,
+ "verdict": "candidate",
+ "results": {
+  "T1": "PASS",
+  "T2": "INCONCLUSIVE",
+  "T3": "PASS",
+  "T6": "PASS"
+ },
+ "t6_old": {
+  "T6": "INCONCLUSIVE",
+  "verdict": "TCE, vetting inconclusive",
+  "not_reached": [
+   "SIMBAD"
+  ],
+  "known_tables": [
+   "exofop_toi: not on disk",
+   "exofop_ctoi: not on disk",
+   "nea_toi: not on disk",
+   "nea_pscomppars: not on disk",
+   "tess_ebs: not on disk"
+  ]
+ },
+ "reading_before_vetting": "stellar variability at a data gap",
+ "event": {
+  "t0_btjd": 3266.5937638888186,
+  "duration_days": 0.0520833333333333,
+  "depth": 0.0078650013597233,
+  "sector": 72
+ },
+ "event_products": [
+  {
+   "product": "TESS-SPOC",
+   "sector": 72,
+   "detrend_window_days": 0.5,
+   "in_event_cadences": 23,
+   "depth_detrended": 0.005551068531927772,
+   "depth_detrended_error": 0.000638268260856452,
+   "depth_raw": 0.007889902493211975,
+   "flagged_within_half_window": 2,
+   "gaps": [
+    {
+     "start_btjd": 3266.3459197499624,
+     "end_btjd": 3266.558904424585,
+     "days": 0.21298467462247572
+    }
+   ],
+   "hours_after_gap_end": 0.8366271416089148
+  },
+  {
+   "product": "QLP",
+   "sector": 72,
+   "detrend_window_days": 0.520833333333333,
+   "in_event_cadences": 23,
+   "depth_detrended": 0.006329906717892464,
+   "depth_detrended_error": 0.0006992909565393307,
+   "depth_raw": 0.008571998151323923,
+   "flagged_within_half_window": 2,
+   "gaps": [
+    {
+     "start_btjd": 3266.3459418804446,
+     "end_btjd": 3266.558926554986,
+     "days": 0.2129846745415307
+    }
+   ],
+   "hours_after_gap_end": 0.8360960119789524
+  }
+ ],
+ "second_event": {
+  "t0_btjd": 2550.3542935458545,
+  "sector": 45,
+  "triage_reasons": "edge; second product shows no dimming",
+  "orbit_days_to_end": 0.2689048425490909,
+  "products": [
+   {
+    "product": "TESS-SPOC",
+    "sector": 45,
+    "detrend_window_days": 0.5,
+    "in_event_cadences": 8,
+    "depth_detrended": -9.07559718266171e-05,
+    "depth_detrended_error": 0.0007590109046447803,
+    "depth_raw": 0.009450263312620777,
+    "flagged_within_half_window": 0,
+    "gaps": [],
+    "hours_after_gap_end": null
+   },
+   {
+    "product": "QLP",
+    "sector": 45,
+    "detrend_window_days": 0.520833333333333,
+    "in_event_cadences": 8,
+    "depth_detrended": 0.0010129340733574521,
+    "depth_detrended_error": 0.000970368536582318,
+    "depth_raw": 0.010987754728167709,
+    "flagged_within_half_window": 30,
+    "gaps": [],
+    "hours_after_gap_end": null
+   }
+  ]
+ },
+ "t3_fit": {
+  "window_days": 0.2083333333333332,
+  "first_fitted_cadence_days_from_t0": -0.03022936258412301,
+  "last_fitted_cadence_days_from_t0": 0.20822087392343747,
+  "radius_rjup": [
+   0.6443852995752692,
+   2.8471036641452923,
+   5.740774042040581
+  ],
+  "radius_rjup_p2_5": 0.08167312673841547,
+  "t14_days": [
+   0.24981611414221874,
+   0.8311325328965401,
+   1.420199138327957
+  ],
+  "k": [
+   0.042890604449944046,
+   0.18721577529627154,
+   0.38178251606797453
+  ]
+ },
+ "t1": {
+  "offset_arcsec": 5.759433361801872,
+  "offset_sigma": 3.720102109864029,
+  "n_in": 18,
+  "n_out": 45
+ },
+ "durations": {
+  "k_from_depth": 0.08868484289732546,
+  "rho_solar": 0.281103,
+  "rho_error_solar": 0.058389,
+  "periods_days": [
+   1.0,
+   10.0,
+   100.0,
+   1000.0,
+   3000.0
+  ],
+  "central_t14_days_at_rho_minus2sigma_rho_plus2sigma": {
+   "0.1643": [
+    0.15658077301500128,
+    0.3244633442861475,
+    0.6978810834969374,
+    1.503424353098607,
+    2.1683069286619827
+   ],
+   "0.2811": [
+    0.12922772376823,
+    0.27115528083033114,
+    0.5835127416626855,
+    1.2570729517428076,
+    1.8130093009895951
+   ],
+   "0.3979": [
+    0.11440755483668005,
+    0.2414422702761824,
+    0.5196960398335141,
+    1.1196037429332353,
+    1.614745457156562
+   ]
+  },
+  "b_for_tce_duration": [
+   1.0051827154471007,
+   1.06848973906158,
+   1.0843301035257362,
+   1.0877594607808627,
+   1.0882493689601664
+  ],
+  "one_minus_k": 0.9113151571026745
+ },
+ "photometric_periods": [
+  {
+   "sector": 45,
+   "product": "QLP",
+   "period_days": 3.3223063686392544,
+   "power": 0.7033473707545148,
+   "peak_to_peak": 0.053409001429921
+  },
+  {
+   "sector": 45,
+   "product": "TESS-SPOC",
+   "period_days": 3.320250087155249,
+   "power": 0.685808186422962,
+   "peak_to_peak": 0.05292293591581354
+  },
+  {
+   "sector": 72,
+   "product": "QLP",
+   "period_days": 3.3030438901750636,
+   "power": 0.8520043155517498,
+   "peak_to_peak": 0.05085789539921326
+  },
+  {
+   "sector": 72,
+   "product": "TESS-SPOC",
+   "period_days": 3.2948743052069767,
+   "power": 0.8515428246093566,
+   "peak_to_peak": 0.04817689127122138
+  }
+ ],
+ "photometric_period_days": 3.3116469886651565,
+ "rv_k_min_kms": 52.652183532714844,
+ "companion_mass_msun": {
+  "at_photometric_period": 0.49199466381156015,
+  "at_twice_photometric_period": 0.6655569788359814
+ },
+ "rv_assumptions": "K >= half the robust peak-to-peak amplitude; circular; sin i = 1; TIC mass"
+}

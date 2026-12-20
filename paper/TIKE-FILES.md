@@ -45,4 +45,13 @@ These give the run times and the decisions made on TIKE.
 - `campaigns/cotrend/retention/*_summary.json`: the basis decisions.
 - `runs/p3_*.log`, `runs/p3_campaign_series.*`.
 
+## Read after the review of 2026-12-19, on the development machine
+
+The review's checks read files already here; nothing new came from TIKE.
+
+- `previews/vetting@7bcf3e1/<TIC>/`: the vetting of every other survivor star, run on the development machine against the copy of the TIKE files (campaigns 4 to 20) and against the development machine's own data (campaign 2). The TESScut cubes it fetched are in `cache/tesscut/`.
+- `campaigns/campaign-<N>/files.parquet`: which sectors of each star have a TESS-SPOC light curve (the rate limit).
+- `campaigns/injection/lightcurves/tic<TIC>_points.parquet` and `tic_params.parquet`: the injection campaign's stars, to draw its single events again (the rate limit).
+- `paper/cand_extra.json`, in the repository: the Gaia DR3 query and the PRF chi-squares of TIC 28245562 (`paper/scripts/cand_extra.py`).
+
 No sealed gate file, lock, raw cache other than those cutouts, or basis travels. PNG files are left out: every figure is drawn again from the tables.

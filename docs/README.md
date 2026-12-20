@@ -4,6 +4,7 @@
 |---|---|
 | [reproducibility.md](reproducibility.md) | One command per stage, the data each needs, run times |
 | [preregistrations.md](preregistrations.md) | Every pre-registered rule with its commit and date |
+| [lessons.md](lessons.md) | Weaknesses of the rules that results have shown, for the next pre-registration |
 | [glossary.md](glossary.md) | The terms used in the reports and the code |
 | [tike.md](tike.md) | Running on STScI's TIKE, and the MAST help desk's permission |
 | [RELEASE.md](RELEASE.md) | The steps of a release, Zenodo included |

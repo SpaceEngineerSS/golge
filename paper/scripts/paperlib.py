@@ -16,13 +16,14 @@ holds it, else from the untagged one; newest is latest in the history.
 """
 
 import functools
+import json
 import os
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
@@ -38,6 +39,10 @@ VETTING_RUN = "vetting@ef08fcd"
 FOLLOWUP_RUN = "followup@28e6156"
 CANDIDATE_TIC = 28245562
 VETTED_TICS = (171516986, 176968859, 28245562)
+# The vetting of every other survivor star, run after the review (same rules, code 7bcf3e1):
+# its outputs lie beside each campaign's own previews (the workstation's data for
+# campaigns 1 to 3, the TIKE archive for the others).
+SURVEY_VETTING_RUN = "vetting@7bcf3e1"
 
 
 def tike_root() -> Path:
@@ -114,6 +119,37 @@ def preview_file(campaign: int, rel: str) -> Source | None:
 def vetting_file(tic: int, name: str) -> Source:
     """Return a file of the vetting run of one star."""
     return Source("tike", f"previews/{VETTING_RUN}/{tic}/{name}")
+
+
+def survey_vetting_file(campaign: int, tic: int, name: str) -> Source:
+    """Return a file of the vetting of one survivor star run after the review."""
+    return Source(_root_of(campaign), f"previews/{SURVEY_VETTING_RUN}/{tic}/{name}")
+
+
+def survey_vetting(campaign: int, tic: int) -> dict[str, Any]:
+    """Return a survivor star's vetting.json, with its T6 re-run applied when there is one.
+
+    The vetting run after the review read a data copy without the
+    known-object tables, and SIMBAD timed out for most stars; T6 was run
+    again with the tables in place (scripts/p3_vetting_t6.py), which writes
+    ``t6_rerun.json`` beside ``vetting.json``. The tests T1 to T5 are those
+    of vetting.json; T6, its catalogue entries and the verdict are the re-run's.
+    """
+    v: dict[str, Any] = json.loads(
+        survey_vetting_file(campaign, tic, "vetting.json").path.read_text(encoding="utf-8")
+    )
+    rerun = survey_vetting_file(campaign, tic, "t6_rerun.json")
+    if rerun.exists():
+        new = json.loads(rerun.path.read_text(encoding="utf-8"))["new"]
+        v["results"] = {**v["results"], "T6": new["T6"]}
+        v["verdict"] = new["verdict"]
+        v["deciding_tests"] = new["deciding"]
+        v["catalogues"] = {
+            "entries": new["entries"],
+            "not_reached": new["not_reached"],
+            "provenance": new["provenance"],
+        }
+    return v
 
 
 def followup_file(name: str) -> Source:

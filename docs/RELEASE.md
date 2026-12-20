@@ -57,6 +57,8 @@ Commit these as "Record the Zenodo DOI of v1.0.0" and push. They change no code,
 ## 6. The paper as its own record
 
 1. Build the PDF: `make -C paper` (or `make -C paper pdf` from the committed numbers and figures). It is written to `paper/golge.pdf`.
+
+   **The research note is not built or shipped** (decided 2026-12-20). `paper/rnaas.tex` stays in the repository as it is, but it is behind the survey paper: it still reports one candidate and the first version's framing, and it will probably not be submitted. Build only the survey paper, `make -C paper golge.pdf`; `make -C paper pdf` would also build `paper/rnaas.pdf`, which is not uploaded anywhere.
 2. On Zenodo, "New upload" (the plus icon in the header). Upload `paper/golge.pdf`.
 3. Resource type: Publication, with the preprint subtype if the form offers it. Fill in title, author and licence as in the paper.
 4. Under related works, link the software DOI of step 5. Zenodo's page on related identifiers could not be read on 2026-12-19; choose the relation the form offers for "is supplemented by" the software.

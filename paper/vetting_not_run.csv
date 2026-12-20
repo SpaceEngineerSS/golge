@@ -1,0 +1,3 @@
+campaign,tic_id,reason,detail
+5,10659994,"every TESScut cadence at the event flagged (stray light)","Every TESScut cadence of Sector 26 within a day of the event has quality flag 2048 (stray light), so T1 has no in-event or out-of-event cadence and scripts/p3_vetting.py stops (cache/tesscut/tic10659994_s0026_15px.fits, QUALITY column)"
+6,407928279,"every TESScut cadence in the event flagged (stray light)","Every TESScut cadence of Sector 86 within 0.1 d of the event has quality flag 2048 (stray light); 30 out-of-event cadences remain, no in-event one, so T1 cannot run and scripts/p3_vetting.py stops (cache/tesscut/tic407928279_s0086_15px.fits, QUALITY column)"

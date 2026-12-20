@@ -4,6 +4,23 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- The follow-up's covered time (F1 `covered_days`) is the union of the light curves' covered intervals; before, it summed them, so a day covered by TESS-SPOC and QLP of one sector counted twice (TIC 28245562: 66.4 d, now 37.2 d). The period exclusions were not affected ([report](docs/reports/p3-review-2026-12-19.md)).
+- The paper's rate limit (`paper/scripts/rate_limit.py`) applies the triage's keep rate only to companions of at most 2 Jupiter radii for each star, counts only sectors with a TESS-SPOC light curve and stars with at most two transits in their data, and counts an injected single event as recovered only by a single TCE. Before, it gave N_eff 79 and limits of 3.8 % (no detection) and 6.0 % (one); now N_eff 22 and limits of 13.6 % (no detection) and 28.7 % (two, both stars the rules keep as candidates counted) ([report](docs/reports/p3-review-2026-12-19.md)).
+- Figure 3 of the paper counts an injected single event as recovered only by a promoted single TCE. The injection campaign put up to ten single events on a star in one search, and two could be found together as one duo TCE (290 of 686 recovered singles).
+
+### Added
+
+- `paper/scripts/cand_extra.py`: the Gaia DR3 astrometry and radial velocities of TIC 28245562, the companion mass they imply, and the PRF chi-square of the target and the neighbour alone (`paper/cand_extra.json`).
+- The vetting tests T1 to T6 ran on every other survivor star of the triage, with the pre-registered rules unchanged (run `vetting@7bcf3e1`); Table 2 of the paper gives each verdict.
+- `scripts/p3_vetting_t6.py` runs T6 again on stars already vetted, with the same rules, and writes `t6_rerun.json` beside `vetting.json` with the old and new T6 and verdict. The survivor vetting read a data copy without the known-object tables, which T6 skipped without counting them as not reached, and SIMBAD timed out for most stars; with the tables in place and SIMBAD answering, the verdict of TIC 284992028 changed from "TCE, vetting inconclusive" to "candidate". No other verdict changed.
+- `paper/scripts/inconclusive_extra.py`: the Gaia DR3 checks of TIC 28245562 (astrometry, non-single-star solutions and their orbits, radial-velocity variability by Katz et al. 2023 and the companion mass it implies, FLAME and GSP-Phot radii), for every star the rules keep open or as a candidate (`paper/inconclusive_extra.json`); added after the review, not pre-registered.
+- `paper/scripts/gap_extra.py` and `fig_gap.py`: TIC 284992028's event at a 0.21-d data gap, its 3.31-d variability and the T3 fit without data before ingress (`paper/gap_extra.json`, `figures/gap_event.pdf`).
+- The survey paper names its two most-examined stars by their verdicts: TIC 284992028 is the one candidate under the vetting rule, and TIC 28245562 a TCE whose vetting is inconclusive, followed up. Section 8 says that the no-detection limit treats the 18 other inconclusive stars and the 2 not vetted as non-detections on the strength of readings and added checks, and that counting all 22 stars the vetting did not rule out gives no bound (143 %). Figure 8 shows every survivor with its verdict class. The introduction cites the first version and the review report.
+- `docs/RELEASE.md`: the research note (`paper/rnaas.tex`) is not built or shipped.
+- `docs/lessons.md`: weaknesses of the rules shown by results, for the next pre-registration (the edge rule's 0.5-d gap length; T3 without data before ingress). The rules in force are unchanged.
+
 ## [1.0.0] - unreleased
 
 The first public release: the code and records of the exploratory survey of TESS full-frame-image light curves for long-period single and duo transits. Every result is labelled "exploratory, validation incomplete"; the validation gate has not passed.

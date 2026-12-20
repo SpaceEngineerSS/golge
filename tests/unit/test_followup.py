@@ -383,3 +383,12 @@ def test_the_prf_images_hold_the_fitted_model_and_its_residual(tmp_path: Path) -
         arrays.write_prf(tmp_path, images, {"share_target": 1.0})
     arrays.write_bootstrap(tmp_path, [0.9, 1.1], [20.0, 21.0])
     assert len(pd.read_parquet(tmp_path / arrays.BOOTSTRAP)) == 2
+
+
+def test_union_days_counts_a_day_covered_by_two_products_once() -> None:
+    # Two products of one sector cover the same days: the union, not the sum.
+    spoc = [(0.0, 10.0), (12.0, 20.0)]
+    qlp = [(5.0, 15.0)]
+    assert coverage.union_days(spoc + qlp) == pytest.approx(20.0)
+    assert coverage.union_days([]) == 0.0
+    assert coverage.union_days([(3.0, 4.0), (0.0, 1.0)]) == pytest.approx(2.0)

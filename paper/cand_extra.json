@@ -1,0 +1,87 @@
+{
+  "label": "exploratory, validation incomplete",
+  "written_utc": "2026-12-19T20:11:02+00:00",
+  "followup": "tike:previews/followup@28e6156/28245562/followup.json",
+  "gaia_dr3": {
+    "tap_url": "https://gea.esac.esa.int/tap-server/tap",
+    "query": "SELECT source_id, ruwe, astrometric_excess_noise, astrometric_excess_noise_sig, ipd_frac_multi_peak, ipd_gof_harmonic_amplitude, non_single_star, parallax, parallax_error, phot_g_mean_mag, bp_rp, teff_gspphot, logg_gspphot, distance_gspphot, radial_velocity, radial_velocity_error, rv_nb_transits, rv_chisq_pvalue, rv_renormalised_gof, rv_amplitude_robust, rv_time_duration, rv_expected_sig_to_noise, rv_template_teff, grvs_mag FROM gaiadr3.gaia_source WHERE source_id IN (299142174359616256, 299142174359616384)",
+    "sources": {
+      "299142174359616256": {
+        "ruwe": 1.0893748998641968,
+        "astrometric_excess_noise": 0.0677233561873436,
+        "astrometric_excess_noise_sig": 4.728824138641357,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.07728726416826248,
+        "non_single_star": 0.0,
+        "parallax": 2.4734259052187384,
+        "parallax_error": 0.021343065425753593,
+        "phot_g_mean_mag": 12.68459415435791,
+        "bp_rp": 0.890742301940918,
+        "teff_gspphot": 5427.5087890625,
+        "logg_gspphot": 4.292799949645996,
+        "distance_gspphot": 402.6393127441406,
+        "radial_velocity": -15.01539421081543,
+        "radial_velocity_error": 4.469137668609619,
+        "rv_nb_transits": 11.0,
+        "rv_chisq_pvalue": 5.364597654988756e-13,
+        "rv_renormalised_gof": 6.943564414978027,
+        "rv_amplitude_robust": 38.46687316894531,
+        "rv_time_duration": 922.1669311523438,
+        "rv_expected_sig_to_noise": 13.258979797363281,
+        "rv_template_teff": 5250.0,
+        "grvs_mag": 11.932523727416992
+      },
+      "299142174359616384": {
+        "ruwe": 0.9713660478591919,
+        "astrometric_excess_noise": 0.0,
+        "astrometric_excess_noise_sig": 0.0,
+        "ipd_frac_multi_peak": 0.0,
+        "ipd_gof_harmonic_amplitude": 0.09066429734230042,
+        "non_single_star": 0.0,
+        "parallax": 0.5951854803625451,
+        "parallax_error": 0.0575508177280426,
+        "phot_g_mean_mag": 15.88769245147705,
+        "bp_rp": 0.8652286529541016,
+        "teff_gspphot": 5514.875,
+        "logg_gspphot": 3.7602999210357666,
+        "distance_gspphot": 3038.408935546875,
+        "radial_velocity": null,
+        "radial_velocity_error": null,
+        "rv_nb_transits": null,
+        "rv_chisq_pvalue": null,
+        "rv_renormalised_gof": null,
+        "rv_amplitude_robust": null,
+        "rv_time_duration": null,
+        "rv_expected_sig_to_noise": null,
+        "rv_template_teff": null,
+        "grvs_mag": null
+      }
+    },
+    "nss_entries": {
+      "nss_two_body_orbit": [],
+      "nss_acceleration_astro": [],
+      "nss_non_linear_spectro": [],
+      "nss_vim_fl": []
+    }
+  },
+  "rv_variable_katz2023": true,
+  "companion": {
+    "primary_mass_msun": 1.024,
+    "k_min_kms": 19.233436584472656,
+    "assumptions": "K >= half the robust peak-to-peak RV amplitude; circular; sin i = 1",
+    "mass_msun_at_period_days": {
+      "30": 0.3462961659094649,
+      "100": 0.5728490769411636,
+      "300": 0.9524061330901882,
+      "1000": 1.80844491625424
+    }
+  },
+  "prf": {
+    "pixels": 121,
+    "chi2_target_only": 448.03981535749165,
+    "chi2_neighbour_only": 1139.4423762528502,
+    "chi2_background_only": 2038.802114561366,
+    "delta_chi2_neighbour_minus_target": 691.4025608953585,
+    "stars_with_negative_flux": 2
+  }
+}

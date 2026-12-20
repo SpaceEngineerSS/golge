@@ -193,7 +193,7 @@ candRhoStar,0.722139,0.72,tike:previews/followup@28e6156/28245562/followup.json#
 candNeighbourSep,13.974560576676387,14.0,tike:previews/followup@28e6156/28245562/followup.json#neighbour_separation_arcsec
 candNeighbourDG,3.2030982971191406,3.2,tike:previews/followup@28e6156/28245562/followup.json#neighbour_delta_g
 candSectors,2,2,tike:previews/followup@28e6156/28245562/followup.json#F1.sectors_with_data
-candCoveredDays,66.35983784987206,66.4,tike:previews/followup@28e6156/28245562/followup.json#F1.covered_days
+candCoveredDays,37.15365142758151,37.2,tike:previews/followup@28e6156/28245562/lightcurves/tic28245562_points.parquet; tike:previews/followup@28e6156/28245562/coverage.csv#covered_days (union)
 candFutureSectors,0,0,tike:previews/followup@28e6156/28245562/followup.json#F1.future_sectors
 candExclTess,0.353298326222514,35.3,tike:previews/followup@28e6156/28245562/followup.json#F2.mass_excluded_by_tess
 candExclAll,0.36035444699704633,36.0,tike:previews/followup@28e6156/28245562/followup.json#F3_mass_excluded_total
@@ -249,19 +249,82 @@ candBootstrapDraws,200,200,tike:previews/followup@28e6156/28245562/prf_bootstrap
 candPrfResidOut,0.013987295267411083,1.4,tike:previews/followup@28e6156/28245562/prf_images.fits#RESIDUAL_OUT/OUT in MASK
 candPrfResidDiff,0.2628782752977392,26,tike:previews/followup@28e6156/28245562/prf_images.fits#RESIDUAL_IN-OUT/DIFFERENCE in MASK
 candPrfChiDiff,3.651976406383813,3.7,"tike:previews/followup@28e6156/28245562/prf_images.fits#RESIDUAL_OUT-RESIDUAL_IN, WEIGHT in MASK"
-limitStars,35523,"35{,}523","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitStarsWithout,2143,"2{,}143","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitNeff,78.7308128229299,79,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitTransit,0.011945388645990217,1.19,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitCovered,0.5909414713731967,59,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitEfficiency,0.36520042383880436,37,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitUpperZero,2.9957322735539895,3.00,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitUpperOne,4.743864518390577,4.74,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitRateZero,0.038050315577098925,3.8,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitRateOne,0.06025423018380109,6.0,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitPmin,50.0,50,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitPmax,500.0,500,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
-limitConfidence,0.95,95,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitStars,35523,"35{,}523","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitStarsWithout,2143,"2{,}143","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitNeff,21.962849905542978,22,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitTransit,0.011945388645990217,1.19,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitCovered,0.17494089533543283,17,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitEfficiency,0.8066193984713922,81,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitUpperZero,2.9957322735539895,3.00,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitUpperOne,4.743864518390577,4.74,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitRateZero,0.1363999793486695,13.6,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitRateOne,0.21599494322425442,21.6,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitUpperTwo,6.295793621871988,6.30,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitRateTwo,0.28665649717357755,28.7,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitPmin,50.0,50,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitPmax,500.0,500,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitConfidence,0.95,95,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitPlanetShare,0.5755754847668391,58,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitThreeOrMore,0.14076444345916467,14,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitTriageShare,0.7682861719167111,76.8,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitSinglesRegenerated,4986,"4{,}986","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
+limitNeffOld,78.73488929507172,79,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (first method)"
+limitRateZeroOld,0.03804834553493812,3.8,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (first method)"
+limitRateOneOld,0.060251110541505656,6.0,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (first method)"
+limitCoveredOld,0.5909723742363536,59,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (first method)"
+limitEfficiencyOld,0.3652004238386236,37,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (first method)"
+injSinglesCovered,3737,"3{,}737","data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0"
+injSinglesRecoveredOld,686,686,"data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0; recovered"
+injSinglesRecoveredNew,396,396,"data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0; recovered_as contains single"
+injSinglesOnlyDuo,290,290,"data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0; recovered, no single TCE"
+injSinglesShareOld,0.18356970832218358,18.4,"data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0"
+injSinglesShareNew,0.10596735349210597,10.6,"data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0"
+candRuwe,1.0893748998641968,1.09,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.ruwe
+candAen,0.0677233561873436,0.068,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.astrometric_excess_noise
+candAenSig,4.728824138641357,4.7,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.astrometric_excess_noise_sig
+candIpdMulti,0.0,0,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.ipd_frac_multi_peak
+candNonSingle,0.0,0,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.non_single_star
+candRvTransits,11.0,11,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.rv_nb_transits
+candRvGof,6.943564414978027,6.9,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.rv_renormalised_gof
+candRvAmp,38.46687316894531,38.5,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.rv_amplitude_robust
+candRvError,4.469137668609619,4.5,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.radial_velocity_error
+candGaiaTeff,5427.5087890625,"5{,}428",repo:paper/cand_extra.json#gaia_dr3.sources.<target>.teff_gspphot
+candGaiaLogg,4.292799949645996,4.29,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.logg_gspphot
+candRvPvalue,5.364597654988756e-13,5\times10^{-13},repo:paper/cand_extra.json#gaia_dr3.sources.<target>.rv_chisq_pvalue
+candDistance,404.2975364210737,404,repo:paper/cand_extra.json#gaia_dr3.sources.<target>.parallax
+candNssEntries,0,0,repo:paper/cand_extra.json#gaia_dr3.nss_entries
+candKmin,19.233436584472656,19,repo:paper/cand_extra.json#companion.k_min_kms
+candCompMassThirty,0.3462961659094649,0.35,repo:paper/cand_extra.json#companion.mass_msun_at_period_days.30
+candCompMassHundred,0.5728490769411636,0.57,repo:paper/cand_extra.json#companion.mass_msun_at_period_days.100
+candCompMassThreeHundred,0.9524061330901882,0.95,repo:paper/cand_extra.json#companion.mass_msun_at_period_days.300
+candCompMassThousand,1.80844491625424,1.81,repo:paper/cand_extra.json#companion.mass_msun_at_period_days.1000
+candChiTarget,448.03981535749165,448,repo:paper/cand_extra.json#prf.chi2_target_only
+candChiNeighbour,1139.4423762528502,"1{,}139",repo:paper/cand_extra.json#prf.chi2_neighbour_only
+candDeltaChi,691.4025608953585,691,repo:paper/cand_extra.json#prf.delta_chi2_neighbour_minus_target
+candChiPixels,121,121,repo:paper/cand_extra.json#prf.pixels
+candNegativeStars,2,2,repo:paper/cand_extra.json#prf.stars_with_negative_flux
+candEccExample,0.3,0.3,paper/scripts/numbers_table.py#ECC_EXAMPLE
+candEccPeriodLow,0.39512274614903065,0.4,Kipping (2010): ((1 - e) / sqrt(1 - e^2))^3
+candEccPeriodHigh,2.53085910580006,2.5,Kipping (2010): ((1 + e) / sqrt(1 - e^2))^3
+candLdUOne,0.30750519119999997,0.31,tike:previews/followup@28e6156/28245562/followup.json#fit.star.u1
+candLdUTwo,0.2747641732,0.27,tike:previews/followup@28e6156/28245562/followup.json#fit.star.u2
+candLdSigma,0.1,0.10,tike:previews/followup@28e6156/28245562/followup.json#fit.star.ld_sigma
+candRhoStarErr,0.157266,0.16,tike:previews/followup@28e6156/28245562/followup.json#fit.star.rho_error_solar
+candNegativeStarsWord,2,Two,repo:paper/cand_extra.json#prf.stars_with_negative_flux
+candKJupiter,0.04824596180471567,0.05,tike:previews/followup@28e6156/28245562/followup.json#fit.percentiles.period[1]; tike:campaigns/campaign-18/tic_params.parquet#mass
+candTeff,5733.0,"5{,}733",tike:campaigns/campaign-18/tic_params.parquet#Teff
+candLogg,4.34725,4.35,tike:campaigns/campaign-18/tic_params.parquet#logg
+candMass,1.024,1.02,tike:campaigns/campaign-18/tic_params.parquet#mass
+ebLateBgMax,1.0438996554993862,1.0,tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv; campaigns/campaign-N/lightcurves/tic<ID>_points.parquet
+ebLateDepthMin,0.014624470131665568,15,tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv; campaigns/campaign-N/lightcurves/tic<ID>_points.parquet
+ebLateDepthMax,0.3313881524970431,331,tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv; campaigns/campaign-N/lightcurves/tic<ID>_points.parquet
+ebLateDepthDiffMax,0.00570323698585995,6,tike:previews/campaign-17@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-18@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-19@ef08fcd/eb_candidates/eb_candidates.csv; tike:previews/campaign-20@ef08fcd/eb_candidates/eb_candidates.csv; campaigns/campaign-N/lightcurves/tic<ID>_points.parquet
+campaignFourDuos,37654,"37{,}654",tike:previews/campaign-4@3d8d536/promoted_tces.csv#kind
+campaignFourTceStars,180,180,tike:previews/campaign-4@3d8d536/promoted_tces.csv#tic_id
+campaignFourTopFour,26337,"26{,}337",tike:previews/campaign-4@3d8d536/promoted_tces.csv#tic_id
+campaignFourteenDuos,11,11,tike:previews/campaign-14/promoted_tces.csv#kind
+campaignFourteenTceStars,13,13,tike:previews/campaign-14/promoted_tces.csv#tic_id
+campaignFourteenTopFour,26,26,tike:previews/campaign-14/promoted_tces.csv#tic_id
 preregCount,20,20,repo:docs/preregistrations.md
 softwareVersion,1.0.0,1.0.0,repo:pyproject.toml#project.version
 repoUrl,https://github.com/SpaceEngineerSS/golge,\url{https://github.com/SpaceEngineerSS/golge},repo:paper/release.toml#repository_url
@@ -310,6 +373,12 @@ candOtherSnr,10.567432379010224,10.6,tike:previews/followup@28e6156/28245562/eve
 candEventDaysFromStart,1.5976125415209026,1.60,tike:previews/followup@28e6156/28245562/followup.json#tce.orbit_days_from_start
 cBaselineDays,365.25,365.25,repo:configs/selection.toml#baseline.min_days
 cMinGalLat,15.0,15,repo:configs/exploratory.toml#field_rule.min_abs_gal_lat_deg
+cMaxQlpSectors,8,8,repo:configs/exploratory.toml#field_rule.max_qlp_sectors
+cPmaxWindow,1000.0,"1{,}000",repo:configs/detrend.toml#window.p_max_days
+cVetPmin,1.0,1,repo:configs/exploratory.toml#vetting.period_min_days
+cAliasMin,1.0,1,repo:configs/exploratory.toml#vetting.alias_min_days
+cVetPmax,3000.0,"3{,}000",repo:configs/exploratory.toml#vetting.period_max_days
+cRpRsMax,0.2,0.2,repo:configs/detrend.toml#window.rp_rs_max
 cBasisMin,200,200,repo:configs/cotrend.toml#confirm.basis_min
 cBasisCap,600,600,repo:configs/cotrend.toml#confirm.basis_cap
 cSysremK,9,9,repo:configs/cotrend.toml#confirm.k
@@ -336,6 +405,7 @@ cManyTces,20,20,repo:configs/exploratory.toml#review.max_promoted_tces
 cMaxDistinct,2,2,repo:configs/exploratory.toml#triage.repeating.max_distinct_events
 cBadFluxPct,0.02,2,repo:configs/exploratory.toml#triage.bad_flux.max_fraction
 cEdgeDays,0.45,0.45,repo:configs/exploratory.toml#triage.edge.edge_days
+cGapDays,0.5,0.5,repo:configs/exploratory.toml#triage.edge.gap_days
 cSameTimeStars,5,5,repo:configs/exploratory.toml#triage.same_time.min_other_stars
 cSameTimeDays,0.25,0.25,repo:configs/exploratory.toml#triage.same_time.tolerance_days
 cSameTimeRatio,2.4,2.4,repo:configs/exploratory.toml#triage.same_time.min_ratio
@@ -363,6 +433,124 @@ dataDate,2026-12-19T15:54:27+00:00,2026-12-19,previews/campaign-N/triage/triage.
 candFirstSector,17,17,tike:previews/followup@28e6156/28245562/sectors.csv#sector
 candTriageDuration,0.1589457194010416,3.8,tike:previews/campaign-18/triage/triage.json#survivors_shown[28245562].duration_days
 survivorRows,31,31,previews/campaign-N[@newest]/triage/triage.json#survivors_shown
+vetLaterStars,25,25,previews/vetting@7bcf3e1/<TIC>/vetting.json and t6_rerun.json; repo:paper/vetting_not_run.csv
+vetSurvivorStars,28,28,previews/vetting@7bcf3e1/<TIC>/vetting.json and t6_rerun.json; repo:paper/vetting_not_run.csv
+vetLaterNotCandidate,5,5,previews/vetting@7bcf3e1/<TIC>/vetting.json and t6_rerun.json; repo:paper/vetting_not_run.csv
+vetLaterInconclusive,17,17,previews/vetting@7bcf3e1/<TIC>/vetting.json and t6_rerun.json; repo:paper/vetting_not_run.csv
+vetLaterCandidate,1,1,previews/vetting@7bcf3e1/<TIC>/vetting.json and t6_rerun.json; repo:paper/vetting_not_run.csv
+vetLaterNotRun,2,2,previews/vetting@7bcf3e1/<TIC>/vetting.json and t6_rerun.json; repo:paper/vetting_not_run.csv
+inconclusiveStars,18,18,"repo:paper/inconclusive_extra.json#stars: verdict inconclusive, without TIC 28245562"
+inconclusiveRows,20,20,repo:paper/inconclusive_extra.json#stars
+inconclusiveRvVariable,2,2,repo:paper/inconclusive_extra.json#stars.rv.variable_katz2023
+catalogueArcsec,42.0,42,repo:paper/inconclusive_extra.json#catalogues_within_arcsec
+noteVsxTic,348765779,348765779,repo:paper/inconclusive_extra.json#348765779
+noteVsxRuwe,4.883542537689209,4.9,repo:paper/inconclusive_extra.json#348765779.gaia_dr3
+noteVsxAenSig,237.31793212890625,237,repo:paper/inconclusive_extra.json#348765779.gaia_dr3
+noteVsxIpd,0.0,0,repo:paper/inconclusive_extra.json#348765779.gaia_dr3
+noteZtfTic,198152175,198152175,repo:paper/inconclusive_extra.json#198152175
+noteZtfRuwe,1.026612401008606,1.0,repo:paper/inconclusive_extra.json#198152175.gaia_dr3
+noteZtfAenSig,0.0,0,repo:paper/inconclusive_extra.json#198152175.gaia_dr3
+noteZtfIpd,0.0,0,repo:paper/inconclusive_extra.json#198152175.gaia_dr3
+noteOrbitTic,361980695,361980695,repo:paper/inconclusive_extra.json#361980695
+noteOrbitRuwe,1.7219107151031494,1.7,repo:paper/inconclusive_extra.json#361980695.gaia_dr3
+noteOrbitAenSig,27.314794540405273,27,repo:paper/inconclusive_extra.json#361980695.gaia_dr3
+noteOrbitIpd,0.0,0,repo:paper/inconclusive_extra.json#361980695.gaia_dr3
+noteDoubleTic,367518654,367518654,repo:paper/inconclusive_extra.json#367518654
+noteDoubleRuwe,2.0434374809265137,2.0,repo:paper/inconclusive_extra.json#367518654.gaia_dr3
+noteDoubleAenSig,50.88468933105469,51,repo:paper/inconclusive_extra.json#367518654.gaia_dr3
+noteDoubleIpd,39.0,39,repo:paper/inconclusive_extra.json#367518654.gaia_dr3
+noteRuweATic,207363651,207363651,repo:paper/inconclusive_extra.json#207363651
+noteRuweARuwe,2.461311101913452,2.5,repo:paper/inconclusive_extra.json#207363651.gaia_dr3
+noteRuweAAenSig,78.55551147460938,79,repo:paper/inconclusive_extra.json#207363651.gaia_dr3
+noteRuweAIpd,0.0,0,repo:paper/inconclusive_extra.json#207363651.gaia_dr3
+noteRuweBTic,386838610,386838610,repo:paper/inconclusive_extra.json#386838610
+noteRuweBRuwe,2.1016132831573486,2.1,repo:paper/inconclusive_extra.json#386838610.gaia_dr3
+noteRuweBAenSig,50.191749572753906,50,repo:paper/inconclusive_extra.json#386838610.gaia_dr3
+noteRuweBIpd,0.0,0,repo:paper/inconclusive_extra.json#386838610.gaia_dr3
+noteOrbitPeriod,487.30249451991773,487,repo:paper/inconclusive_extra.json#361980695.nss_two_body_orbits[0]
+noteOrbitPeriodErr,8.681021690368652,9,repo:paper/inconclusive_extra.json#361980695.nss_two_body_orbits[0]
+noteOrbitType,Orbital,Orbital,repo:paper/inconclusive_extra.json#361980695.nss_two_body_orbits[0]
+noteRuweBRvPvalue,0.0005270426045171916,5\times10^{-4},repo:paper/inconclusive_extra.json#386838610.gaia_dr3
+noteRuweBRvGof,2.603085994720459,2.6,repo:paper/inconclusive_extra.json#386838610.gaia_dr3
+oddRadiusFlame,0.7585155963897705,0.76,repo:paper/inconclusive_extra.json#63015614.gaia_radii.radius_flame
+oddRadiusGspphot,0.7185999751091003,0.72,repo:paper/inconclusive_extra.json#63015614.gaia_radii.radius_gspphot
+oddTThreeTic,1.6721319909781356,1.67,repo:paper/inconclusive_extra.json#63015614.t3_radius_with_gaia_radius[0].tic
+oddTThreeTicFloor,0.5885579947464259,0.59,repo:paper/inconclusive_extra.json#63015614.t3_radius_with_gaia_radius[0].tic
+oddTThreeFlame,1.8087386618606143,1.81,repo:paper/inconclusive_extra.json#63015614.t3_radius_with_gaia_radius[0].radius_flame
+oddTThreeFlameFloor,0.6366408905449478,0.64,repo:paper/inconclusive_extra.json#63015614.t3_radius_with_gaia_radius[0].radius_flame
+oddTThreeGspphot,1.7135567990668066,1.71,repo:paper/inconclusive_extra.json#63015614.t3_radius_with_gaia_radius[0].radius_gspphot
+oddTThreeGspphotFloor,0.6031387228904773,0.60,repo:paper/inconclusive_extra.json#63015614.t3_radius_with_gaia_radius[0].radius_gspphot
+oddTeff,6005.0,"6{,}005",repo:paper/inconclusive_extra.json#63015614.tic.teff_k
+oddMass,1.108,1.11,repo:paper/inconclusive_extra.json#63015614.tic.mass_msun
+oddRadius,0.701228,0.70,repo:paper/inconclusive_extra.json#63015614.tic.radius_rsun
+gapTic,284992028,284992028,repo:paper/gap_extra.json#tic_id
+gapCampaign,17,17,repo:paper/gap_extra.json#campaign
+gapSector,72,72,repo:paper/gap_extra.json#event.sector
+gapTime,3266.5937638888186,"3{,}266.59",repo:paper/gap_extra.json#event.t0_btjd
+gapDepth,0.0078650013597233,7.9,repo:paper/gap_extra.json#event.depth
+gapTceHours,1.2499999999999991,1.25,repo:paper/gap_extra.json#event.duration_days
+gapReading,stellar variability at a data gap,stellar variability at a data gap,repo:paper/gap_extra.json#reading_before_vetting
+gapGapDays,0.21298467462247572,0.21,repo:paper/gap_extra.json#event_products[0].gaps
+gapMinutesAfter,50.19762849653489,50,repo:paper/gap_extra.json#event_products[0].hours_after_gap_end
+gapDetrendedSpoc,0.005551068531927772,5.6,repo:paper/gap_extra.json#event_products.TESS-SPOC
+gapDetrendedSpocErr,0.000638268260856452,0.6,repo:paper/gap_extra.json#event_products.TESS-SPOC
+gapWindowSpoc,0.5,0.50,repo:paper/gap_extra.json#event_products.TESS-SPOC
+gapDetrendedQlp,0.006329906717892464,6.3,repo:paper/gap_extra.json#event_products.QLP
+gapDetrendedQlpErr,0.0006992909565393307,0.7,repo:paper/gap_extra.json#event_products.QLP
+gapWindowQlp,0.520833333333333,0.52,repo:paper/gap_extra.json#event_products.QLP
+gapSecondTime,2550.3542935458545,"2{,}550.35",repo:paper/gap_extra.json#second_event.t0_btjd
+gapSecondSector,45,45,repo:paper/gap_extra.json#second_event.sector
+gapSecondToEnd,0.2689048425490909,0.27,repo:paper/gap_extra.json#second_event.orbit_days_to_end
+gapSecondRaw,0.009450263312620777,9.5,repo:paper/gap_extra.json#second_event.products[0]
+gapSecondDetrended,-9.07559718266171e-05,-0.1,repo:paper/gap_extra.json#second_event.products[0]
+gapSecondDetrendedErr,0.0007590109046447803,0.8,repo:paper/gap_extra.json#second_event.products[0]
+gapFitWindow,0.2083333333333332,0.21,repo:paper/gap_extra.json#t3_fit.window_days
+gapFitFirst,-0.03022936258412301,-0.030,repo:paper/gap_extra.json#t3_fit
+gapFitTFourteenLow,0.24981611414221874,0.25,repo:paper/gap_extra.json#t3_fit.t14_days
+gapFitRadiusLow,0.6443852995752692,0.64,repo:paper/gap_extra.json#t3_fit.radius_rjup
+gapFitTFourteen,0.8311325328965401,0.83,repo:paper/gap_extra.json#t3_fit.t14_days
+gapFitRadius,2.8471036641452923,2.85,repo:paper/gap_extra.json#t3_fit.radius_rjup
+gapFitTFourteenHigh,1.420199138327957,1.42,repo:paper/gap_extra.json#t3_fit.t14_days
+gapFitRadiusHigh,5.740774042040581,5.74,repo:paper/gap_extra.json#t3_fit.radius_rjup
+gapFitFloor,0.08167312673841547,0.08,repo:paper/gap_extra.json#t3_fit.radius_rjup_p2_5
+gapTOneOffset,5.759433361801872,5.8,repo:paper/gap_extra.json#t1
+gapTOneSigma,3.720102109864029,3.7,repo:paper/gap_extra.json#t1
+gapTOneIn,18,18,repo:paper/gap_extra.json#t1
+gapTOneOut,45,45,repo:paper/gap_extra.json#t1
+gapCentralOne,3.10146537043752,3.1,repo:paper/gap_extra.json#durations
+gapCentralHundred,14.004305799904452,14,repo:paper/gap_extra.json#durations
+gapCentralLong,43.51222322375028,44,repo:paper/gap_extra.json#durations
+gapCentralPmax,3000.0,"3{,}000",repo:paper/gap_extra.json#durations.periods_days
+gapBMin,1.0051827154471007,1.01,repo:paper/gap_extra.json#durations.b_for_tce_duration
+gapRho,0.281103,0.28,repo:paper/gap_extra.json#durations.rho_solar
+gapRhoErr,0.058389,0.06,repo:paper/gap_extra.json#durations.rho_error_solar
+gapPeriod,3.3116469886651565,3.31,repo:paper/gap_extra.json#photometric_period_days
+gapAmpLow,0.04817689127122138,4.8,repo:paper/gap_extra.json#photometric_periods.peak_to_peak
+gapAmpHigh,0.053409001429921,5.3,repo:paper/gap_extra.json#photometric_periods.peak_to_peak
+gapKmin,52.652183532714844,53,repo:paper/gap_extra.json#rv_k_min_kms
+gapMassP,0.49199466381156015,0.49,repo:paper/gap_extra.json#companion_mass_msun
+gapMassTwoP,0.6655569788359814,0.67,repo:paper/gap_extra.json#companion_mass_msun
+gapMassThirty,1.3943569668622207,1.4,repo:paper/inconclusive_extra.json#284992028.rv
+gapRuwe,0.8949363231658936,0.89,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.ruwe
+gapAen,0.07569020986557007,0.076,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.astrometric_excess_noise
+gapAenSig,6.811183452606201,6.8,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.astrometric_excess_noise_sig
+gapRvGof,50.354034423828125,50.4,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.rv_renormalised_gof
+gapRvAmp,105.30436706542969,105,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.rv_amplitude_robust
+gapRvTransits,14.0,14,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.rv_nb_transits
+gapIpdMulti,0.0,0,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.ipd_frac_multi_peak
+gapNonSingle,0.0,0,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.non_single_star
+gapRvPvalue,0.0,0,repo:paper/inconclusive_extra.json#284992028.gaia_dr3.rv_chisq_pvalue
+gapNssEntries,0,0,repo:paper/inconclusive_extra.json#284992028.nss_entries
+gapFlame,1.6417795419692993,1.64,repo:paper/inconclusive_extra.json#284992028.gaia_radii
+gapGspphot,1.6404000520706177,1.64,repo:paper/inconclusive_extra.json#284992028.gaia_radii
+gapDistance,264.02881466675876,264,repo:paper/inconclusive_extra.json#284992028
+gapTeff,5822.0,"5{,}822",repo:paper/inconclusive_extra.json#284992028.tic.teff_k
+gapMass,1.05,1.05,repo:paper/inconclusive_extra.json#284992028.tic.mass_msun
+gapRadius,1.55158,1.55,repo:paper/inconclusive_extra.json#284992028.tic.radius_rsun
+limitOpenStars,22,22,limitNeff; vetLater counts; the first run's vetting.json
+limitOpenOthers,20,20,limitNeff; vetLater counts; the first run's vetting.json (without the two followed-up stars)
+limitRateOpen,1.430361284660768,143,limitNeff; vetLater counts; the first run's vetting.json
+limitMostDetections,14,14,limitNeff; vetLater counts; the first run's vetting.json
 triageRules,11,11,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
 triageCampaignsAllRules,19,19,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
 triageCampaignsLacking,0,0,previews/campaign-N[@newest]/triage/triage.json#cumulative_in_order
