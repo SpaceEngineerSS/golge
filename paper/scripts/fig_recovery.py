@@ -139,7 +139,16 @@ def main() -> None:
             )
         if column == "edge_days":
             ax.axvline(edge_days, color="0.3", ls=":", lw=0.9)
-            ax.text(edge_days + 0.15, 0.32, "edge rule", rotation=90, fontsize=6, color="0.3")
+            # Below the points, with an arrow to the line, so the label covers no data.
+            ax.annotate(
+                "edge rule",
+                xy=(edge_days, 0.06),
+                xytext=(2.2, 0.06),
+                va="center",
+                fontsize=6,
+                color="0.3",
+                arrowprops={"arrowstyle": "->", "color": "0.3", "lw": 0.6},
+            )
             ax.set_xlim(-0.3, 9.5)
         ax.set_xlabel(label)
         ax.set_ylim(0.0, 1.02)

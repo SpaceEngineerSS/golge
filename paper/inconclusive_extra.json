@@ -1,6 +1,6 @@
 {
   "label": "exploratory, validation incomplete; checks added after the review, not pre-registered",
-  "written_utc": "2026-12-20T09:19:31+00:00",
+  "written_utc": "2026-12-20T10:45:42+00:00",
   "rv_assumptions": "K >= half the robust peak-to-peak amplitude; circular; sin i = 1; TIC mass",
   "stars": [
     {
@@ -237,7 +237,7 @@
         "T1": "PASS",
         "T2": "INCONCLUSIVE",
         "T3": "INCONCLUSIVE",
-        "T6": "INCONCLUSIVE"
+        "T6": "PASS"
       },
       "gaia_dr3_source_id": 668739709503606400,
       "gaia_dr3": {
@@ -334,10 +334,10 @@
       "catalogues": {
         "vsx": [],
         "tess_ebs": [],
-        "other": [],
-        "not_reached": [
-          "SIMBAD"
-        ]
+        "other": [
+          "SIMBAD: LP  423-40"
+        ],
+        "not_reached": []
       }
     },
     {
@@ -349,7 +349,7 @@
         "T1": "PASS",
         "T2": "INCONCLUSIVE",
         "T3": "INCONCLUSIVE",
-        "T6": "INCONCLUSIVE"
+        "T6": "PASS"
       },
       "gaia_dr3_source_id": 669866880719796224,
       "gaia_dr3": {
@@ -446,10 +446,10 @@
       "catalogues": {
         "vsx": [],
         "tess_ebs": [],
-        "other": [],
-        "not_reached": [
-          "SIMBAD"
-        ]
+        "other": [
+          "SIMBAD: TYC 1384-1397-1"
+        ],
+        "not_reached": []
       }
     },
     {
@@ -1308,7 +1308,7 @@
         "T2": "INCONCLUSIVE",
         "T3": "INCONCLUSIVE",
         "T4": "INCONCLUSIVE",
-        "T6": "INCONCLUSIVE"
+        "T6": "PASS"
       },
       "gaia_dr3_source_id": 877089981780848256,
       "gaia_dr3": {
@@ -1402,9 +1402,7 @@
         "vsx": [],
         "tess_ebs": [],
         "other": [],
-        "not_reached": [
-          "SIMBAD"
-        ]
+        "not_reached": []
       }
     },
     {

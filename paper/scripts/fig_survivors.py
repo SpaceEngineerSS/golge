@@ -45,9 +45,7 @@ def verdict_classes() -> dict[int, str]:
                 out[tic] = NOT_RUN
                 continue
             if tic in paperlib.VETTED_TICS:
-                verdict = json.loads(
-                    paperlib.vetting_file(tic, "vetting.json").path.read_text(encoding="utf-8")
-                )["verdict"]
+                verdict = paperlib.first_vetting(tic)["verdict"]
             else:
                 verdict = paperlib.survey_vetting(n, tic)["verdict"]
             out[tic] = VERDICT_CLASS[str(verdict)]

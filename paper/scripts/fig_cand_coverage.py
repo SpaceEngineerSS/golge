@@ -19,8 +19,10 @@ from astropy.time import Time
 import paperlib
 from golge.followup.archives import BTJD_ZERO
 
+SCALE_BAR = 0.01  # relative flux of the depth scale bar
 
-def main() -> None:
+
+def main() -> None:  # noqa: PLR0915 - one figure, panel by panel
     """Write ``figures/cand_coverage.pdf``."""
     plt = paperlib.setup()
     summary = json.loads(paperlib.followup_file("followup.json").path.read_text(encoding="utf-8"))
@@ -86,6 +88,26 @@ def main() -> None:
                 fontsize=7,
                 bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5},
             )
+        # A depth scale between the two products, at the right of the panel.
+        first = here[here["source_product"] == products[0]]["flux_norm"].to_numpy(dtype=float)
+        middle = float(np.nanmedian(first)) - 0.5 * (step or 0.0)
+        x_lo, x_hi = ax.get_xlim()
+        x_bar = x_hi - 0.03 * (x_hi - x_lo)
+        ax.plot(
+            [x_bar, x_bar],
+            [middle - SCALE_BAR / 2, middle + SCALE_BAR / 2],
+            color=paperlib.COLOURS["black"],
+            lw=1.2,
+        )
+        ax.text(
+            x_bar - 0.01 * (x_hi - x_lo),
+            middle,
+            f"{1000 * SCALE_BAR:.0f} ppt",
+            ha="right",
+            va="center",
+            fontsize=7,
+        )
+        ax.set_xlim(x_lo, x_hi)
         ax.set_xlabel("BTJD")
         ax.set_yticks([])
         if col == 0:

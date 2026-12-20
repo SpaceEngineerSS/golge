@@ -126,19 +126,9 @@ def survey_vetting_file(campaign: int, tic: int, name: str) -> Source:
     return Source(_root_of(campaign), f"previews/{SURVEY_VETTING_RUN}/{tic}/{name}")
 
 
-def survey_vetting(campaign: int, tic: int) -> dict[str, Any]:
-    """Return a survivor star's vetting.json, with its T6 re-run applied when there is one.
-
-    The vetting run after the review read a data copy without the
-    known-object tables, and SIMBAD timed out for most stars; T6 was run
-    again with the tables in place (scripts/p3_vetting_t6.py), which writes
-    ``t6_rerun.json`` beside ``vetting.json``. The tests T1 to T5 are those
-    of vetting.json; T6, its catalogue entries and the verdict are the re-run's.
-    """
-    v: dict[str, Any] = json.loads(
-        survey_vetting_file(campaign, tic, "vetting.json").path.read_text(encoding="utf-8")
-    )
-    rerun = survey_vetting_file(campaign, tic, "t6_rerun.json")
+def _with_t6_rerun(vetting: Source, rerun: Source) -> dict[str, Any]:
+    """Return a vetting.json with the T6 re-run beside it applied when there is one."""
+    v: dict[str, Any] = json.loads(vetting.path.read_text(encoding="utf-8"))
     if rerun.exists():
         new = json.loads(rerun.path.read_text(encoding="utf-8"))["new"]
         v["results"] = {**v["results"], "T6": new["T6"]}
@@ -150,6 +140,30 @@ def survey_vetting(campaign: int, tic: int) -> dict[str, Any]:
             "provenance": new["provenance"],
         }
     return v
+
+
+def survey_vetting(campaign: int, tic: int) -> dict[str, Any]:
+    """Return a survivor star's vetting.json, with its T6 re-run applied when there is one.
+
+    The vetting run after the review read a data copy without the
+    known-object tables, and SIMBAD timed out for most stars; T6 was run
+    again with the tables in place (scripts/p3_vetting_t6.py), which writes
+    ``t6_rerun.json`` beside ``vetting.json``. The tests T1 to T5 are those
+    of vetting.json; T6, its catalogue entries and the verdict are the re-run's.
+    """
+    return _with_t6_rerun(
+        survey_vetting_file(campaign, tic, "vetting.json"),
+        survey_vetting_file(campaign, tic, "t6_rerun.json"),
+    )
+
+
+def first_vetting(tic: int) -> dict[str, Any]:
+    """Return the vetting.json of a star vetted first, with its T6 re-run applied when there is one.
+
+    SIMBAD did not answer in that run; T6 was run again for these stars after
+    the second review, in the same way as for the others (survey_vetting).
+    """
+    return _with_t6_rerun(vetting_file(tic, "vetting.json"), vetting_file(tic, "t6_rerun.json"))
 
 
 def followup_file(name: str) -> Source:

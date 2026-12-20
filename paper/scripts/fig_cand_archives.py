@@ -59,7 +59,7 @@ def _exclusions(ax: Axes, grid: pd.DataFrame, name: str, nearest: np.ndarray) ->
     ax.set_xscale("log")
     ax.set_ylim(0, 1.08)
     ax.set_ylabel("share of periods")
-    ax.set_title(f"excludes {100 * mass:.1f} % of the posterior mass", fontsize=7, pad=3)
+    ax.set_title(f"{100 * mass:.1f} % of posterior excluded", fontsize=7, pad=3)
 
 
 def _posterior_on_grid() -> tuple[pd.DataFrame, np.ndarray]:

@@ -147,6 +147,16 @@ gateDuoContained,0,0,data:campaigns/gate/gate_fold1_report.json#duo_containment.
 gateDuoUpper,0.15437251281557454,0.15,data:campaigns/gate/gate_fold1_report.json#duo_containment.interval[1]
 gateFitJobs,22,22,data:campaigns/gate/gate_fold1_report.json#counts.fit_jobs
 gateCoverageFailed,3,3,data:campaigns/gate/gate_fold1_report.json#coverage.*.passed
+gateMissed,11,11,data:campaigns/gate/gate_fold1_report.json#detection.n-recovered
+gateDuoNone,7,7,repo:paper/gate_postmortem.toml#duo_cases.covered_none
+gateDuoOneOrThree,7,7,repo:paper/gate_postmortem.toml#duo_cases.covered_one+covered_three
+gateDuoTwo,8,8,repo:paper/gate_postmortem.toml#duo_cases.covered_two
+gateDuoTwoDetectable,3,3,repo:paper/gate_postmortem.toml#duo_cases.covered_two_detectable
+gateDuoRecoverablePromoted,1,1,repo:paper/gate_postmortem.toml#duo_cases.recoverable_promoted_true_period
+gateMissedSpoc,8,8,repo:paper/gate_postmortem.toml#missed.below_single_threshold_spoc
+gateMissedQlp,2,2,repo:paper/gate_postmortem.toml#missed.qlp_not_promoted
+gateMissedUnexplained,1,1,repo:paper/gate_postmortem.toml#missed.unexplained
+gateSnrRatio,0.69,0.69,repo:paper/gate_postmortem.toml#missed.found_over_expected_snr
 vettedCount,3,three,tike:previews/vetting@ef08fcd/<tic>/
 vettedCountCap,3,Three,tike:previews/vetting@ef08fcd/<tic>/
 vetATic,171516986,171516986,tike:previews/vetting@ef08fcd/171516986/vetting.json#tic_id
@@ -273,6 +283,11 @@ limitRateZeroOld,0.03804834553493812,3.8,"repo:paper/limit.toml; data:campaigns/
 limitRateOneOld,0.060251110541505656,6.0,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (first method)"
 limitCoveredOld,0.5909723742363536,59,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (first method)"
 limitEfficiencyOld,0.3652004238386236,37,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (first method)"
+limitHeldStars,26060,"26{,}060","repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (without campaigns [1, 2, 4, 5, 6], repo:paper/limit.toml#rule_campaigns)"
+limitHeldNeff,16.47363002916189,16,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (without campaigns [1, 2, 4, 5, 6], repo:paper/limit.toml#rule_campaigns)"
+limitHeldRateZero,0.18185016103013696,18.2,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (without campaigns [1, 2, 4, 5, 6], repo:paper/limit.toml#rule_campaigns)"
+limitHeldRateTwo,0.3821740327254571,38.2,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (without campaigns [1, 2, 4, 5, 6], repo:paper/limit.toml#rule_campaigns)"
+limitHeldCampaigns,5,5,"repo:paper/limit.toml; data:campaigns/injection/injection_recovery.parquet; data:campaigns/injection; data:triage_recovery/recovery.json; repo:configs/tess_sectors.toml; data:campaigns/; tike:campaigns/; campaigns/campaign-N/{search_status,selection,tic_params}.parquet (without campaigns [1, 2, 4, 5, 6], repo:paper/limit.toml#rule_campaigns)"
 injSinglesCovered,3737,"3{,}737","data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0"
 injSinglesRecoveredOld,686,686,"data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0; recovered"
 injSinglesRecoveredNew,396,396,"data:campaigns/injection/injection_recovery.parquet#mode=single, n_covered>0; recovered_as contains single"
@@ -303,6 +318,9 @@ candChiNeighbour,1139.4423762528502,"1{,}139",repo:paper/cand_extra.json#prf.chi
 candDeltaChi,691.4025608953585,691,repo:paper/cand_extra.json#prf.delta_chi2_neighbour_minus_target
 candChiPixels,121,121,repo:paper/cand_extra.json#prf.pixels
 candNegativeStars,2,2,repo:paper/cand_extra.json#prf.stars_with_negative_flux
+candChiTargetDof,119,119,repo:paper/cand_extra.json#prf.pixels - 2
+candChiTargetReduced,3.7650404651890055,3.77,repo:paper/cand_extra.json#prf.chi2_target_only / dof
+candDeltaChiScaled,183.6374847197426,184,repo:paper/cand_extra.json#prf.delta_chi2_neighbour_minus_target / reduced chi2 of the target-only fit
 candEccExample,0.3,0.3,paper/scripts/numbers_table.py#ECC_EXAMPLE
 candEccPeriodLow,0.39512274614903065,0.4,Kipping (2010): ((1 - e) / sqrt(1 - e^2))^3
 candEccPeriodHigh,2.53085910580006,2.5,Kipping (2010): ((1 + e) / sqrt(1 - e^2))^3
@@ -418,6 +436,7 @@ cCentroidArcsec,21.0,21,repo:configs/exploratory.toml#vetting.centroid_min_arcse
 cNeighbourArcsec,120.0,120,repo:configs/exploratory.toml#vetting.neighbour_arcsec
 cVetRadiusRj,2.0,2,repo:configs/exploratory.toml#vetting.max_radius_rjup
 cInjKMin,0.02,0.02,repo:configs/validation.toml#injection.radius_ratio_min
+cEpochCoveragePct,0.7,70,repo:configs/search.toml#single.min_coverage
 cInjKMax,0.2,0.2,repo:configs/validation.toml#injection.radius_ratio_max
 cGateDetection,0.8,0.80,repo:configs/validation.toml#gate.min_detection_fraction
 cGateDuo,0.9,0.90,repo:configs/validation.toml#gate.min_duo_containment
@@ -558,6 +577,9 @@ defectSinglesTotal,7657,"7{,}657","previews/campaign-N[@newest]/promoted_tces.cs
 defectSingles,6,6,"previews/campaign-N[@newest]/promoted_tces.csv#kind,depth (single, depth<=0)"
 defectDuosTotal,180622,"180{,}622","previews/campaign-N[@newest]/promoted_tces.csv#kind,depth"
 defectDuos,2,2,"previews/campaign-N[@newest]/promoted_tces.csv#kind,depth (duo, depth<=0)"
+defectEventCampaigns,1 and 2,1 and 2,campaigns/campaign-N/search/observed/tic*_tces.parquet#event_measurements
+defectEventDuos,9400,"9{,}400",campaigns/campaign-N/search/observed/tic*_tces.parquet#event_measurements
+defectEventTouched,0,0,campaigns/campaign-N/search/observed/tic*_tces.parquet#event_measurements (a masked event with depth<=0)
 defectSurvivors,1,1,previews/campaign-N[@newest]/triage/triage.json#survivors_shown
 defectTic,73243990,73243990,previews/campaign-11/triage/triage.json
 defectCampaign,11,11,previews/campaign-11/triage/triage.json
@@ -567,6 +589,79 @@ defectMaskedDepth,-0.00028979169147352624,$-$0.29,tike:campaigns/campaign-11/sea
 defectMaskedSnr,-2.8254878347229737,$-$2.8,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#masked_snr
 defectShift,1.156482317318023,1.16,tike:campaigns/campaign-11/search/observed/tic73243990_detections.parquet#masked_t0_btjd-search_t0_btjd
 defectFixCommit,b79f9a1,\texttt{b79f9a1},git log -S'No box near the event dims' -- src/golge/search/single.py
+candDrFourP,95.00081137260267,95.0,repo:paper/dr4_extra.json#candidate.sb1.period
+candDrFourPErr,0.5821160674095154,0.6,repo:paper/dr4_extra.json#candidate.sb1.period_error
+candDrFourE,0.7583488276196823,0.76,repo:paper/dr4_extra.json#candidate.sb1.eccentricity
+candDrFourEErr,0.09506486356258392,0.10,repo:paper/dr4_extra.json#candidate.sb1.eccentricity_error
+candDrFourOmega,237.60979659152676,238,repo:paper/dr4_extra.json#candidate.sb1.arg_periastron
+candDrFourOmegaErr,8.663846969604492,9,repo:paper/dr4_extra.json#candidate.sb1.arg_periastron_error
+candDrFourK,18.479189731313475,18.5,repo:paper/dr4_extra.json#candidate.sb1.semi_amplitude_primary
+candDrFourKErr,2.3233137130737305,2.3,repo:paper/dr4_extra.json#candidate.sb1.semi_amplitude_primary_error
+candDrFourSig,7.953807830810547,8.0,repo:paper/dr4_extra.json#candidate.sb1.significance
+candDrFourMtwo,0.21770887076854706,0.22,repo:paper/dr4_extra.json#candidate.masses.m2_lower
+candDrFourMone,0.9734193682670593,0.97,repo:paper/dr4_extra.json#candidate.masses.m1
+candDrFourRvN,35,35,repo:paper/dr4_extra.json#stars.28245562.all_source_rvs
+candDrFourRuwe,1.3354400396347046,1.34,repo:paper/dr4_extra.json#stars.28245562.gaia_source.ruwe
+candDrFourAen,0.07664981484413147,0.077,repo:paper/dr4_extra.json#stars.28245562.gaia_source.astrometric_excess_noise
+candRvFitN,35,35,repo:paper/dr4_extra.json#candidate.epoch_rv.epochs
+candRvFitP,94.97614693599817,95.0,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitE,0.75,0.75,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitK,18.22854091261756,18.2,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitFm,0.017248828134543752,0.017,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitMtwo,0.3042235748772213,0.30,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitChi,40.64201668286696,40.6,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitDof,29,29,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitChiConst,274.74510896996514,275,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitSecondP,191.4342334300373,191,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitSecondDchi,10.138269264101382,10,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitConP,95.59367055592004,95.6,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitConE,0.8500000000000001,0.85,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitConK,32.38852987027664,32,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candRvFitConDchi,5.941173522156966,5.9,repo:paper/dr4_extra.json#candidate.epoch_rv.fit
+candConjMid,21.21487286972433,21,repo:paper/dr4_extra.json#candidate.conjunction
+candConjLow,-6.630407501085937,$-$7,repo:paper/dr4_extra.json#candidate.conjunction
+candConjHigh,36.891921973954325,37,repo:paper/dr4_extra.json#candidate.conjunction
+candConjCycles,28.357171275744076,28,repo:paper/dr4_extra.json#candidate.conjunction
+candEclFactor,1.7544377363188854,1.75,repo:paper/dr4_extra.json#candidate.eclipse
+candEclFactorLow,1.4778605410222594,1.48,repo:paper/dr4_extra.json#candidate.eclipse
+candEclFactorHigh,2.1189180212316816,2.12,repo:paper/dr4_extra.json#candidate.eclipse
+candEclCentral,17.21299750039658,17,repo:paper/dr4_extra.json#candidate.eclipse
+candEclCentralLow,14.245508203884594,14,repo:paper/dr4_extra.json#candidate.eclipse
+candEclCentralHigh,21.176473996553415,21,repo:paper/dr4_extra.json#candidate.eclipse
+candEclCircular,9.731389845667344,10,repo:paper/dr4_extra.json#candidate.eclipse
+candEclB,1.0713706672336323,1.07,repo:paper/dr4_extra.json#candidate.eclipse
+candEclBLow,1.0447049441212506,1.04,repo:paper/dr4_extra.json#candidate.eclipse
+candEclBHigh,1.0906209378874607,1.09,repo:paper/dr4_extra.json#candidate.eclipse
+candPhotThirty,0.06559270118422622,0.07,repo:paper/dr4_extra.json#candidate.photocentre.along_scan_rms_mas
+candPhotHundred,0.2186423372806917,0.22,repo:paper/dr4_extra.json#candidate.photocentre.along_scan_rms_mas
+candPhotThreeHundred,0.6559270118422622,0.66,repo:paper/dr4_extra.json#candidate.photocentre.along_scan_rms_mas
+candPhotDrFour,0.09763194596519852,0.10,repo:paper/dr4_extra.json#candidate.photocentre.along_scan_rms_mas
+candDrFourInside,yes,yes,"candPeriodLow, candPeriodHigh; candidate.sb1.period"
+gapDrFourP,3.2189360881801172,3.219,repo:paper/dr4_extra.json#stars.284992028.nss_two_body_orbit
+gapDrFourK,48.939957543969975,49,repo:paper/dr4_extra.json#stars.284992028.nss_two_body_orbit
+gapDrFourE,0.029423879576307228,0.03,repo:paper/dr4_extra.json#stars.284992028.nss_two_body_orbit
+gapDrFourMtwo,0.42510735988616943,0.43,repo:paper/dr4_extra.json#stars.284992028.nss_masses.m2_lower
+gapDrFourRotSegment,3.189685934793034,3.19,repo:paper/dr4_extra.json#stars.284992028.vari_rotation_modulation
+gapDrFourRotBest,1.5907145139926344,1.59,repo:paper/dr4_extra.json#stars.284992028.vari_rotation_modulation
+duoDrFourRvN,49,49,repo:paper/dr4_extra.json#duo.rv
+duoDrFourRvErr,5.222891807556152,5.2,repo:paper/dr4_extra.json#duo.rv
+duoDrFourRvP,0.11585111916065216,0.12,repo:paper/dr4_extra.json#duo.rv
+duoMassLow,0.3902119251619265,0.39,repo:paper/dr4_extra.json#duo.rv
+duoMassHigh,0.45409122513556355,0.45,repo:paper/dr4_extra.json#duo.rv
+duoKShortLow,17.17297659762847,17.2,repo:paper/dr4_extra.json#duo.rv
+duoKShortHigh,19.507038273816587,19.5,repo:paper/dr4_extra.json#duo.rv
+duoKLongLow,6.552716966113455,6.6,repo:paper/dr4_extra.json#duo.rv
+duoKLongHigh,7.443328180690269,7.4,repo:paper/dr4_extra.json#duo.rv
+duoPvalWorst,0.0005426198062178669,5\times10^{-4},repo:paper/dr4_extra.json#duo.rv
+duoGaiaPoints,91,91,repo:paper/dr4_extra.json#duo.epochs
+duoGaiaHits,0,0,repo:paper/dr4_extra.json#duo.epochs
+duoSectorLast,134,134,repo:paper/dr4_extra.json#duo.epochs
+duoSectorLastYear,2028,2028,repo:paper/dr4_extra.json#duo.epochs
+duoSectorsLater,0,0,repo:paper/dr4_extra.json#duo.epochs
+duoPeriods,9,9,repo:paper/dr4_extra.json#duo.epochs
+drFourOtherOrbits,3,3,repo:paper/dr4_extra.json#stars.*.nss_two_body_orbit
+drFourOtherAccel,2,2,repo:paper/dr4_extra.json#stars.*.nss_acceleration_astro
+drFourStars,20,20,repo:paper/dr4_extra.json#stars
 sdeCampaigns,19,19,campaigns/campaign-N/runs.jsonl#explore-search utc; git show <commit before it>:configs/search.toml#periodic.sde_threshold
 sdeDistinct,1,1,campaigns/campaign-N/runs.jsonl#explore-search utc; git show <commit before it>:configs/search.toml#periodic.sde_threshold
 retriageBefore,4,4,data:previews/campaign-2@1c1300b/triage/triage.json#survivors

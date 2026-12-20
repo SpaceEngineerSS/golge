@@ -37,6 +37,9 @@ def _plane(frame: str) -> tuple[np.ndarray, np.ndarray]:
     return _x(ra)[order], np.radians(np.asarray(icrs.dec.deg))[order]
 
 
+RA_LABEL_DEC = -50.0
+
+
 def main() -> None:
     """Draw and save the figure."""
     plt = paperlib.setup()
@@ -76,10 +79,21 @@ def main() -> None:
         )
     ax.plot([], [], "s", color=col["blue"], label="searched field")
     ax.plot([], [], "s", mfc="none", color=col["vermilion"], label="drawn, never searched")
-    # The meridians stay every 30 deg; their labels would fall on the field labels
-    # inside the map, so the caption gives the orientation instead.
+    # The meridians stay every 30 deg. Their labels go on a parallel well south
+    # of every field, not on the equator, where they would fall on field labels.
     ax.set_xticks(np.radians(np.arange(-150, 181, 30)))
     ax.set_xticklabels([])
+    for ra in range(30, 360, 30):
+        ax.text(
+            float(_x(np.asarray(float(ra)))),
+            np.radians(RA_LABEL_DEC),
+            f"{ra}°",
+            ha="center",
+            va="center",
+            fontsize=6,
+            color="0.35",
+            bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.3},
+        )
     ax.set_xlabel("right ascension")
     ax.set_ylabel("declination")
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.16), ncol=4)

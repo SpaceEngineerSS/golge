@@ -11,6 +11,14 @@ injection campaign put up to ten single events on a star in one search, and
 two of them could be found together as one duo TCE; the campaign's own table
 counts those, but a real lone transit cannot be found that way.
 
+A fourth curve gives the single events whose event lies in a sector with a
+TESS-SPOC light curve (rate_limit.single_sectors, which draws them again
+from their seeds): single events are promoted only from TESS-SPOC light
+curves, so this is the recovery Section 8's limit uses, there without the
+coverage cut. In QLP-only sectors deep single events are recovered, if at
+all, only through a duo with another injected event, which the single curve
+does not count.
+
 Reads ``data:campaigns/injection/injection_recovery.parquet`` (one row per
 injected signal) and ``completeness_mode.parquet`` beside it.
 """
@@ -22,6 +30,7 @@ import pandas as pd
 from matplotlib.ticker import FixedLocator, FormatStrFormatter, NullFormatter
 
 import paperlib
+import rate_limit
 from golge.validation.injection import clopper_pearson
 
 RECOVERY = paperlib.Source("data", "campaigns/injection/injection_recovery.parquet")
@@ -30,6 +39,7 @@ MODES = [
     ("single", "single events", "blue", "o", "-"),
     ("duo", "duos", "vermilion", "s", "--"),
     ("periodic", "periodic", "green", "^", ":"),
+    ("single_spoc", "single, TESS-SPOC", "black", "D", "-."),
 ]
 
 
@@ -63,7 +73,7 @@ def main() -> None:
         str(mode): (int(n), int(k))
         for mode, n, k in table[["mode", "n", "recovered"]].itertuples(index=False)
     }
-    for mode, *_ in MODES:
+    for mode, *_ in MODES[:3]:
         part = covered[covered["mode"] == mode]
         if (len(part), int(part["recovered"].sum())) != totals[mode]:
             msg = f"injection_recovery.parquet does not give the {mode} totals of the table"
@@ -73,6 +83,10 @@ def main() -> None:
     covered.loc[lone, "recovered"] = (
         covered.loc[lone, "recovered_as"].astype(str).str.contains("single")
     )
+    spoc = covered.join(rate_limit.single_sectors())
+    spoc = spoc[lone & spoc["spoc_sector"].eq(other=True)].copy()
+    spoc["mode"] = "single_spoc"
+    covered = pd.concat([covered, spoc])
 
     panels: list[tuple[str, np.ndarray, bool, str, list[float] | None]] = [
         ("radius_ratio", np.linspace(0.02, 0.2, 10), False, "Injected radius ratio", None),
@@ -111,7 +125,8 @@ def main() -> None:
         ax.set_xlabel(label)
         ax.set_ylim(0.0, None)
     axes[0].set_ylabel("Recovered fraction")
-    axes[0].legend(loc="upper left", handlelength=2.2)
+    handles, labels = axes[0].get_legend_handles_labels()
+    axes[1].legend(handles, labels, loc="center", bbox_to_anchor=(0.5, 0.47), handlelength=2.2)
     paperlib.save(fig, "completeness")
 
 

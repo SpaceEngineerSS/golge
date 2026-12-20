@@ -79,6 +79,10 @@ def _binned(time: np.ndarray, flux: np.ndarray, width: float) -> tuple[np.ndarra
     return t, f
 
 
+COMPASS_ARCSEC = 60.0  # length of the north and east arrows
+SCALE_ARCSEC = 60.0  # length of the scale bar
+
+
 def _image(  # noqa: PLR0913, PLR0917 - one panel and what it marks
     ax: Axes,
     image: np.ndarray,
@@ -177,6 +181,50 @@ def _fit(ax_fit: Axes, ax_res: Axes, near: pd.DataFrame, t3: dict[str, Any]) -> 
     ax_res.yaxis.set_major_locator(MaxNLocator(2, symmetric=True))
 
 
+def _compass(ax: Axes, wcs: Any, ra: float, dec: float, shape_: tuple[int, ...]) -> None:  # noqa: ANN401 - astropy WCS
+    """Draw north and east arrows and a scale bar of SCALE_ARCSEC in the panel's corners."""
+    step = COMPASS_ARCSEC / 3600.0
+    x0, y0 = wcs.world_to_pixel_values(ra, dec)
+    xn, yn = wcs.world_to_pixel_values(ra, dec + step)
+    xe, ye = wcs.world_to_pixel_values(ra + step / np.cos(np.radians(dec)), dec)
+    arrows = [(float(xn - x0), float(yn - y0)), (float(xe - x0), float(ye - y0))]
+    # Start the arrows where both stay inside the panel, labels included.
+    base = (
+        1.0 - 1.9 * min(0.0, *(a[0] for a in arrows)),
+        1.0 - 1.9 * min(0.0, *(a[1] for a in arrows)),
+    )
+    for (x, y), name in (((xn, yn), "N"), ((xe, ye), "E")):
+        dx, dy = float(x - x0), float(y - y0)
+        ax.annotate(
+            "",
+            xy=(base[0] + dx, base[1] + dy),
+            xytext=base,
+            arrowprops={"arrowstyle": "->", "color": "white", "lw": 0.9},
+        )
+        ax.text(
+            base[0] + 1.4 * dx,
+            base[1] + 1.4 * dy,
+            name,
+            color="white",
+            fontsize=6,
+            ha="center",
+            va="center",
+        )
+    xs, ys = wcs.world_to_pixel_values(ra, dec + SCALE_ARCSEC / 3600.0)
+    length = float(np.hypot(xs - x0, ys - y0))
+    right = shape_[1] - 1.2
+    ax.plot([right - length, right], [0.6, 0.6], color="white", lw=1.2)
+    ax.text(
+        right - length / 2,
+        1.0,
+        f"{SCALE_ARCSEC / 60:.0f} arcmin",
+        color="white",
+        fontsize=6,
+        ha="center",
+        va="bottom",
+    )
+
+
 def star_figure(tic: int, plt: Any) -> Figure:  # noqa: ANN401 - matplotlib.pyplot
     """Return the figure of one vetted star."""
     summary = json.loads(
@@ -216,7 +264,15 @@ def star_figure(tic: int, plt: Any) -> Figure:  # noqa: ANN401 - matplotlib.pypl
         stars["ruled_out"] = stars["ruled_out"].astype(str) == "True"
         target_px = (float(t1["target_px"][0]), float(t1["target_px"][1]))
         median_image = np.nanmedian(cut.cube[cut.good], axis=0)
-        _image(fig.add_subplot(outer[row, 2]), median_image, stars, target_px, "median image")
+        ax_median = fig.add_subplot(outer[row, 2])
+        _image(ax_median, median_image, stars, target_px, "median image")
+        _compass(
+            ax_median,
+            cut.wcs,
+            float(summary["tic"]["ra"]),
+            float(summary["tic"]["dec"]),
+            median_image.shape,
+        )
         _image(
             fig.add_subplot(outer[row, 3]),
             found.image,

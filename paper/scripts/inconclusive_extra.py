@@ -44,11 +44,11 @@ RV_ASSUMPTIONS = "K >= half the robust peak-to-peak amplitude; circular; sin i =
 def vetted() -> list[tuple[int, int, paperlib.Source, dict[str, Any]]]:
     """Return (campaign, TIC, vetting.json, vetting) of each open survivor, candidates first.
 
-    The vetting of a star vetted after the review carries its T6 re-run
-    (paperlib.survey_vetting).
+    Every vetting carries its T6 re-run (paperlib.survey_vetting and
+    paperlib.first_vetting).
     """
     first = paperlib.vetting_file(paperlib.CANDIDATE_TIC, "vetting.json")
-    out = [(18, paperlib.CANDIDATE_TIC, first, json.loads(first.path.read_text(encoding="utf-8")))]
+    out = [(18, paperlib.CANDIDATE_TIC, first, paperlib.first_vetting(paperlib.CANDIDATE_TIC))]
     seen = {paperlib.CANDIDATE_TIC}
     for n in range(1, 21):
         src = paperlib.preview_file(n, "triage/triage.json")
@@ -63,7 +63,7 @@ def vetted() -> list[tuple[int, int, paperlib.Source, dict[str, Any]]]:
                 file = paperlib.vetting_file(tic, "vetting.json")
                 if not file.exists():
                     continue
-                v = json.loads(file.path.read_text(encoding="utf-8"))
+                v = paperlib.first_vetting(tic)
             else:
                 file = paperlib.survey_vetting_file(n, tic, "vetting.json")
                 if not file.exists():

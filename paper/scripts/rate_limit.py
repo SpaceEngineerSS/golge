@@ -216,9 +216,13 @@ def efficiency_by_period(
     return np.array(edges), eff, regenerated
 
 
-def searched_stars() -> Iterable[tuple[pd.DataFrame, list[str]]]:
-    """Yield, per searched campaign, its searched stars with parameters and sectors."""
+def searched_stars(
+    exclude: frozenset[int] = frozenset(),
+) -> Iterable[tuple[pd.DataFrame, list[str]]]:
+    """Yield, per searched campaign not in ``exclude``, its stars with parameters and sectors."""
     for n in (*paperlib.LOCAL_CAMPAIGNS, *paperlib.TIKE_CAMPAIGNS):
+        if n in exclude:
+            continue
         status_src = paperlib.campaign_file(n, "search_status.parquet")
         if not status_src.exists():
             continue
@@ -245,8 +249,10 @@ def searched_stars() -> Iterable[tuple[pd.DataFrame, list[str]]]:
         yield table, [str(status_src), str(sel_src), str(tic_src), str(files_src)]
 
 
-def compute() -> tuple[Limit, list[str]]:  # noqa: PLR0915 - one pass over the stars
-    """Return the limit and the files it read."""
+def compute(  # noqa: PLR0915 - one pass over the stars
+    exclude: frozenset[int] = frozenset(),
+) -> tuple[Limit, list[str]]:
+    """Return the limit over the campaigns not in ``exclude``, and the files it read."""
     config = tomllib.loads(LIMIT.path.read_text(encoding="utf-8"))
     pmin, pmax = float(config["period_min_days"]), float(config["period_max_days"])
     periods = np.geomspace(pmin, pmax, int(config["periods"]))
@@ -270,7 +276,7 @@ def compute() -> tuple[Limit, list[str]]:  # noqa: PLR0915 - one pass over the s
     )
     stars = without = 0
     cache: dict[tuple[tuple[int, ...], tuple[int, ...]], tuple[np.ndarray, ...]] = {}
-    for table, files in searched_stars():
+    for table, files in searched_stars(exclude):
         sources += files
         for rad, mass, lc_sectors, spoc in zip(
             table["rad"].to_numpy(dtype=float, na_value=np.nan),

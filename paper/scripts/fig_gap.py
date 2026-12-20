@@ -62,7 +62,7 @@ def main() -> None:
     flat.set_xlabel(f"days from BTJD {t0:.3f} (Sector {sector})")
     raw.legend(loc="lower right", markerscale=4)
     fold.axvline(0.0, color=paperlib.COLOURS["yellow"], lw=1.5)
-    fold.set_xlabel(f"phase at P = {period:.2f} d (Sector {sector}, TESS-SPOC; event at 0)")
+    fold.set_xlabel(f"phase at P = {period:.2f} d (event at 0)")
     fold.set_ylabel("flux")
     fig.tight_layout()
     paperlib.save(fig, "gap_event")

@@ -72,3 +72,33 @@ def test_the_poisson_upper_limits() -> None:
     assert rate_limit.poisson_upper(0, 0.95) == pytest.approx(2.9957, abs=1e-4)
     assert rate_limit.poisson_upper(1, 0.95) == pytest.approx(4.7439, abs=1e-4)
     assert rate_limit.poisson_upper(2, 0.95) == pytest.approx(6.2958, abs=1e-4)
+
+
+def test_dr4_helpers_give_textbook_values() -> None:
+    import dr4_extra  # noqa: PLC0415 - imports the follow-up script
+
+    # Jupiter around the Sun: K is about 12.5 m/s.
+    k = dr4_extra.semi_amplitude(4332.6, 1.0, 9.546e-4)
+    assert k == pytest.approx(0.01247, rel=0.01)
+    # The Sun's reflex orbit from Jupiter, seen from 10 pc: about 0.50 mas.
+    assert dr4_extra.photocentre_mas(4332.6, 1.0, 9.546e-4, 10.0) == pytest.approx(0.497, rel=0.01)
+    # No signal: the expected p-value of a constant velocity is about one half.
+    assert dr4_extra.expected_pvalue(0.0, 1.0, 50) == pytest.approx(0.47, abs=0.03)
+    assert dr4_extra.expected_pvalue(5.0, 1.0, 50) < 1e-100
+    # A circular orbit's true anomaly is its mean anomaly.
+    mean = np.linspace(0.0, 6.0, 7)
+    assert np.allclose(dr4_extra.true_anomaly(mean, 0.0) % (2 * np.pi), mean)
+
+
+def test_the_rv_fit_finds_a_synthetic_eccentric_orbit() -> None:
+    import dr4_extra  # noqa: PLC0415
+
+    rng = np.random.default_rng(3)
+    time = np.sort(rng.uniform(0.0, 600.0, 40))
+    period, e, k, omega, tp = 95.0, 0.5, 20.0, np.radians(240.0), 30.0
+    nu = dr4_extra.true_anomaly(2 * np.pi * (time - tp) / period, e)
+    rv = -20.0 + k * (np.cos(omega + nu) + e * np.cos(omega)) + rng.normal(0.0, 1.0, time.size)
+    fit = dr4_extra.rv_fit(time, rv, np.ones(time.size), 1000.0, 1.0)
+    assert fit["period_days"] == pytest.approx(period, rel=0.02)
+    assert fit["eccentricity"] == pytest.approx(e, abs=0.1)
+    assert fit["semi_amplitude_kms"] == pytest.approx(k, rel=0.15)

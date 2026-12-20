@@ -1,0 +1,2311 @@
+{
+ "label": "exploratory, validation incomplete; checks added after the second review, not pre-registered",
+ "written_utc": "2026-12-20T10:48:39+00:00",
+ "tap_url": "https://gea.esac.esa.int/tap-server/tap",
+ "reference_epoch_btjd": 936.875,
+ "stars": {
+  "28245562": {
+   "dr3_source_id": 299142174359616256,
+   "dr4_source_id": 299142174359616256,
+   "separation_mas": 0.1815824657678604,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.3354400396347046,
+     "astrometric_excess_noise": 0.07664981484413147,
+     "phot_g_mean_mag": 12.699832916259766,
+     "radial_velocity": -21.551969528198242,
+     "radial_velocity_error": 2.158524751663208,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 35,
+     "rv_chisq_pvalue": 0.0,
+     "rv_renormalised_gof": 12.500821113586426,
+     "rv_amplitude_robust": 45.83140563964844,
+     "rv_mean_of_errors": 4.140897274017334
+    }
+   ],
+   "nss_two_body_orbit": [
+    {
+     "solution_type": "SB1",
+     "period": 95.00081137260267,
+     "period_error": 0.5821160674095154,
+     "t_periastron": 23.267899348879787,
+     "t_periastron_error": 2.115466594696045,
+     "eccentricity": 0.7583488276196823,
+     "eccentricity_error": 0.09506486356258392,
+     "arg_periastron": 237.60979659152676,
+     "arg_periastron_error": 8.663846969604492,
+     "semi_amplitude_primary": 18.479189731313475,
+     "semi_amplitude_primary_error": 2.3233137130737305,
+     "center_of_mass_velocity": -21.551968577190152,
+     "significance": 7.953807830810547,
+     "gof": 1.4380077123641968
+    }
+   ],
+   "nss_masses": [
+    {
+     "m1": 0.9734193682670593,
+     "m1_lower": 0.9389940500259399,
+     "m1_upper": 1.0044276714324951,
+     "m2": null,
+     "m2_lower": 0.21770887076854706,
+     "m2_upper": null,
+     "combination_method": "SB1_M1"
+    }
+   ],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "284992028": {
+   "dr3_source_id": 620288733191028608,
+   "dr4_source_id": 620288733191638272,
+   "separation_mas": 0.33211636543273926,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.055005431175232,
+     "astrometric_excess_noise": 0.035502344369888306,
+     "phot_g_mean_mag": 10.897872924804688,
+     "radial_velocity": -20.067068099975586,
+     "radial_velocity_error": 0.7175347805023193,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 25,
+     "rv_chisq_pvalue": 0.0,
+     "rv_renormalised_gof": 73.4540786743164,
+     "rv_amplitude_robust": 104.17277526855469,
+     "rv_mean_of_errors": 2.041842460632324
+    }
+   ],
+   "nss_two_body_orbit": [
+    {
+     "solution_type": "SB1",
+     "period": 3.2189360881801172,
+     "period_error": 7.561373786302283e-05,
+     "t_periastron": -0.7123041839108523,
+     "t_periastron_error": 0.34715861082077026,
+     "eccentricity": 0.029423879576307228,
+     "eccentricity_error": 0.019840611144900322,
+     "arg_periastron": 218.8424017591575,
+     "arg_periastron_error": 38.725914001464844,
+     "semi_amplitude_primary": 48.939957543969975,
+     "semi_amplitude_primary_error": 0.9540165662765503,
+     "center_of_mass_velocity": -20.067067691109894,
+     "significance": 51.29885482788086,
+     "gof": 4.236732006072998
+    }
+   ],
+   "nss_masses": [
+    {
+     "m1": 1.0261293649673462,
+     "m1_lower": 1.0066829919815063,
+     "m1_upper": 1.0446856021881104,
+     "m2": null,
+     "m2_lower": 0.42510735988616943,
+     "m2_upper": null,
+     "combination_method": "SB1_M1"
+    }
+   ],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": [
+    {
+     "solution_id": 375733909536726933,
+     "num_segments": 3,
+     "segments_start_time": [
+      2509.0508207576645,
+      2545.527506935572,
+      1758.0258700696418
+     ],
+     "segments_end_time": [
+      2646.732648064494,
+      2658.73680220333,
+      3631.987289694403
+     ],
+     "segments_colour_mag_intercept": [
+      null,
+      null,
+      -1.3677715063095093
+     ],
+     "segments_colour_mag_intercept_error": [
+      null,
+      null,
+      0.24228909611701965
+     ],
+     "segments_colour_mag_slope": [
+      null,
+      null,
+      0.20251433551311493
+     ],
+     "segments_colour_mag_slope_error": [
+      null,
+      null,
+      0.022229816764593124
+     ],
+     "segments_correlation_coefficient": [
+      null,
+      null,
+      0.8686363697052002
+     ],
+     "segments_correlation_significance": [
+      null,
+      null,
+      1.0084362234152877e-09
+     ],
+     "num_outliers": 3,
+     "outliers_time": [
+      1758.0258700696418,
+      2646.732648064494,
+      3019.701825330957
+     ],
+     "segments_rotation_period": [
+      3.189685934793034,
+      4.865032026184267,
+      1.5907145139926344
+     ],
+     "segments_rotation_period_error": [
+      1.8307500795344822e-06,
+      1.770078142726561e-06,
+      4.76848583730316e-07
+     ],
+     "segments_rotation_period_fap": [
+      0.0009289608569815755,
+      3.7652870332749444e-07,
+      2.435374710785254e-07
+     ],
+     "best_rotation_period": 1.5907145139926344,
+     "best_rotation_period_error": 4.76848583730316e-07,
+     "best_rotation_period_fap": 2.435374606020241e-07,
+     "num_valid_segments": 1,
+     "min_fit_amplitude": 0.04872777312994003,
+     "max_fit_amplitude": 0.04872777312994003,
+     "mean_fit_amplitude": 0.04872777312994003,
+     "min_chi_square": 77.94076538085938,
+     "max_chi_square": 77.94076538085938,
+     "min_phase_coverage": 1.0,
+     "max_phase_coverage": 1.0,
+     "min_residuals_over_amplitude": 0.3680996596813202,
+     "max_residuals_over_amplitude": 0.3680996596813202,
+     "segments_g_unspotted": [
+      10.883452415466309,
+      10.883452415466309,
+      10.853862762451172
+     ],
+     "segments_g_unspotted_error": [
+      0.0015391046181321144,
+      0.0015391046181321144,
+      0.0014657011488452554
+     ],
+     "segments_bp_unspotted": [
+      11.215136528015137,
+      11.215136528015137,
+      11.17837142944336
+     ],
+     "segments_bp_unspotted_error": [
+      0.0021920001599937677,
+      0.0021920001599937677,
+      0.0021797248627990484
+     ],
+     "segments_rp_unspotted": [
+      10.378681182861328,
+      10.378681182861328,
+      10.349616050720215
+     ],
+     "segments_rp_unspotted_error": [
+      0.0014150440692901611,
+      0.0014150440692901611,
+      0.0014031770406290889
+     ],
+     "g_unspotted": 10.853862762451172,
+     "g_unspotted_error": 0.0014657011488452554,
+     "bp_unspotted": 11.17837142944336,
+     "bp_unspotted_error": 0.0021797248627990484,
+     "rp_unspotted": 10.349616050720215,
+     "rp_unspotted_error": 0.0014031770406290889,
+     "segments_g_cos_term": [
+      -0.0015660966746509075,
+      -0.005742785986512899,
+      -0.00829898752272129
+     ],
+     "segments_g_cos_term_error": [
+      0.0004699619021266699,
+      0.0008978293626569211,
+      0.0027651041746139526
+     ],
+     "segments_g_sin_term": [
+      0.01957779936492443,
+      0.03658147156238556,
+      0.022906893864274025
+     ],
+     "segments_g_sin_term_error": [
+      0.0009803947759792209,
+      0.0009790578624233603,
+      0.0025241482071578503
+     ],
+     "segments_g_a0_term": [
+      10.90385627746582,
+      10.921480178833008,
+      10.896211624145508
+     ],
+     "segments_g_a0_term_error": [
+      0.0005920470575802028,
+      0.00080805120524019,
+      0.0018685890827327967
+     ],
+     "segments_bp_cos_term": [
+      -0.0015157867455855012,
+      -0.005689455196261406,
+      -0.008714172057807446
+     ],
+     "segments_bp_cos_term_error": [
+      0.00017727976955939084,
+      0.0002702387282624841,
+      0.0013037071330472827
+     ],
+     "segments_bp_sin_term": [
+      0.0189488735049963,
+      0.03624175488948822,
+      0.02405288815498352
+     ],
+     "segments_bp_sin_term_error": [
+      0.002216177061200142,
+      0.0017214171821251512,
+      0.0035984970163553953
+     ],
+     "segments_bp_a0_term": [
+      11.236258506774902,
+      11.254338264465332,
+      11.227200508117676
+     ],
+     "segments_bp_a0_term_error": [
+      0.001336120767518878,
+      0.0013543710811063647,
+      0.0027725324034690857
+     ],
+     "segments_rp_cos_term": [
+      -0.0014161969302222133,
+      -0.004725325852632523,
+      -0.007137714419513941
+     ],
+     "segments_rp_cos_term_error": [
+      6.479648436652496e-05,
+      0.00012346034054644406,
+      0.0010999166406691074
+     ],
+     "segments_rp_sin_term": [
+      0.01770390011370182,
+      0.0301002636551857,
+      0.01970154419541359
+     ],
+     "segments_rp_sin_term_error": [
+      0.0008100218256004155,
+      0.0007864406798034906,
+      0.003035993780940771
+     ],
+     "segments_rp_a0_term": [
+      10.395184516906738,
+      10.40876293182373,
+      10.387786865234375
+     ],
+     "segments_rp_a0_term_error": [
+      0.0004884084337390959,
+      0.0006187509279698133,
+      0.002338685793802142
+     ],
+     "segments_g_activity_index": [
+      0.01757660321891308,
+      0.05928952246904373,
+      0.07804571092128754
+     ],
+     "segments_g_activity_index_error": [
+      0.0022816872224211693,
+      0.002208851044997573,
+      0.0023032824974507093
+     ],
+     "segments_bp_activity_index": [
+      0.02602556347846985,
+      0.0633554756641388,
+      0.0692770704627037
+     ],
+     "segments_bp_activity_index_error": [
+      0.0031040182802826166,
+      0.003114124992862344,
+      0.0031069752294570208
+     ],
+     "segments_rp_activity_index": [
+      0.02374780736863613,
+      0.05063178762793541,
+      0.05552220344543457
+     ],
+     "segments_rp_activity_index_error": [
+      0.002002876717597246,
+      0.0020061831455677748,
+      0.0020003037061542273
+     ],
+     "max_activity_index_g": 0.05928952246904373,
+     "max_activity_index_g_error": 0.002208851044997573,
+     "segments_bp_rp_corr_coeff": [
+      0.9476261734962463,
+      0.9940391778945923,
+      0.9911633729934692
+     ],
+     "segments_bp_rp_corr_signif": [
+      0.0011720465263351798,
+      5.252030859992374e-06,
+      0.0
+     ],
+     "segments_bp_rp_intercept": [
+      0.7163956165313721,
+      1.1510350704193115,
+      1.168204426765442
+     ],
+     "segments_bp_rp_intercept_error": [
+      1.45769202709198,
+      0.4532306492328644,
+      0.22531166672706604
+     ],
+     "segments_bp_rp_slope": [
+      0.8613356947898865,
+      0.8225769400596619,
+      0.8211795687675476
+     ],
+     "segments_bp_rp_slope_error": [
+      0.1298256367444992,
+      0.040346626192331314,
+      0.02006455324590206
+     ],
+     "segments_model_reference_time": [
+      1758.0258700696418,
+      1758.0258700696418,
+      1758.0258700696418
+     ],
+     "segments_g_chi_square": [
+      0.6996370553970337,
+      1.3997136354446411,
+      77.94076538085938
+     ],
+     "segments_bp_chi_square": [
+      0.12931706011295319,
+      0.06572513282299042,
+      0.6098542213439941
+     ],
+     "segments_rp_chi_square": [
+      0.05069977790117264,
+      0.03628596290946007,
+      0.6274742484092712
+     ],
+     "cycle_period": null,
+     "cycle_period_error": null,
+     "cycle_period_fap": null,
+     "rv_period": 3.2189629077911377,
+     "rv_period_error": 0.0028289658948779106,
+     "rv_period_fap": 6.767661222730431e-18
+    }
+   ]
+  },
+  "63015614": {
+   "dr3_source_id": 668739709503606400,
+   "dr4_source_id": 668739709503606400,
+   "separation_mas": 0.26265949010849,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.0678846836090088,
+     "astrometric_excess_noise": 0.027481451630592346,
+     "phot_g_mean_mag": 12.115036964416504,
+     "radial_velocity": 250.23895263671875,
+     "radial_velocity_error": 0.6389176845550537,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 35,
+     "rv_chisq_pvalue": 0.8293585181236267,
+     "rv_renormalised_gof": -1.224530816078186,
+     "rv_amplitude_robust": 13.84765625,
+     "rv_mean_of_errors": 3.4218907356262207
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "386838610": {
+   "dr3_source_id": 669866880719796224,
+   "dr4_source_id": 669866880719796224,
+   "separation_mas": 1.1371104717254639,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": null,
+     "astrometric_excess_noise": null,
+     "phot_g_mean_mag": 12.654891967773438,
+     "radial_velocity": 6.79025936126709,
+     "radial_velocity_error": 0.933266282081604,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 28,
+     "rv_chisq_pvalue": 0.00015575344150420278,
+     "rv_renormalised_gof": 3.3325254917144775,
+     "rv_amplitude_robust": 25.263431549072266,
+     "rv_mean_of_errors": 4.323101043701172
+    }
+   ],
+   "nss_two_body_orbit": [
+    {
+     "solution_type": "Orbital",
+     "period": 2181.8969247557443,
+     "period_error": 143.58731079101562,
+     "t_periastron": -196.72067988244012,
+     "t_periastron_error": 9.122964859008789,
+     "eccentricity": 0.8485925602972462,
+     "eccentricity_error": 0.03584302216768265,
+     "arg_periastron": 227.32035354867392,
+     "arg_periastron_error": 9.144014358520508,
+     "semi_amplitude_primary": null,
+     "semi_amplitude_primary_error": null,
+     "center_of_mass_velocity": null,
+     "significance": 10.292688369750977,
+     "gof": 0.9637200832366943
+    }
+   ],
+   "nss_masses": [
+    {
+     "m1": 1.089032530784607,
+     "m1_lower": 0.9287599921226501,
+     "m1_upper": 1.173764944076538,
+     "m2": null,
+     "m2_lower": 0.20326992869377136,
+     "m2_upper": 1.8783369064331055,
+     "combination_method": "ORBITAL_M1"
+    }
+   ],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "348765779": {
+   "dr3_source_id": 167150407651990528,
+   "dr4_source_id": 167150407651990528,
+   "separation_mas": 0.17458203434944153,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 3.393484592437744,
+     "astrometric_excess_noise": 0.4242807924747467,
+     "phot_g_mean_mag": 13.390871047973633,
+     "radial_velocity": 35.08235168457031,
+     "radial_velocity_error": 1.0064115524291992,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 30,
+     "rv_chisq_pvalue": 0.2599748969078064,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 35.26428985595703,
+     "rv_mean_of_errors": 5.6252665519714355
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "348888257": {
+   "dr3_source_id": 164149496823771520,
+   "dr4_source_id": 164149496823771520,
+   "separation_mas": 19.430681228637695,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": null,
+     "astrometric_excess_noise": null,
+     "phot_g_mean_mag": 13.41841983795166,
+     "radial_velocity": 26.677583694458008,
+     "radial_velocity_error": 1.0594476461410522,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 40,
+     "rv_chisq_pvalue": 0.7608399987220764,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 35.95859909057617,
+     "rv_mean_of_errors": 7.019635200500488
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [
+    {
+     "solution_type": "JerkColour"
+    }
+   ],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "207363651": {
+   "dr3_source_id": 1509975300000119552,
+   "dr4_source_id": 1509975300000119552,
+   "separation_mas": 0.09569607675075531,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 2.3865485191345215,
+     "astrometric_excess_noise": 0.33880478143692017,
+     "phot_g_mean_mag": 13.695319175720215,
+     "radial_velocity": -54.71643829345703,
+     "radial_velocity_error": 1.620132565498352,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 52,
+     "rv_chisq_pvalue": 0.0,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 510.77490234375,
+     "rv_mean_of_errors": 10.934914588928223
+    }
+   ],
+   "nss_two_body_orbit": [
+    {
+     "solution_type": "Orbital",
+     "period": 526.601219732276,
+     "period_error": 4.872232437133789,
+     "t_periastron": 186.21496380388578,
+     "t_periastron_error": 54.34602355957031,
+     "eccentricity": 0.16650319553211312,
+     "eccentricity_error": 0.12442141026258469,
+     "arg_periastron": 198.9870424859242,
+     "arg_periastron_error": 38.13858413696289,
+     "semi_amplitude_primary": null,
+     "semi_amplitude_primary_error": null,
+     "center_of_mass_velocity": null,
+     "significance": 16.91254234313965,
+     "gof": 24.95244789123535
+    }
+   ],
+   "nss_masses": [
+    {
+     "m1": 0.9539753794670105,
+     "m1_lower": 0.8795737028121948,
+     "m1_upper": 1.053015112876892,
+     "m2": null,
+     "m2_lower": 0.41505181789398193,
+     "m2_upper": 1.7477896213531494,
+     "combination_method": "ORBITAL_M1"
+    }
+   ],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "198152175": {
+   "dr3_source_id": 1499255199067891840,
+   "dr4_source_id": 1499255199067891840,
+   "separation_mas": 0.02187025360763073,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.013594150543213,
+     "astrometric_excess_noise": 0.0,
+     "phot_g_mean_mag": 13.31309986114502,
+     "radial_velocity": 14.810043334960938,
+     "radial_velocity_error": 2.3240556716918945,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 63,
+     "rv_chisq_pvalue": 0.0,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 302.5411376953125,
+     "rv_mean_of_errors": 8.900028228759766
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": [
+    {
+     "solution_id": 375733909536726933,
+     "num_segments": 4,
+     "segments_start_time": [
+      1686.0104520171785,
+      2709.47991613859,
+      2767.6342586542196,
+      1686.0104520171785
+     ],
+     "segments_end_time": [
+      1807.4723219922546,
+      2832.6999048346515,
+      2880.6866182154868,
+      3646.7410725372247
+     ],
+     "segments_colour_mag_intercept": [
+      -3.1525399684906006,
+      null,
+      null,
+      -3.3926029205322266
+     ],
+     "segments_colour_mag_intercept_error": [
+      0.6780722141265869,
+      null,
+      null,
+      0.39037108421325684
+     ],
+     "segments_colour_mag_slope": [
+      0.3205106556415558,
+      null,
+      null,
+      0.3386228084564209
+     ],
+     "segments_colour_mag_slope_error": [
+      0.05097126215696335,
+      null,
+      null,
+      0.029321296140551567
+     ],
+     "segments_correlation_coefficient": [
+      0.9025436639785767,
+      null,
+      null,
+      0.7833048701286316
+     ],
+     "segments_correlation_significance": [
+      0.0001429980475222692,
+      null,
+      null,
+      0.0
+     ],
+     "num_outliers": 9,
+     "outliers_time": [
+      1686.7609032550045,
+      1718.348432872174,
+      1718.5985906981268,
+      1748.6570039632777,
+      1860.9497245930443,
+      2987.131596882439,
+      3362.92061299603,
+      3610.5816532906915,
+      3610.6556849507033
+     ],
+     "segments_rotation_period": [
+      3.0025426444680527,
+      2.709150561563223,
+      1.2998872049335393,
+      1.5048408307028032
+     ],
+     "segments_rotation_period_error": [
+      2.5273668597947108e-06,
+      0.00014599777932744473,
+      7.042407560220454e-06,
+      3.1897955068416195e-06
+     ],
+     "segments_rotation_period_fap": [
+      8.177702404132958e-10,
+      0.022298991680145264,
+      0.6808918118476868,
+      1.2311920727370307e-07
+     ],
+     "best_rotation_period": 2.855846603015638,
+     "best_rotation_period_error": 0.20745952427387238,
+     "best_rotation_period_fap": 0.011149496654836435,
+     "num_valid_segments": 2,
+     "min_fit_amplitude": 0.029938682913780212,
+     "max_fit_amplitude": 0.046811118721961975,
+     "mean_fit_amplitude": 0.038374900817871094,
+     "min_chi_square": 0.9712964296340942,
+     "max_chi_square": 3.329801321029663,
+     "min_phase_coverage": 0.6000000238418579,
+     "max_phase_coverage": 0.699999988079071,
+     "min_residuals_over_amplitude": 0.06631885468959808,
+     "max_residuals_over_amplitude": 0.06970513612031937,
+     "segments_g_unspotted": [
+      13.280488014221191,
+      13.318441390991211,
+      13.321653366088867,
+      13.280488014221191
+     ],
+     "segments_g_unspotted_error": [
+      0.001799511257559061,
+      0.0016045976663008332,
+      0.0017216126434504986,
+      0.001799511257559061
+     ],
+     "segments_bp_unspotted": [
+      null,
+      13.776582717895508,
+      13.798542022705078,
+      null
+     ],
+     "segments_bp_unspotted_error": [
+      null,
+      0.00389817520044744,
+      0.00397111289203167,
+      null
+     ],
+     "segments_rp_unspotted": [
+      null,
+      12.66356086730957,
+      12.67116928100586,
+      null
+     ],
+     "segments_rp_unspotted_error": [
+      null,
+      0.002627032110467553,
+      0.0026365153025835752,
+      null
+     ],
+     "g_unspotted": 13.280488014221191,
+     "g_unspotted_error": 0.001799511257559061,
+     "bp_unspotted": null,
+     "bp_unspotted_error": null,
+     "rp_unspotted": null,
+     "rp_unspotted_error": null,
+     "segments_g_cos_term": [
+      0.020036693662405014,
+      0.0127937700599432,
+      null,
+      0.013900581747293472
+     ],
+     "segments_g_cos_term_error": [
+      0.0012472046073526144,
+      0.0013426055666059256,
+      null,
+      0.0019824947230517864
+     ],
+     "segments_g_sin_term": [
+      0.01209756638854742,
+      -0.0077717844396829605,
+      null,
+      0.005487983115017414
+     ],
+     "segments_g_sin_term_error": [
+      0.0007920574862509966,
+      0.0008985522435978055,
+      null,
+      0.0020041665993630886
+     ],
+     "segments_g_a0_term": [
+      13.300463676452637,
+      13.332104682922363,
+      null,
+      13.314156532287598
+     ],
+     "segments_g_a0_term_error": [
+      0.0006698369397781789,
+      0.0006725419079884887,
+      null,
+      0.001302893739193678
+     ],
+     "segments_bp_cos_term": [
+      0.02280746027827263,
+      0.0017300231847912073,
+      null,
+      0.014916634187102318
+     ],
+     "segments_bp_cos_term_error": [
+      0.0024072492960840464,
+      0.004950034897774458,
+      null,
+      0.002540310611948371
+     ],
+     "segments_bp_sin_term": [
+      0.013770475052297115,
+      -0.0010509308194741607,
+      null,
+      0.00588912284001708
+     ],
+     "segments_bp_sin_term_error": [
+      0.0014534264337271452,
+      0.0030069793574512005,
+      null,
+      0.0010029206750914454
+     ],
+     "segments_bp_a0_term": [
+      13.766000747680664,
+      13.7991304397583,
+      null,
+      13.785687446594238
+     ],
+     "segments_bp_a0_term_error": [
+      0.0014478105586022139,
+      0.004262900445610285,
+      null,
+      0.002024130430072546
+     ],
+     "segments_rp_cos_term": [
+      0.01691926084458828,
+      0.002021403517574072,
+      null,
+      0.011365951970219612
+     ],
+     "segments_rp_cos_term_error": [
+      0.0016788812354207039,
+      0.003059091977775097,
+      null,
+      0.001964505761861801
+     ],
+     "segments_rp_sin_term": [
+      0.010215353220701218,
+      -0.0012279344955459237,
+      null,
+      0.004487304948270321
+     ],
+     "segments_rp_sin_term_error": [
+      0.0010136591736227274,
+      0.0018582952907308936,
+      null,
+      0.000775591644924134
+     ],
+     "segments_rp_a0_term": [
+      12.656692504882812,
+      12.674653053283691,
+      null,
+      12.66871452331543
+     ],
+     "segments_rp_a0_term_error": [
+      0.0010172465117648244,
+      0.0026396228931844234,
+      null,
+      0.0015668525593355298
+     ],
+     "segments_g_activity_index": [
+      0.04264561086893082,
+      0.021363558247685432,
+      0.011293113231658936,
+      0.05206197872757912
+     ],
+     "segments_g_activity_index_error": [
+      0.0024315831251442432,
+      0.002487991703674197,
+      0.002329236129298806,
+      0.0023861778900027275
+     ],
+     "segments_bp_activity_index": [
+      0.04120401293039322,
+      0.03524773567914963,
+      0.014431745745241642,
+      0.056773386895656586
+     ],
+     "segments_bp_activity_index_error": [
+      0.0059220693074166775,
+      0.005556709598749876,
+      0.00558227114379406,
+      0.005545375403016806
+     ],
+     "segments_rp_activity_index": [
+      0.028127720579504967,
+      0.02348276600241661,
+      0.01587504893541336,
+      0.04054863750934601
+     ],
+     "segments_rp_activity_index_error": [
+      0.0037968717515468597,
+      0.0037345096934586763,
+      0.0037411865778267384,
+      0.003805881831794977
+     ],
+     "max_activity_index_g": 0.04264561086893082,
+     "max_activity_index_g_error": 0.0024315831251442432,
+     "segments_bp_rp_corr_coeff": [
+      0.9294947981834412,
+      0.9063474535942078,
+      0.7659037709236145,
+      0.9026703238487244
+     ],
+     "segments_bp_rp_corr_signif": [
+      5.404281182563864e-07,
+      0.0007544576656073332,
+      0.01611417345702648,
+      0.0
+     ],
+     "segments_bp_rp_intercept": [
+      3.329923629760742,
+      4.694774150848389,
+      3.304224967956543,
+      3.1405386924743652
+     ],
+     "segments_bp_rp_intercept_error": [
+      1.0266820192337036,
+      1.406252145767212,
+      2.974022388458252,
+      0.4787060618400574
+     ],
+     "segments_bp_rp_slope": [
+      0.6775434613227844,
+      0.5783188939094543,
+      0.6790915727615356,
+      0.6911570429801941
+     ],
+     "segments_bp_rp_slope_error": [
+      0.07456771284341812,
+      0.10190241038799286,
+      0.21546949446201324,
+      0.034732069820165634
+     ],
+     "segments_model_reference_time": [
+      1686.0104520171785,
+      1686.0104520171785,
+      null,
+      1686.0104520171785
+     ],
+     "segments_g_chi_square": [
+      3.329801321029663,
+      0.9712964296340942,
+      null,
+      68.7240982055664
+     ],
+     "segments_bp_chi_square": [
+      0.21124020218849182,
+      5.39417028427124,
+      null,
+      1.1718807220458984
+     ],
+     "segments_rp_chi_square": [
+      0.19417054951190948,
+      2.88061261177063,
+      null,
+      1.1835836172103882
+     ],
+     "cycle_period": null,
+     "cycle_period_error": null,
+     "cycle_period_fap": null,
+     "rv_period": null,
+     "rv_period_error": null,
+     "rv_period_fap": null
+    }
+   ]
+  },
+  "26926002": {
+   "dr3_source_id": 626215405807323392,
+   "dr4_source_id": 626215405807323392,
+   "separation_mas": 0.3011530041694641,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.0714408159255981,
+     "astrometric_excess_noise": 0.03274565562605858,
+     "phot_g_mean_mag": 11.992023468017578,
+     "radial_velocity": 34.43128967285156,
+     "radial_velocity_error": 0.6824129223823547,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 24,
+     "rv_chisq_pvalue": 0.20702005922794342,
+     "rv_renormalised_gof": 0.5587092638015747,
+     "rv_amplitude_robust": 23.504745483398438,
+     "rv_mean_of_errors": 2.9745724201202393
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "357332612": {
+   "dr3_source_id": 3882020076119199872,
+   "dr4_source_id": 3882020076119199872,
+   "separation_mas": 0.269165575504303,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.0076133012771606,
+     "astrometric_excess_noise": 0.0,
+     "phot_g_mean_mag": 12.894311904907227,
+     "radial_velocity": 17.956653594970703,
+     "radial_velocity_error": 1.1592962741851807,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 30,
+     "rv_chisq_pvalue": 0.2551201283931732,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 45.60285186767578,
+     "rv_mean_of_errors": 6.6237568855285645
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "358713596": {
+   "dr3_source_id": 622759129660280576,
+   "dr4_source_id": 622759129660280576,
+   "separation_mas": 0.02414196915924549,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 0.9541500806808472,
+     "astrometric_excess_noise": 0.0,
+     "phot_g_mean_mag": 13.547572135925293,
+     "radial_velocity": 57.96327590942383,
+     "radial_velocity_error": 3.760512590408325,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 26,
+     "rv_chisq_pvalue": 0.0,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 188.72714233398438,
+     "rv_mean_of_errors": 11.793177604675293
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "357331667": {
+   "dr3_source_id": 621524098928912768,
+   "dr4_source_id": 621524098928912768,
+   "separation_mas": 0.24857735633850098,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.042824149131775,
+     "astrometric_excess_noise": 0.012563318945467472,
+     "phot_g_mean_mag": 12.373761177062988,
+     "radial_velocity": -11.851541519165039,
+     "radial_velocity_error": 0.7631436586380005,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 38,
+     "rv_chisq_pvalue": 6.302616839093389e-06,
+     "rv_renormalised_gof": 3.8404853343963623,
+     "rv_amplitude_robust": 30.420740127563477,
+     "rv_mean_of_errors": 4.259273052215576
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "171516986": {
+   "dr3_source_id": 877089981780848256,
+   "dr4_source_id": 877089981780848256,
+   "separation_mas": 0.18372438848018646,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.2099350690841675,
+     "astrometric_excess_noise": 0.06837144494056702,
+     "phot_g_mean_mag": 12.040353775024414,
+     "radial_velocity": 24.990787506103516,
+     "radial_velocity_error": 0.8408453464508057,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 49,
+     "rv_chisq_pvalue": 0.11585111916065216,
+     "rv_renormalised_gof": 1.540958046913147,
+     "rv_amplitude_robust": 28.258136749267578,
+     "rv_mean_of_errors": 5.222891807556152
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "126232432": {
+   "dr3_source_id": 876438688643419904,
+   "dr4_source_id": 876438688643419904,
+   "separation_mas": 0.28247588872909546,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 0.9639869332313538,
+     "astrometric_excess_noise": 0.0,
+     "phot_g_mean_mag": 12.219115257263184,
+     "radial_velocity": 42.51456832885742,
+     "radial_velocity_error": 0.346355676651001,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 33,
+     "rv_chisq_pvalue": 0.3438878655433655,
+     "rv_renormalised_gof": 0.15801964700222015,
+     "rv_amplitude_robust": 6.3831787109375,
+     "rv_mean_of_errors": 1.6201986074447632
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "139203038": {
+   "dr3_source_id": 877889704691088256,
+   "dr4_source_id": 877889704691088256,
+   "separation_mas": 18.857301712036133,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": null,
+     "astrometric_excess_noise": null,
+     "phot_g_mean_mag": 12.742515563964844,
+     "radial_velocity": 80.45338439941406,
+     "radial_velocity_error": 0.8038515448570251,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 40,
+     "rv_chisq_pvalue": 2.0394038529047975e-06,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 80.46925354003906,
+     "rv_mean_of_errors": 4.5818610191345215
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [
+    {
+     "solution_type": "JerkColour"
+    }
+   ],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "43106338": {
+   "dr3_source_id": 877912175959884032,
+   "dr4_source_id": 877912175960587776,
+   "separation_mas": 0.23041266202926636,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 0.9770920872688293,
+     "astrometric_excess_noise": 0.0,
+     "phot_g_mean_mag": 11.054607391357422,
+     "radial_velocity": 43.809146881103516,
+     "radial_velocity_error": 0.22746263444423676,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 40,
+     "rv_chisq_pvalue": 0.8624771237373352,
+     "rv_renormalised_gof": -0.4490540325641632,
+     "rv_amplitude_robust": 4.651424407958984,
+     "rv_mean_of_errors": 1.1593092679977417
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "139193533": {
+   "dr3_source_id": 876873687227407104,
+   "dr4_source_id": 876873687227407104,
+   "separation_mas": 0.004729863256216049,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 0.937294602394104,
+     "astrometric_excess_noise": 0.0,
+     "phot_g_mean_mag": 13.056341171264648,
+     "radial_velocity": -5.5411272048950195,
+     "radial_velocity_error": 1.1631020307540894,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 22,
+     "rv_chisq_pvalue": 0.06590408831834793,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 20.826324462890625,
+     "rv_mean_of_errors": 5.153960227966309
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "367519171": {
+   "dr3_source_id": 876506965739845504,
+   "dr4_source_id": 876506965739845504,
+   "separation_mas": 0.19633977115154266,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 0.9938172101974487,
+     "astrometric_excess_noise": 0.0,
+     "phot_g_mean_mag": 12.968517303466797,
+     "radial_velocity": -38.88234329223633,
+     "radial_velocity_error": 0.8395132422447205,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 22,
+     "rv_chisq_pvalue": 0.02844579704105854,
+     "rv_renormalised_gof": 1.4799774885177612,
+     "rv_amplitude_robust": 23.490135192871094,
+     "rv_mean_of_errors": 4.210938930511475
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "367518654": {
+   "dr3_source_id": 876377493949403776,
+   "dr4_source_id": 876377493949403776,
+   "separation_mas": 0.22088854014873505,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": 1.1128501892089844,
+     "astrometric_excess_noise": 0.0476156547665596,
+     "phot_g_mean_mag": 12.821672439575195,
+     "radial_velocity": -4.060894966125488,
+     "radial_velocity_error": 1.2747358083724976,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 11,
+     "rv_chisq_pvalue": 0.0,
+     "rv_renormalised_gof": 12.126382827758789,
+     "rv_amplitude_robust": 139.4065399169922,
+     "rv_mean_of_errors": 4.319463729858398
+    }
+   ],
+   "nss_two_body_orbit": [],
+   "nss_masses": [],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": []
+  },
+  "361980695": {
+   "dr3_source_id": 878048687200973824,
+   "dr4_source_id": 878048687200973824,
+   "separation_mas": 0.2181248515844345,
+   "probable_match": true,
+   "all_source_flags": [
+    {
+     "has_epoch_rv": true,
+     "has_epoch_astrometry": true,
+     "has_epoch_photometry": true
+    }
+   ],
+   "gaia_source": [
+    {
+     "ruwe": null,
+     "astrometric_excess_noise": null,
+     "phot_g_mean_mag": 12.723381996154785,
+     "radial_velocity": 25.979082107543945,
+     "radial_velocity_error": 1.5304677486419678,
+     "fraction_double_lined": 0.0
+    }
+   ],
+   "all_source_rvs": [
+    {
+     "rv_nb_transits": 40,
+     "rv_chisq_pvalue": 0.0,
+     "rv_renormalised_gof": null,
+     "rv_amplitude_robust": 83.68196105957031,
+     "rv_mean_of_errors": 6.929605484008789
+    }
+   ],
+   "nss_two_body_orbit": [
+    {
+     "solution_type": "Orbital",
+     "period": 447.7006329361043,
+     "period_error": 2.1464571952819824,
+     "t_periastron": -46.7681300488656,
+     "t_periastron_error": 17.144235610961914,
+     "eccentricity": 0.2440522103339292,
+     "eccentricity_error": 0.059938471764326096,
+     "arg_periastron": 46.860678188184174,
+     "arg_periastron_error": 13.529947280883789,
+     "semi_amplitude_primary": null,
+     "semi_amplitude_primary_error": null,
+     "center_of_mass_velocity": null,
+     "significance": 23.152729034423828,
+     "gof": 0.9738005995750427
+    },
+    {
+     "solution_type": "SB1",
+     "period": 25.533963167919065,
+     "period_error": 0.0073446473106741905,
+     "t_periastron": -2.1470272524332707,
+     "t_periastron_error": 0.8907696604728699,
+     "eccentricity": 0.26298845528664544,
+     "eccentricity_error": 0.06929846107959747,
+     "arg_periastron": 147.1790544076495,
+     "arg_periastron_error": 13.927897453308105,
+     "semi_amplitude_primary": 30.95979942655528,
+     "semi_amplitude_primary_error": 2.260826587677002,
+     "center_of_mass_velocity": 22.155450754733835,
+     "significance": 13.69401741027832,
+     "gof": 1.5683283805847168
+    }
+   ],
+   "nss_masses": [
+    {
+     "m1": 2.072446584701538,
+     "m1_lower": 1.9866610765457153,
+     "m1_upper": 2.1548399925231934,
+     "m2": null,
+     "m2_lower": 0.47749656438827515,
+     "m2_upper": 0.5321331024169922,
+     "combination_method": "ORBITAL_M1"
+    },
+    {
+     "m1": 1.4009169340133667,
+     "m1_lower": 1.3541241884231567,
+     "m1_upper": 1.4433749914169312,
+     "m2": null,
+     "m2_lower": 0.6070960164070129,
+     "m2_upper": null,
+     "combination_method": "SB1_M1"
+    }
+   ],
+   "nss_acceleration_astro": [],
+   "vari_eclipsing_binary": [],
+   "vari_rotation_modulation": [
+    {
+     "solution_id": 375733909536726933,
+     "num_segments": 7,
+     "segments_start_time": [
+      3235.4546504311343,
+      3251.9592655960478,
+      3345.5398037350324,
+      3427.9833150002946,
+      3438.9881260831266,
+      3531.295393015137,
+      1718.3230985957516
+     ],
+     "segments_end_time": [
+      3349.6160924966184,
+      3390.332622678482,
+      3439.3122747561447,
+      3537.300022077672,
+      3577.562142520263,
+      3624.395627813047,
+      3624.395627813047
+     ],
+     "segments_colour_mag_intercept": [
+      null,
+      null,
+      -10.841195106506348,
+      null,
+      null,
+      null,
+      5.724833011627197
+     ],
+     "segments_colour_mag_intercept_error": [
+      null,
+      null,
+      16.845144271850586,
+      null,
+      null,
+      null,
+      6.37920618057251
+     ],
+     "segments_colour_mag_slope": [
+      null,
+      null,
+      0.9032548666000366,
+      null,
+      null,
+      null,
+      -0.3987128436565399
+     ],
+     "segments_colour_mag_slope_error": [
+      null,
+      null,
+      1.323959469795227,
+      null,
+      null,
+      null,
+      0.5013752579689026
+     ],
+     "segments_correlation_coefficient": [
+      null,
+      null,
+      0.20148378610610962,
+      null,
+      null,
+      null,
+      -0.11903432011604309
+     ],
+     "segments_correlation_significance": [
+      null,
+      null,
+      0.5091999769210815,
+      null,
+      null,
+      null,
+      0.4307439625263214
+     ],
+     "num_outliers": 2,
+     "outliers_time": [
+      3348.8656522537653,
+      3531.7217152806206
+     ],
+     "segments_rotation_period": [
+      5.384975078793141,
+      8.812915752183251,
+      6.222459920824374,
+      0.34161753465069433,
+      0.32257142660612154,
+      0.36394904419713103,
+      4.819655818939797
+     ],
+     "segments_rotation_period_error": [
+      0.0013183484552428126,
+      6.521054274344351e-07,
+      2.011096739806817e-06,
+      3.7126923757568875e-07,
+      1.9429535313975066e-07,
+      6.144054509604757e-07,
+      4.070687737112166e-06
+     ],
+     "segments_rotation_period_fap": [
+      1.0,
+      1.0,
+      1.0,
+      0.005767705850303173,
+      0.002035709097981453,
+      4.241169153829105e-05,
+      0.14262127876281738
+     ],
+     "best_rotation_period": 0.34271266848464893,
+     "best_rotation_period_error": 0.0207105353474617,
+     "best_rotation_period_fap": 0.0026152755201547325,
+     "num_valid_segments": 3,
+     "min_fit_amplitude": 0.0019288966432213783,
+     "max_fit_amplitude": 0.001984886359423399,
+     "mean_fit_amplitude": 0.0019516008906066418,
+     "min_chi_square": 0.021115776151418686,
+     "max_chi_square": 0.04621462523937225,
+     "min_phase_coverage": 0.699999988079071,
+     "max_phase_coverage": 0.800000011920929,
+     "min_residuals_over_amplitude": 0.12206092476844788,
+     "max_residuals_over_amplitude": 0.2105214148759842,
+     "segments_g_unspotted": [
+      12.722347259521484,
+      12.722347259521484,
+      12.722347259521484,
+      12.722268104553223,
+      12.722268104553223,
+      12.722040176391602,
+      12.722040176391602
+     ],
+     "segments_g_unspotted_error": [
+      0.0011049510212615132,
+      0.0011049510212615132,
+      0.0011049510212615132,
+      0.0009944275952875614,
+      0.0009944275952875614,
+      0.0011378239141777158,
+      0.0011378239141777158
+     ],
+     "segments_bp_unspotted": [
+      12.970906257629395,
+      12.970906257629395,
+      12.970906257629395,
+      12.949827194213867,
+      12.949827194213867,
+      null,
+      null
+     ],
+     "segments_bp_unspotted_error": [
+      0.0028808610513806343,
+      0.0028808610513806343,
+      0.0028808610513806343,
+      0.002860727021470666,
+      0.002860727021470666,
+      null,
+      null
+     ],
+     "segments_rp_unspotted": [
+      12.31973648071289,
+      12.31973648071289,
+      12.31973648071289,
+      12.316086769104004,
+      12.316086769104004,
+      null,
+      null
+     ],
+     "segments_rp_unspotted_error": [
+      0.002298956038430333,
+      0.002298956038430333,
+      0.002298956038430333,
+      0.0023111654445528984,
+      0.0023111654445528984,
+      null,
+      null
+     ],
+     "g_unspotted": 12.722040176391602,
+     "g_unspotted_error": 0.0011378239141777158,
+     "bp_unspotted": null,
+     "bp_unspotted_error": null,
+     "rp_unspotted": null,
+     "rp_unspotted_error": null,
+     "segments_g_cos_term": [
+      null,
+      null,
+      null,
+      5.249100922810612e-06,
+      0.00047189652104862034,
+      -0.0006174443406052887,
+      null
+     ],
+     "segments_g_cos_term_error": [
+      null,
+      null,
+      null,
+      0.00012704894470516592,
+      0.0001276868861168623,
+      0.00013676512753590941,
+      null
+     ],
+     "segments_g_sin_term": [
+      null,
+      null,
+      null,
+      0.0009644340607337654,
+      -0.0008730734116397798,
+      -0.0007487667608074844,
+      null
+     ],
+     "segments_g_sin_term_error": [
+      null,
+      null,
+      null,
+      0.00012156305456301197,
+      0.00013179895177017897,
+      0.00014152924995869398,
+      null
+     ],
+     "segments_g_a0_term": [
+      null,
+      null,
+      null,
+      12.7232027053833,
+      12.72316837310791,
+      12.723381042480469,
+      null
+     ],
+     "segments_g_a0_term_error": [
+      null,
+      null,
+      null,
+      6.380675040418282e-05,
+      4.46654885308817e-05,
+      4.926596739096567e-05,
+      null
+     ],
+     "segments_bp_cos_term": [
+      null,
+      null,
+      null,
+      2.7641041015158407e-05,
+      -0.00234574475325644,
+      0.003697301261126995,
+      null
+     ],
+     "segments_bp_cos_term_error": [
+      null,
+      null,
+      null,
+      1.706709917925764e-05,
+      0.000980825163424015,
+      0.002077306155115366,
+      null
+     ],
+     "segments_bp_sin_term": [
+      null,
+      null,
+      null,
+      0.005078576970845461,
+      0.004339950159192085,
+      0.004483669530600309,
+      null
+     ],
+     "segments_bp_sin_term_error": [
+      null,
+      null,
+      null,
+      0.00313579267822206,
+      0.0018146614311262965,
+      0.002519122324883938,
+      null
+     ],
+     "segments_bp_a0_term": [
+      null,
+      null,
+      null,
+      12.96552562713623,
+      12.965576171875,
+      12.965654373168945,
+      null
+     ],
+     "segments_bp_a0_term_error": [
+      null,
+      null,
+      null,
+      0.0024117459543049335,
+      0.0016999125946313143,
+      0.0020110378973186016,
+      null
+     ],
+     "segments_rp_cos_term": [
+      null,
+      null,
+      null,
+      6.981106253078906e-06,
+      -0.0003806545864790678,
+      0.00034617423079907894,
+      null
+     ],
+     "segments_rp_cos_term_error": [
+      null,
+      null,
+      null,
+      5.4300444389809854e-06,
+      0.0003620572970248759,
+      0.0005565550527535379,
+      null
+     ],
+     "segments_rp_sin_term": [
+      null,
+      null,
+      null,
+      0.0012826608726754785,
+      0.000704263336956501,
+      0.00041980104288086295,
+      null
+     ],
+     "segments_rp_sin_term_error": [
+      null,
+      null,
+      null,
+      0.0009976794244721532,
+      0.000669855740852654,
+      0.0006749271415174007,
+      null
+     ],
+     "segments_rp_a0_term": [
+      null,
+      null,
+      null,
+      12.317343711853027,
+      12.317541122436523,
+      12.316336631774902,
+      null
+     ],
+     "segments_rp_a0_term_error": [
+      null,
+      null,
+      null,
+      0.000767810910474509,
+      0.0006277806824073195,
+      0.0005383098032325506,
+      null
+     ],
+     "segments_g_activity_index": [
+      0.002026792848482728,
+      0.002026792848482728,
+      0.0021587677765637636,
+      0.0016150812152773142,
+      0.0014791782014071941,
+      0.0017187073826789856,
+      0.0020777094177901745
+     ],
+     "segments_g_activity_index_error": [
+      0.0015724895056337118,
+      0.0015724895056337118,
+      0.0016348514473065734,
+      0.0016081486828625202,
+      0.0015962008619681,
+      0.0015667707193642855,
+      0.0016171857714653015
+     ],
+     "segments_bp_activity_index": [
+      0.009930694475769997,
+      0.009930694475769997,
+      0.005333383101969957,
+      0.022540276870131493,
+      0.022540276870131493,
+      0.02156352996826172,
+      0.007460199762135744
+     ],
+     "segments_bp_activity_index_error": [
+      0.004066698253154755,
+      0.004066698253154755,
+      0.004058199469000101,
+      0.004052060190588236,
+      0.004052060190588236,
+      0.0040662651881575584,
+      0.00405855430290103
+     ],
+     "segments_rp_activity_index": [
+      0.004697719123214483,
+      0.004964838735759258,
+      0.0038941586390137672,
+      0.005961096379905939,
+      0.005961096379905939,
+      0.003752519376575947,
+      0.005670609418302774
+     ],
+     "segments_rp_activity_index_error": [
+      0.0032658809795975685,
+      0.003265838837251067,
+      0.0032668113708496094,
+      0.0032613424118608236,
+      0.0032613424118608236,
+      0.0032581991981714964,
+      0.003276493865996599
+     ],
+     "max_activity_index_g": 0.0020777094177901745,
+     "max_activity_index_g_error": 0.0016171857714653015,
+     "segments_bp_rp_corr_coeff": [
+      0.5277430415153503,
+      0.3497670590877533,
+      -0.28032252192497253,
+      0.2797730267047882,
+      0.27753227949142456,
+      0.01984470710158348,
+      0.20454315841197968
+     ],
+     "segments_bp_rp_corr_signif": [
+      0.09521548449993134,
+      0.2916918694972992,
+      0.33168062567710876,
+      0.502156138420105,
+      0.4375382363796234,
+      0.9566068053245544,
+      0.16784891486167908
+     ],
+     "segments_bp_rp_intercept": [
+      8.608642578125,
+      9.866035461425781,
+      14.581439018249512,
+      11.224321365356445,
+      11.229036331176758,
+      12.256348609924316,
+      11.0155611038208
+     ],
+     "segments_bp_rp_intercept_error": [
+      1.9900389909744263,
+      2.1896708011627197,
+      2.2365822792053223,
+      1.5317274332046509,
+      1.3324531316757202,
+      1.071040391921997,
+      0.9290921688079834
+     ],
+     "segments_bp_rp_slope": [
+      0.28598496317863464,
+      0.18908992409706116,
+      -0.17444229125976562,
+      0.08431940525770187,
+      0.08396154642105103,
+      0.004636972676962614,
+      0.10041795670986176
+     ],
+     "segments_bp_rp_slope_error": [
+      0.1534312218427658,
+      0.16882319748401642,
+      0.17243753373622894,
+      0.11812648177146912,
+      0.10275834798812866,
+      0.08259604871273041,
+      0.07163737714290619
+     ],
+     "segments_model_reference_time": [
+      null,
+      null,
+      null,
+      1751.9604193769649,
+      1751.9604193769649,
+      1751.9604193769649,
+      null
+     ],
+     "segments_g_chi_square": [
+      null,
+      null,
+      null,
+      0.04621462523937225,
+      0.021115776151418686,
+      0.029057370498776436,
+      null
+     ],
+     "segments_bp_chi_square": [
+      null,
+      null,
+      null,
+      1.263607144355774,
+      1.0324227809906006,
+      0.9847396612167358,
+      null
+     ],
+     "segments_rp_chi_square": [
+      null,
+      null,
+      null,
+      1.5971674919128418,
+      2.354879856109619,
+      2.8313260078430176,
+      null
+     ],
+     "cycle_period": null,
+     "cycle_period_error": null,
+     "cycle_period_fap": null,
+     "rv_period": 25.52562713623047,
+     "rv_period_error": 0.43251267075538635,
+     "rv_period_fap": 2.600050587386132e-09
+    }
+   ]
+  }
+ },
+ "candidate": {
+  "sb1": {
+   "solution_type": "SB1",
+   "period": 95.00081137260267,
+   "period_error": 0.5821160674095154,
+   "t_periastron": 23.267899348879787,
+   "t_periastron_error": 2.115466594696045,
+   "eccentricity": 0.7583488276196823,
+   "eccentricity_error": 0.09506486356258392,
+   "arg_periastron": 237.60979659152676,
+   "arg_periastron_error": 8.663846969604492,
+   "semi_amplitude_primary": 18.479189731313475,
+   "semi_amplitude_primary_error": 2.3233137130737305,
+   "center_of_mass_velocity": -21.551968577190152,
+   "significance": 7.953807830810547,
+   "gof": 1.4380077123641968
+  },
+  "masses": {
+   "m1": 0.9734193682670593,
+   "m1_lower": 0.9389940500259399,
+   "m1_upper": 1.0044276714324951,
+   "m2": null,
+   "m2_lower": 0.21770887076854706,
+   "m2_upper": null,
+   "combination_method": "SB1_M1"
+  },
+  "conjunction": {
+   "event_minus_conjunction_days": [
+    -6.630407501085937,
+    21.21487286972433,
+    36.891921973954325
+   ],
+   "cycles_from_reference": 28.357171275744076
+  },
+  "eclipse": {
+   "duration_factor": [
+    1.4778605410222594,
+    1.7544377363188854,
+    2.1189180212316816
+   ],
+   "central_t14_hours": [
+    14.245508203884594,
+    17.21299750039658,
+    21.176473996553415
+   ],
+   "central_t14_hours_circular": 9.731389845667344,
+   "b_for_fitted_t14": [
+    1.0447049441212506,
+    1.0713706672336323,
+    1.0906209378874607
+   ],
+   "share_grazing": 0.9973,
+   "assumptions": "TIC density (normal); companion mass ratio q added to the orbit's scale; fitted radius ratio; omega of the primary"
+  },
+  "photocentre": {
+   "semi_major_axis_mas": {
+    "30": 0.13118540236845244,
+    "100": 0.4372846745613834,
+    "300": 1.3118540236845244,
+    "dr4_sb1": 0.19526389193039703
+   },
+   "along_scan_rms_mas": {
+    "30": 0.06559270118422622,
+    "100": 0.2186423372806917,
+    "300": 0.6559270118422622,
+    "dr4_sb1": 0.09763194596519852
+   },
+   "assumptions": "dark companion (an upper limit); edge-on, so the along-scan rms is half the semi-major axis; minimum masses of paper/inconclusive_extra.json",
+   "distance_pc": 404.2975364210737,
+   "dr3_ruwe": 1.0893748998641968,
+   "dr3_aen_mas": 0.0677233561873436
+  },
+  "epoch_rv": {
+   "retrieved": true,
+   "retrieved_utc": "2026-12-20T10:48:40+00:00",
+   "file": "paper/dr4_epoch_rv_299142174359616256.csv",
+   "epochs": 35,
+   "fit": {
+    "period_days": 94.97614693599817,
+    "period_interval_days": [
+     94.97614693599817,
+     94.97614693599817
+    ],
+    "eccentricity": 0.75,
+    "semi_amplitude_kms": 18.22854091261756,
+    "arg_periastron_deg": 239.03057707637652,
+    "systemic_kms": -21.529018003551347,
+    "mass_function_msun": 0.017248828134543752,
+    "companion_min_mass_msun": 0.3042235748772213,
+    "chi2": 40.64201668286696,
+    "dof": 29,
+    "chi2_constant": 274.74510896996514,
+    "second_period_days": 191.4342334300373,
+    "second_delta_chi2": 10.138269264101382,
+    "constrained": {
+     "period_days": 95.59367055592004,
+     "eccentricity": 0.8500000000000001,
+     "semi_amplitude_kms": 32.38852987027664,
+     "chi2": 46.583190205023925,
+     "delta_chi2": 5.941173522156966
+    },
+    "interval_rule": "chi2 within 1 of the minimum after scaling the errors to a reduced chi2 of 1",
+    "grid": {
+     "pmin": 20.0,
+     "pmax": 1500.0,
+     "e_step": 0.05,
+     "phases": 64
+    }
+   }
+  }
+ },
+ "duo": {
+  "rv": {
+   "radius_rjup": [
+    3.797214182498073,
+    4.418833790169691
+   ],
+   "companion_mass_msun": [
+    0.3902119251619265,
+    0.45409122513556355
+   ],
+   "primary_mass_msun": 1.34,
+   "rv_nb_transits": 49,
+   "rv_error_kms": 5.222891807556152,
+   "rv_chisq_pvalue_observed": 0.11585111916065216,
+   "semi_amplitude_kms": {
+    "680.80": [
+     6.552716966113455,
+     7.443328180690269
+    ],
+    "340.40": [
+     8.255906039609615,
+     9.378005856127384
+    ],
+    "226.93": [
+     9.450653228723196,
+     10.735136870257566
+    ],
+    "170.20": [
+     10.401789805258364,
+     11.815546984172279
+    ],
+    "136.16": [
+     11.204988397434308,
+     12.727912152201181
+    ],
+    "113.47": [
+     11.9070769381253,
+     13.525424916340077
+    ],
+    "97.26": [
+     12.534896616360111,
+     14.23857458045089
+    ],
+    "75.64": [
+     13.63020055825035,
+     15.482746538320193
+    ],
+    "37.82": [
+     17.17297659762847,
+     19.507038273816587
+    ]
+   },
+   "expected_pvalue": {
+    "680.80": [
+     2.967641904095042e-05,
+     0.0005426198062178669
+    ],
+    "340.40": [
+     4.622384617577364e-09,
+     1.1396234622568374e-06
+    ],
+    "226.93": [
+     1.171054071521821e-12,
+     3.1050414351084766e-09
+    ],
+    "170.20": [
+     4.387923678848842e-16,
+     1.0579145781814874e-11
+    ],
+    "136.16": [
+     2.269145388150786e-19,
+     4.368594309296133e-14
+    ],
+    "113.47": [
+     1.5396714444071081e-22,
+     2.1322419255809707e-16
+    ],
+    "97.26": [
+     1.3195813757089535e-25,
+     1.2056239581734808e-18
+    ],
+    "75.64": [
+     1.7467733192977844e-31,
+     5.631865211469613e-23
+    ],
+    "37.82": [
+     4.679807287269969e-55,
+     1.5366292755052173e-40
+    ]
+   },
+   "assumptions": "mass equal to radius in solar units (an M dwarf); circular; sin i = 1; TIC mass; epochs at random phases; DR4 mean epoch error"
+  },
+  "epochs": {
+   "periods_days": [
+    680.7952886585108,
+    340.3976443292554,
+    226.93176288617028,
+    170.1988221646277,
+    136.15905773170215,
+    113.46588144308514,
+    97.25646980835869,
+    75.64392096205675,
+    37.82196048102838
+   ],
+   "t14_days": 0.2023298403868351,
+   "gaia_dr4_photometry": {
+    "served_by": "ASAS-SN Sky Patrol V3",
+    "sky_patrol_star": 12054024,
+    "points_good": 91,
+    "span_btjd": [
+     -83.60139739979059,
+     1821.3969278899021
+    ],
+    "points_within_half_t14_of_a_predicted_epoch": {
+     "680.80": 0,
+     "340.40": 0,
+     "226.93": 0,
+     "170.20": 0,
+     "136.16": 0,
+     "113.47": 0,
+     "97.26": 0,
+     "75.64": 0,
+     "37.82": 0
+    }
+   },
+   "tess": {
+    "observed_sectors": [
+     20,
+     44,
+     45,
+     46,
+     47,
+     60,
+     71,
+     72
+    ],
+    "sector_table_url": "https://heasarc.gsfc.nasa.gov/docs/tess/sector.html",
+    "last_regular_sector_listed": 134,
+    "last_listed_start": "2028-08-16",
+    "sectors_after_observed_on_silicon": [],
+    "failures": {}
+   }
+  },
+  "observed_at": "2026-12-20T10:50:41.229"
+ }
+}

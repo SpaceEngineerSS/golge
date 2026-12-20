@@ -1,0 +1,25 @@
+# Counts of the fold-1 gate's post-mortem that the paper quotes (section 3.6),
+# transcribed from docs/reports/p3-gate-fold1-postmortem.md (2026-12-02),
+# which reads them from the sealed fold-1 outputs. numbers_table.py checks
+# them against the gate report's own totals.
+
+# Section 1 of the report: the duo cases by the epochs our light curves cover.
+[duo_cases]
+covered_none = 7
+covered_one = 6
+covered_three = 1
+covered_two = 8
+covered_two_detectable = 3   # expected single-event SNR above the threshold
+# Of the three recoverable cases: one (TOI-4600 c) was promoted with its true
+# period among the surviving aliases and scored against the wrong TCE; one
+# (NGTS-30 b) paired below the uncotrended QLP duo threshold; one (TOI-791 c)
+# was not paired.
+recoverable_promoted_true_period = 1
+
+# Section 2: the expected-detectable objects not recovered, each a
+# multi-transit object whose single events were found below promotion.
+[missed]
+below_single_threshold_spoc = 8   # TESS-SPOC single events below SNR 11.2
+qlp_not_promoted = 2              # QLP singles are not promoted; duo candidates below threshold
+unexplained = 1                   # TIC 306401382
+found_over_expected_snr = 0.69    # median over 581 predicted epochs with a recorded event
