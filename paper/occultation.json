@@ -1,0 +1,213 @@
+{
+ "label": "exploratory, validation incomplete; checks added after the fourth review, not pre-registered",
+ "written_utc": "2026-12-20T12:39:56+00:00",
+ "event": {
+  "t0_btjd": 3630.687967411095,
+  "t14_hours": 5.3483140978920956,
+  "depth_ppt": 8.111594297231184,
+  "depth_error_ppt": 0.5103851538145497
+ },
+ "primary": {
+  "teff_k": 5733.0,
+  "radius_rsun": 1.12347,
+  "mass_msun_dr4": 0.9734193682670593,
+  "rho_solar": 0.722139,
+  "rho_error_solar": 0.157266
+ },
+ "companion": {
+  "mass_msun": 0.30391279054390613,
+  "mass_rule": "minimum mass at the published orbit and DR4 m1 (sin i = 1)",
+  "radius_rsun": 0.3,
+  "radius_range_rsun": [
+   0.27,
+   0.33
+  ],
+  "teff_k": 3300.0,
+  "teff_range_k": [
+   3100.0,
+   3500.0
+  ],
+  "radius_ratio": 0.26702982723170177
+ },
+ "tess_band_surface_brightness_ratio": 0.08965128215697077,
+ "occultation_depth_ppt": 6.351972792632244,
+ "occultation_depth_grid_ppt": {
+  "teff_3100_r_0.27": 3.6296960612675475,
+  "teff_3100_r_0.30": 4.47729423455601,
+  "teff_3100_r_0.33": 5.412437078414298,
+  "teff_3300_r_0.27": 5.1513149543950725,
+  "teff_3300_r_0.30": 6.351972792632244,
+  "teff_3300_r_0.33": 7.675648421997128,
+  "teff_3500_r_0.27": 7.039076501139445,
+  "teff_3500_r_0.30": 8.675892776882387,
+  "teff_3500_r_0.33": 10.47873865329916
+ },
+ "teff_for_event_depth_k": 3454.9383737710746,
+ "tess_primary_conjunction": {
+  "primary_before_event_btjd": [
+   3605.825826756667,
+   3613.3949304484768,
+   3620.6265277438765
+  ],
+  "share_covered": 0.45785,
+  "sector": 85,
+  "data_btjd": [
+   3610.562681231681,
+   3636.048325062699
+  ],
+  "lowest_6h_bin_away_from_event_ppt": 1.3131411856511788
+ },
+ "rv": {
+  "fine": {
+   "free": {
+    "chi2": 40.548985076061236,
+    "period_days": 95.00081385491724,
+    "eccentricity": 0.758348232270813,
+    "t_periastron_btjd": 105.13558446127179,
+    "semi_amplitude_kms": 18.479193002147063,
+    "arg_periastron_deg": 237.60981644271845,
+    "grid_best_chi2": 40.56565526601589
+   },
+   "primary": {
+    "chi2": 43.47012186560024,
+    "period_days": 95.35204998602384,
+    "eccentricity": 0.9699999999999763,
+    "t_periastron_btjd": 102.92912051952509,
+    "semi_amplitude_kms": 143.35361244747622,
+    "arg_periastron_deg": 200.5325729093386,
+    "grid_best_chi2": 44.27868633602348,
+    "companion_min_mass_msun": 1.288596296546393
+   },
+   "secondary": {
+    "chi2": 41.33026380012557,
+    "period_days": 95.30242084019554,
+    "eccentricity": 0.7165665886319155,
+    "t_periastron_btjd": 103.42088418736017,
+    "semi_amplitude_kms": 19.05806612569988,
+    "arg_periastron_deg": 236.3538103840096,
+    "grid_best_chi2": 41.43321790680542
+   },
+   "delta_chi2_primary": 2.9211367895390055,
+   "delta_chi2_secondary": 0.781278724064336,
+   "dof_free": 29,
+   "grid": {
+    "periods": [
+     90.0,
+     99.99999999999801,
+     0.02
+    ],
+    "eccentricities": [
+     0.3,
+     0.9500000000000006,
+     0.025
+    ],
+    "phases": 256,
+    "seeds_refined": 8,
+    "e_max": 0.97
+   }
+  },
+  "coarse_grid_of_dr4_extra": {
+   "chi2_free": 40.6420146437251,
+   "primary_at_event": {
+    "period_days": 95.59367055592004,
+    "eccentricity": 0.8500000000000001,
+    "semi_amplitude_kms": 32.38852997686443,
+    "chi2": 46.583188996006186,
+    "delta_chi2": 5.941174352281088
+   },
+   "secondary_at_event": {
+    "period_days": 95.59367055592004,
+    "eccentricity": 0.9,
+    "semi_amplitude_kms": 69.00659742043368,
+    "chi2": 107.2327146106898,
+    "delta_chi2": 66.5906999669647
+   }
+  }
+ },
+ "conjunctions": {
+  "primary_to_secondary_days": [
+   10.061439667218865,
+   17.2930369626186,
+   24.862140654428263
+  ],
+  "event_minus_primary_days": [
+   -6.630407501085937,
+   21.21487286972433,
+   36.891921973954325
+  ],
+  "event_minus_secondary_days": [
+   -7.144527379444789,
+   9.295906437253961,
+   25.344843741799593
+  ]
+ },
+ "geometry": {
+  "primary_eclipse": {
+   "duration_factor": [
+    1.4778605410222594,
+    1.7544377363188854,
+    2.1189180212316816
+   ],
+   "central_t14_hours": [
+    15.644618031011712,
+    18.90355640326713,
+    23.256317731164362
+   ],
+   "b_for_fitted_t14": [
+    1.190686524219049,
+    1.2152578831391572,
+    1.2330673920497701
+   ],
+   "share_fitted_t14_possible": 1.0,
+   "probability": [
+    0.010573733412897869,
+    0.012777912515764062,
+    0.016828218818440658
+   ]
+  },
+  "occultation": {
+   "duration_factor": [
+    0.3060204632626201,
+    0.3992087642710145,
+    0.48409648538960437
+   ],
+   "central_t14_hours": [
+    3.250875741322938,
+    4.2816553594902445,
+    5.274025833578742
+   ],
+   "b_for_fitted_t14": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "share_fitted_t14_possible": 0.14245,
+   "probability": [
+    0.040685927623941104,
+    0.057092580600549295,
+    0.09301402524560286
+   ]
+  },
+  "b_primary_over_b_occultation": [
+   3.2758025252713607,
+   4.428451088995967,
+   6.499318965540035
+  ]
+ },
+ "point": {
+  "a_over_r1": 86.05924958763993,
+  "central_t14_hours_circular": 10.685470711295206,
+  "primary_eclipse": {
+   "duration_factor": 1.8125270219945893,
+   "central_t14_hours": 19.367704406954307,
+   "probability": 0.012461141357556944
+  },
+  "occultation": {
+   "duration_factor": 0.3973805379139228,
+   "central_t14_hours": 4.246198099117956,
+   "probability": 0.05683759842400415
+  },
+  "primary_to_secondary_days": 17.073950984189764
+ },
+ "assumptions": "companion of the minimum mass, radius and Teff above (main-sequence M dwarf); black bodies through the TESS response, photon counting; TIC radius, Teff and density of the primary; SB1 elements drawn from their errors (Gaussian, independent); omega of the primary"
+}

@@ -102,3 +102,42 @@ def test_the_rv_fit_finds_a_synthetic_eccentric_orbit() -> None:
     assert fit["period_days"] == pytest.approx(period, rel=0.02)
     assert fit["eccentricity"] == pytest.approx(e, abs=0.1)
     assert fit["semi_amplitude_kms"] == pytest.approx(k, rel=0.15)
+
+
+def test_occultation_helpers() -> None:
+    import dr4_extra  # noqa: PLC0415
+    import occultation  # noqa: PLC0415
+
+    # Twin stars: a full occultation hides half the light.
+    assert occultation.depth_ppt(1.0, 5800.0, 1.0, 5800.0) == pytest.approx(500.0)
+    assert occultation.depth_ppt(0.3, 3300.0, 1.0, 5800.0) < occultation.depth_ppt(
+        0.3, 3500.0, 1.0, 5800.0
+    )
+    # A circular orbit: the secondary conjunction is half a period after the primary.
+    one = {
+        "period": np.array([100.0]),
+        "tp": np.array([0.0]),
+        "e": np.array([1e-9]),
+        "omega": np.array([1.0]),
+    }
+    primary, secondary = occultation.conjunction_times(one)
+    assert float((secondary - primary)[0] % 100.0) == pytest.approx(50.0, abs=1e-6)
+    # Velocities from an orbit whose secondary conjunction is at the event: holding it
+    # there fits them as well as the free fit does.
+    rng = np.random.default_rng(5)
+    time = np.sort(rng.uniform(0.0, 600.0, 30))
+    period, e, omega, tp = 95.0, 0.6, np.radians(240.0), 30.0
+    nu = dr4_extra.true_anomaly(2 * np.pi * (time - tp) / period, e)
+    rv = 20.0 * (np.cos(omega + nu) + e * np.cos(omega))
+    f_sec = np.array([3 * np.pi / 2 - omega])
+    event = float(
+        occultation.dr4.time_at_true_anomaly(
+            f_sec, np.array([e]), np.array([period]), np.array([tp])
+        )[0]
+    )
+    epochs = occultation.Epochs(time, rv, np.ones(time.size), event)
+    free = epochs.chi2(period, e, np.array([tp]), None)[0]
+    held = epochs.chi2(period, e, np.array([tp]), 270.0)[0]
+    assert free == pytest.approx(0.0, abs=1e-12)
+    assert held == pytest.approx(0.0, abs=1e-9)
+    assert epochs.chi2(period, e, np.array([tp]), 90.0)[0] > 1.0

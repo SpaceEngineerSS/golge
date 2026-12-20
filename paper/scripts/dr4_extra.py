@@ -211,8 +211,14 @@ def _solve(design: np.ndarray, y: np.ndarray, weight: np.ndarray) -> tuple[np.nd
     return coef, (resid**2 * weight).sum(axis=1)
 
 
-def rv_fit(
-    time: np.ndarray, rv: np.ndarray, err: np.ndarray, event_btjd: float, m1: float
+def rv_fit(  # noqa: PLR0913 - the epochs, the event and where the event falls
+    time: np.ndarray,
+    rv: np.ndarray,
+    err: np.ndarray,
+    event_btjd: float,
+    m1: float,
+    *,
+    conjunction_deg: float = 90.0,
 ) -> dict[str, Any]:
     """Fit one Keplerian orbit to the epochs on a grid of period, eccentricity and periastron.
 
@@ -220,7 +226,9 @@ def rv_fit(
     velocity, K cos(omega) and K sin(omega), so each grid point is a linear
     fit. The constrained fit also puts a primary conjunction (true anomaly
     90 deg - omega) at the TESS event, which fixes omega and leaves K and the
-    systemic velocity. Periods from RV_PMIN to RV_PMAX at a frequency step of
+    systemic velocity; ``conjunction_deg=270`` puts the secondary conjunction
+    (the companion behind the primary, true anomaly 270 deg - omega) there
+    instead. Periods from RV_PMIN to RV_PMAX at a frequency step of
     1/(8 x the time span).
     """
     weight = 1.0 / err**2
@@ -245,7 +253,7 @@ def rv_fit(
                 omega = float(np.degrees(np.arctan2(-coef[i, 2], coef[i, 1])) % 360)
                 best = (float(chi[i]), (period, float(e), k, omega, float(coef[i, 0])))
             nu_event = true_anomaly(2 * np.pi * (event_btjd - tp) / period, float(e))
-            w = np.pi / 2 - nu_event
+            w = np.radians(conjunction_deg) - nu_event
             shape_ = np.cos(w[:, None] + nu) + e * np.cos(w)[:, None]
             coef2, chi2_ = _solve(np.stack([np.ones_like(nu), shape_], axis=-1), rv, weight)
             chi2_[coef2[:, 1] < 0] = np.inf

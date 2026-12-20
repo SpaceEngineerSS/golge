@@ -66,3 +66,22 @@ planet-sized companion is allowed, not that the data favour one.
 for example an upper bound on the width of the radius's 95 % interval, or on
 its ratio to the median, below which the fit counts as constraining; wider
 posteriors give INCONCLUSIVE.
+
+## 2026-12-20: T6 depends on a live SIMBAD query
+
+**Shown by.** TIC 284992028. In the first vetting run SIMBAD did not answer,
+T6 was inconclusive and the verdict was "TCE, vetting inconclusive"; run again
+with SIMBAD answering, T6 passed and the star became a candidate. Nothing about
+the star changed between the runs, only the service's availability. The fourth
+review of the survey paper raised it.
+
+**Weakness.** T6 queries SIMBAD (and the other catalogues) at the time it
+runs, so a verdict can depend on when the vetting was run and on what the
+catalogue held that day, and a run cannot be repeated exactly.
+
+**A rule would have to fix.** Either an archived snapshot of the catalogues
+(SIMBAD, VSX, the TESS eclipsing-binary catalogue) taken before the vetting,
+with its date and checksum recorded, against which T6 judges; or a fail-closed
+retry rule: how many retries over how long, and that a test whose service
+still does not answer is recorded as not run, with the verdict withheld until
+it is run, rather than decided by the other tests.

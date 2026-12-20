@@ -455,6 +455,9 @@ cGateDetection,0.8,0.80,repo:configs/validation.toml#gate.min_detection_fraction
 cGateDuo,0.9,0.90,repo:configs/validation.toml#gate.min_duo_containment
 limitKLow,0.1,0.1,repo:paper/limit.toml#radius_ratio_bin
 limitKHigh,0.2,0.2,repo:paper/limit.toml#radius_ratio_bin
+limitJupiterK,0.08562992800235654,0.086,R_Jup / (1.2 R_Sun)
+limitRangeLowRj,1.167816,1.2,limitKLow x 1.2 R_Sun in R_Jup
+limitRvRate,3.9547727221205298,4,Cumming2008: 10.5 % x P^0.26 share
 cCalibrationTces,32,32,repo:docs/reports/p3-triage-calibration.md#Label paragraph
 planStars,50000,"50{,}000",repo:docs/reports/p3-second-look.md#continue to N stars
 rulesInForce,11,eleven,tike:previews/campaign-20/triage/triage.json#cumulative_in_order
@@ -689,7 +692,59 @@ duoSectorsLater,0,0,repo:paper/dr4_extra.json#duo.epochs
 duoPeriods,9,9,repo:paper/dr4_extra.json#duo.epochs
 drFourOtherOrbits,3,3,repo:paper/dr4_extra.json#stars.*.nss_two_body_orbit
 drFourOtherAccel,2,2,repo:paper/dr4_extra.json#stars.*.nss_acceleration_astro
+drFourOtherOrbitList,"TIC~386838610 (an astrometric orbit of 2{,}182\,d); TIC~207363651 (an astrometric orbit of 527\,d); TIC~361980695 (an astrometric orbit of 448\,d and a spectroscopic orbit of 25.5\,d)","TIC~386838610 (an astrometric orbit of 2{,}182\,d), TIC~207363651 (an astrometric orbit of 527\,d) and TIC~361980695 (an astrometric orbit of 448\,d and a spectroscopic orbit of 25.5\,d)",repo:paper/dr4_extra.json#stars.*.nss_two_body_orbit
+drFourOtherAccelList,TIC~348888257; TIC~139203038,TIC~348888257 and TIC~139203038,repo:paper/dr4_extra.json#stars.*.nss_acceleration_astro
 drFourStars,20,20,repo:paper/dr4_extra.json#stars
+candRvFineChi,40.548985076061236,40.5,repo:paper/occultation.json#rv.fine
+candRvFinePriDchi,2.9211367895390055,2.9,repo:paper/occultation.json#rv.fine
+candRvFinePriP,95.35204998602384,95.4,repo:paper/occultation.json#rv.fine
+candRvFinePriE,0.9699999999999763,0.97,repo:paper/occultation.json#rv.fine
+candRvFinePriK,143.35361244747622,143,repo:paper/occultation.json#rv.fine
+candRvFineSecDchi,0.781278724064336,0.8,repo:paper/occultation.json#rv.fine
+candRvFineSecP,95.30242084019554,95.3,repo:paper/occultation.json#rv.fine
+candRvFineSecE,0.7165665886319155,0.72,repo:paper/occultation.json#rv.fine
+candRvFineSecK,19.05806612569988,19.1,repo:paper/occultation.json#rv.fine
+candRvFinePriMmin,1.288596296546393,1.3,repo:paper/occultation.json#rv.fine
+candRvFineEmax,0.97,0.97,repo:paper/occultation.json#rv.fine
+candRvCoarseSecDchi,66.5906999669647,67,repo:paper/occultation.json#rv.coarse_grid_of_dr4_extra
+candOccDelayMid,17.2930369626186,17,repo:paper/occultation.json#conjunctions
+candOccDelayLow,10.061439667218865,10,repo:paper/occultation.json#conjunctions
+candOccDelayHigh,24.862140654428263,25,repo:paper/occultation.json#conjunctions
+candOccEvMid,9.295906437253961,9,repo:paper/occultation.json#conjunctions
+candOccEvLow,-7.144527379444789,$-$7,repo:paper/occultation.json#conjunctions
+candOccEvHigh,25.344843741799593,25,repo:paper/occultation.json#conjunctions
+candOccDelayPoint,17.073950984189764,17.1,repo:paper/occultation.json#point
+candOccTeff,3300.0,"3{,}300",repo:paper/occultation.json#companion
+candOccTeffMin,3100.0,"3{,}100",repo:paper/occultation.json#companion
+candOccTeffMax,3500.0,"3{,}500",repo:paper/occultation.json#companion
+candOccRadius,0.3,0.30,repo:paper/occultation.json#companion
+candOccRadiusMin,0.27,0.27,repo:paper/occultation.json#companion
+candOccRadiusMax,0.33,0.33,repo:paper/occultation.json#companion
+candOccK,0.26702982723170177,0.27,repo:paper/occultation.json#companion
+candOccSurf,0.08965128215697077,0.090,repo:paper/occultation.json#tess_band_surface_brightness_ratio
+candOccDepth,6.351972792632244,6.4,repo:paper/occultation.json#occultation_depth_ppt
+candOccDepthMin,3.6296960612675475,3.6,repo:paper/occultation.json#occultation_depth_grid_ppt
+candOccDepthMax,10.47873865329916,10.5,repo:paper/occultation.json#occultation_depth_grid_ppt
+candOccTeffMatch,3454.9383737710746,"3{,}450",repo:paper/occultation.json#teff_for_event_depth_k
+candOccCircular,10.685470711295206,10.7,repo:paper/occultation.json#point
+candOccFactorPoint,0.3973805379139228,0.40,repo:paper/occultation.json#point
+candPriCentral,18.90355640326713,19,repo:paper/occultation.json#geometry
+candPriCentralLow,15.644618031011712,16,repo:paper/occultation.json#geometry
+candPriCentralHigh,23.256317731164362,23,repo:paper/occultation.json#geometry
+candOccCentral,4.2816553594902445,4.3,repo:paper/occultation.json#geometry
+candOccCentralLow,3.250875741322938,3.3,repo:paper/occultation.json#geometry
+candOccCentralHigh,5.274025833578742,5.3,repo:paper/occultation.json#geometry
+candPriB,1.2152578831391572,1.22,repo:paper/occultation.json#geometry
+candPriBLow,1.190686524219049,1.19,repo:paper/occultation.json#geometry
+candPriBHigh,1.2330673920497701,1.23,repo:paper/occultation.json#geometry
+candOccShareLong,0.14245,14,repo:paper/occultation.json#geometry
+candProbPri,0.012461141357556944,1.2,repo:paper/occultation.json#point
+candProbOcc,0.05683759842400415,5.7,repo:paper/occultation.json#point
+candBRatio,4.428451088995967,4.4,repo:paper/occultation.json#geometry
+candBLimit,0.2861112840062928,0.29,repo:paper/occultation.json#geometry (1 + k) / ratio
+candPriBefore,3613.3949304484768,"3{,}613.4",repo:paper/occultation.json#tess_primary_conjunction
+candPriCovered,0.45785,46,repo:paper/occultation.json#tess_primary_conjunction
+candLowestBin,1.3131411856511788,1.3,repo:paper/occultation.json#tess_primary_conjunction
 sdeCampaigns,19,19,campaigns/campaign-N/runs.jsonl#explore-search utc; git show <commit before it>:configs/search.toml#periodic.sde_threshold
 sdeDistinct,1,1,campaigns/campaign-N/runs.jsonl#explore-search utc; git show <commit before it>:configs/search.toml#periodic.sde_threshold
 retriageBefore,4,4,data:previews/campaign-2@1c1300b/triage/triage.json#survivors

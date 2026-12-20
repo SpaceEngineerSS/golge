@@ -24,6 +24,7 @@ import pandas as pd
 
 import paperlib
 import rate_limit
+from golge.campaign.explore import RSUN_IN_RJUP
 from golge.followup import arrays, periods
 from paperlib import Source
 
@@ -1239,6 +1240,26 @@ def configuration(t: Table) -> None:
     lo, hi = (float(x) for x in str(k_bin).strip("(]").split(","))
     t.add("limitKLow", lo, at(lim, "radius_ratio_bin"), fmt(lo, 1))
     t.add("limitKHigh", hi, at(lim, "radius_ratio_bin"), fmt(hi, 1))
+    # What the radius-ratio range means for a star of 1.2 solar radii (the
+    # paper's example), and the radial-velocity occurrence it is compared with:
+    # Cumming et al. (2008) give 10.5 % of Sun-like stars with a planet of
+    # 0.3-10 Jupiter masses at 2-2000 d, distributed as P^0.26 dlnP.
+    rj_rsun = 1.0 / RSUN_IN_RJUP
+    example = 1.2
+    jupiter_k = rj_rsun / example
+    t.add("limitJupiterK", jupiter_k, "R_Jup / (1.2 R_Sun)", fmt(jupiter_k, 3))
+    low_rj = lo * example / rj_rsun
+    t.add("limitRangeLowRj", low_rj, "limitKLow x 1.2 R_Sun in R_Jup", fmt(low_rj, 1))
+    beta, total, p_lo, p_hi = 0.26, 0.105, 2.0, 2000.0
+    lim_cfg = tomllib.loads(lim.path.read_text(encoding="utf-8"))
+    a, b = float(lim_cfg["period_min_days"]), float(lim_cfg["period_max_days"])
+    share = (b**beta - a**beta) / (p_hi**beta - p_lo**beta)
+    t.add(
+        "limitRvRate",
+        100 * total * share,
+        "Cumming2008: 10.5 % x P^0.26 share",
+        fmt(100 * total * share, 0),
+    )
     cal = Source("repo", "docs/reports/p3-triage-calibration.md")
     found = re.search(r"hand-read: (\d+) promoted TCEs", cal.path.read_text(encoding="utf-8"))
     if found is None:
@@ -2089,7 +2110,153 @@ def dr4_extra(t: Table) -> None:  # noqa: PLR0915 - one file, three stars
     accel = sum(bool(s["nss_acceleration_astro"]) for s in others.values())
     t.add("drFourOtherOrbits", orbits, at(src, "stars.*.nss_two_body_orbit"))
     t.add("drFourOtherAccel", accel, at(src, "stars.*.nss_acceleration_astro"))
+    kinds = {"Orbital": "an astrometric orbit", "SB1": "a spectroscopic orbit"}
+    named = []
+    for tic, star in others.items():
+        if not star["nss_two_body_orbit"]:
+            continue
+        parts = [
+            f"{kinds.get(o['solution_type'], o['solution_type'])} of "
+            f"{fmt(float(o['period']), 0 if float(o['period']) > 100 else 1)}\\,d"  # noqa: PLR2004
+            for o in sorted(star["nss_two_body_orbit"], key=lambda o: -float(o["period"]))
+        ]
+        named.append(f"TIC~{tic} ({' and '.join(parts)})")
+    if len(named) != orbits:
+        msg = "every other star with a DR4 orbit must be named"
+        raise ValueError(msg)
+    t.add(
+        "drFourOtherOrbitList",
+        "; ".join(named),
+        at(src, "stars.*.nss_two_body_orbit"),
+        ", ".join(named[:-1]) + " and " + named[-1],
+    )
+    accel_tics = [f"TIC~{tic}" for tic, star in others.items() if star["nss_acceleration_astro"]]
+    t.add(
+        "drFourOtherAccelList",
+        "; ".join(accel_tics),
+        at(src, "stars.*.nss_acceleration_astro"),
+        " and ".join(accel_tics),
+    )
     t.add("drFourStars", len(d["stars"]), at(src, "stars"))
+
+
+def occultation(t: Table) -> None:  # noqa: PLR0915 - one file, two readings
+    """Add the occultation test of TIC 28245562 (paper/occultation.json, fourth review)."""
+    src = Source("repo", "paper/occultation.json")
+    d = read_json(src)
+    fine = d["rv"]["fine"]
+    lab = at(src, "rv.fine")
+    t.add("candRvFineChi", fine["free"]["chi2"], lab, fmt(fine["free"]["chi2"], 1))
+    for tag, key in (("Pri", "primary"), ("Sec", "secondary")):
+        fit = fine[key]
+        dchi = fine[f"delta_chi2_{key}"]
+        t.add(f"candRvFine{tag}Dchi", dchi, lab, fmt(dchi, 1))
+        t.add(f"candRvFine{tag}P", fit["period_days"], lab, fmt(fit["period_days"], 1))
+        t.add(f"candRvFine{tag}E", fit["eccentricity"], lab, fmt(fit["eccentricity"], 2))
+        k_digits = 0 if fit["semi_amplitude_kms"] > 100 else 1  # noqa: PLR2004
+        t.add(
+            f"candRvFine{tag}K",
+            fit["semi_amplitude_kms"],
+            lab,
+            fmt(fit["semi_amplitude_kms"], k_digits),
+        )
+    m_pri = fine["primary"]["companion_min_mass_msun"]
+    t.add("candRvFinePriMmin", m_pri, lab, fmt(m_pri, 1))
+    t.add("candRvFineEmax", fine["grid"]["e_max"], lab, fmt(fine["grid"]["e_max"], 2))
+    coarse = d["rv"]["coarse_grid_of_dr4_extra"]["secondary_at_event"]["delta_chi2"]
+    t.add("candRvCoarseSecDchi", coarse, at(src, "rv.coarse_grid_of_dr4_extra"), fmt(coarse, 0))
+    lab = at(src, "conjunctions")
+    for name, key in (
+        ("candOccDelay", "primary_to_secondary_days"),
+        ("candOccEv", "event_minus_secondary_days"),
+    ):
+        lo, mid, hi = d["conjunctions"][key]
+        show = signed if name == "candOccEv" else (lambda v: fmt(v, 0))
+        t.add(name + "Mid", mid, lab, show(mid))
+        t.add(name + "Low", lo, lab, show(lo))
+        t.add(name + "High", hi, lab, show(hi))
+    delay = d["point"]["primary_to_secondary_days"]
+    t.add("candOccDelayPoint", delay, at(src, "point"), fmt(delay, 1))
+    comp = d["companion"]
+    lab = at(src, "companion")
+    t.add("candOccTeff", comp["teff_k"], lab, fmt(int(comp["teff_k"])))
+    t.add("candOccTeffMin", comp["teff_range_k"][0], lab, fmt(int(comp["teff_range_k"][0])))
+    t.add("candOccTeffMax", comp["teff_range_k"][1], lab, fmt(int(comp["teff_range_k"][1])))
+    t.add("candOccRadius", comp["radius_rsun"], lab, fmt(comp["radius_rsun"], 2))
+    t.add(
+        "candOccRadiusMin", comp["radius_range_rsun"][0], lab, fmt(comp["radius_range_rsun"][0], 2)
+    )
+    t.add(
+        "candOccRadiusMax", comp["radius_range_rsun"][1], lab, fmt(comp["radius_range_rsun"][1], 2)
+    )
+    t.add("candOccK", comp["radius_ratio"], lab, fmt(comp["radius_ratio"], 2))
+    surf = d["tess_band_surface_brightness_ratio"]
+    t.add("candOccSurf", surf, at(src, "tess_band_surface_brightness_ratio"), fmt(surf, 3))
+    t.add(
+        "candOccDepth",
+        d["occultation_depth_ppt"],
+        at(src, "occultation_depth_ppt"),
+        fmt(d["occultation_depth_ppt"], 1),
+    )
+    grid = d["occultation_depth_grid_ppt"].values()
+    t.add("candOccDepthMin", min(grid), at(src, "occultation_depth_grid_ppt"), fmt(min(grid), 1))
+    t.add("candOccDepthMax", max(grid), at(src, "occultation_depth_grid_ppt"), fmt(max(grid), 1))
+    match = round(d["teff_for_event_depth_k"] / 10) * 10
+    t.add(
+        "candOccTeffMatch",
+        d["teff_for_event_depth_k"],
+        at(src, "teff_for_event_depth_k"),
+        fmt(int(match)),
+    )
+    point = d["point"]
+    lab = at(src, "point")
+    t.add(
+        "candOccCircular",
+        point["central_t14_hours_circular"],
+        lab,
+        fmt(point["central_t14_hours_circular"], 1),
+    )
+    t.add(
+        "candOccFactorPoint",
+        point["occultation"]["duration_factor"],
+        lab,
+        fmt(point["occultation"]["duration_factor"], 2),
+    )
+    geo = d["geometry"]
+    lab = at(src, "geometry")
+    for name, key, field_, digits in (
+        ("candPriCentral", "primary_eclipse", "central_t14_hours", 0),
+        ("candOccCentral", "occultation", "central_t14_hours", 1),
+        ("candPriB", "primary_eclipse", "b_for_fitted_t14", 2),
+    ):
+        lo, mid, hi = geo[key][field_]
+        t.add(name, mid, lab, fmt(mid, digits))
+        t.add(name + "Low", lo, lab, fmt(lo, digits))
+        t.add(name + "High", hi, lab, fmt(hi, digits))
+    share = geo["occultation"]["share_fitted_t14_possible"]
+    t.add("candOccShareLong", share, lab, fmt(100 * share, 0))
+    for name, key in (("candProbPri", "primary_eclipse"), ("candProbOcc", "occultation")):
+        prob = point[key]["probability"]
+        t.add(name, prob, at(src, "point"), fmt(100 * prob, 1))
+    ratio = geo["b_primary_over_b_occultation"][1]
+    t.add("candBRatio", ratio, lab, fmt(ratio, 1))
+    b_limit = (1 + comp["radius_ratio"]) / ratio
+    t.add("candBLimit", b_limit, lab + " (1 + k) / ratio", fmt(b_limit, 2))
+    cov = d["tess_primary_conjunction"]
+    lab = at(src, "tess_primary_conjunction")
+    t.add(
+        "candPriBefore",
+        cov["primary_before_event_btjd"][1],
+        lab,
+        fmt(cov["primary_before_event_btjd"][1], 1),
+    )
+    t.add("candPriCovered", cov["share_covered"], lab, fmt(100 * cov["share_covered"], 0))
+    t.add(
+        "candLowestBin",
+        cov["lowest_6h_bin_away_from_event_ppt"],
+        lab,
+        fmt(cov["lowest_6h_bin_away_from_event_ppt"], 1),
+    )
 
 
 def searched_products(t: Table) -> None:
@@ -2485,6 +2652,7 @@ def main() -> None:
     masked_defect(t)
     searched_products(t)
     dr4_extra(t)
+    occultation(t)
     campaign_sde(t)
     retriage(t)
     write(t, rows)

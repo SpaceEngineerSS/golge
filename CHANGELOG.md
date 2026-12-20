@@ -6,6 +6,8 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 
 ### Fixed
 
+- The survey paper's test of a conjunction of TIC 28245562 at its TESS event used the epoch-velocity fit's coarse grid, whose periods near 95 d are 0.6 d apart and move a conjunction by about 17 d over the orbits to the event. A fine grid refined from its best points (`paper/scripts/occultation.py`) replaces it: a primary conjunction at the event costs Δχ² = 2.9 (was 5.9, quoted as 2.4 sigma) but only at the bound e = 0.97, with a companion of at least 1.3 Msun; a secondary conjunction costs 0.8 (the coarse grid gave 67) with an orbit within DR4's errors ([fourth review](docs/reports/p3-review-4-2026-12-20.md)).
+- The survey paper no longer says that the masked-pass defect cannot remove a real dip: the triage measures at the masked pass's time, so it can.
 - The survey paper's duration factor for an eccentric orbit is √(1 − e²)/(1 + e sin ω); it was printed inverted. The period range it gives is unchanged ([second review](docs/reports/p3-review-2-2026-12-20.md)).
 - The follow-up's covered time (F1 `covered_days`) is the union of the light curves' covered intervals; before, it summed them, so a day covered by TESS-SPOC and QLP of one sector counted twice (TIC 28245562: 66.4 d, now 37.2 d). The period exclusions were not affected ([report](docs/reports/p3-review-2026-12-19.md)).
 - The paper's rate limit (`paper/scripts/rate_limit.py`) applies the triage's keep rate only to companions of at most 2 Jupiter radii for each star, counts only sectors with a TESS-SPOC light curve and stars with at most two transits in their data, and counts an injected single event as recovered only by a single TCE. Before, it gave N_eff 79 and limits of 3.8 % (no detection) and 6.0 % (one); now N_eff 22 and limits of 13.6 % (no detection) and 28.7 % (two, both stars the rules keep as candidates counted) ([report](docs/reports/p3-review-2026-12-19.md)).
@@ -13,6 +15,11 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 
 ### Added
 
+- After the fourth review ([report](docs/reports/p3-review-4-2026-12-20.md)), the survey paper adds:
+  - the occultation test of TIC 28245562 (`paper/scripts/occultation.py`, `paper/occultation.json`, with the TESS response function `paper/tess-response-function-v2.0.csv`): the epoch velocities with either conjunction at the event, the duration, depth and geometric probability of each eclipse for a 0.30 Msun, 0.30 Rsun, 3300 K companion, and the TESS coverage of the primary conjunction; its event now reads most likely as the companion's secondary eclipse, the verdict unchanged;
+  - the equation for N_eff, what the radius-ratio range means (Jupiter around a 1.2 Rsun star is k = 0.086, below it) and that the limit does not constrain long-period giants beyond radial velocities (about 4 % at 50 to 500 d from Cumming et al. 2008);
+  - the names of the other stars that Gaia DR4 gives an orbit or an acceleration;
+  - the T6 lesson in `docs/lessons.md`: a verdict that depended on SIMBAD's availability.
 - After the third review ([report](docs/reports/p3-review-3-2026-12-20.md)), the survey paper adds:
   - a limit counting three detections (TIC 171516986 as well): 35.3 %, or 47.1 % without campaigns 1, 2 and 4 to 6;
   - the reconciliation of TIC 28245562's minimum companion mass (0.30 Msun; DR4's 0.22 is the 16th percentile);
