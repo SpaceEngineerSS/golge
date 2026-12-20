@@ -336,7 +336,7 @@ def gate(t: Table) -> None:
         msg = "gate_postmortem.toml: the duo cases do not add up to the report's"
         raise ValueError(msg)
     n_missed = int(g["detection"]["n"]) - int(g["detection"]["recovered"])
-    if sum(int(v) for k, v in missed.items() if k != "found_over_expected_snr") != n_missed:
+    if sum(int(v) for v in missed.values()) != n_missed:
         msg = "gate_postmortem.toml: the missed objects do not add up to the report's"
         raise ValueError(msg)
     t.add("gateMissed", n_missed, at(src, "detection.n-recovered"))
@@ -355,8 +355,24 @@ def gate(t: Table) -> None:
         ("gateMissedUnexplained", "unexplained"),
     ):
         t.add(name, int(missed[key]), at(pm_src, f"missed.{key}"))
-    ratio = float(missed["found_over_expected_snr"])
-    t.add("gateSnrRatio", ratio, at(pm_src, "missed.found_over_expected_snr"), fmt(ratio, 2))
+    for name, key in (
+        ("gateSnrRatio", "found_over_expected"),
+        ("gateDepthRatio", "depth_found_over_archive"),
+        ("gateNoiseRatio", "noise_over_assumed"),
+        ("gateDurationRatio", "duration_over_t14"),
+    ):
+        value = float(pm["snr"][key])
+        t.add(name, value, at(pm_src, f"snr.{key}"), fmt(value, 2))
+    inj_src = Source("repo", "paper/injection_depth.json")
+    inj = read_json(inj_src)
+    t.add("injDepthSingles", int(inj["recovered_singles"]), at(inj_src, "recovered_singles"))
+    for name, key in (
+        ("injDepthRatio", "depth_ratio"),
+        ("injSearchDepthRatio", "search_depth_ratio"),
+        ("injDurationRatio", "duration_ratio"),
+    ):
+        value = float(inj[key]["median"])
+        t.add(name, value, at(inj_src, f"{key}.median"), fmt(value, 2))
 
 
 def vetting(t: Table) -> None:
@@ -694,7 +710,7 @@ def rate(t: Table) -> None:
     src += "; campaigns/campaign-N/{search_status,selection,tic_params}.parquet"
     t.add("limitStars", limit.stars, src)
     t.add("limitStarsWithout", limit.stars_without_parameters, src)
-    t.add("limitNeff", limit.n_eff, src, fmt(limit.n_eff, 0))
+    t.add("limitNeff", limit.n_eff, src, fmt(limit.n_eff, 1))
     t.add("limitTransit", limit.mean_transit, src, pct(limit.mean_transit, 2))
     t.add("limitCovered", limit.mean_covered, src, pct(limit.mean_covered, 0))
     t.add("limitEfficiency", limit.mean_efficiency, src, pct(limit.mean_efficiency, 0))
@@ -704,6 +720,16 @@ def rate(t: Table) -> None:
     t.add("limitRateOne", limit.rate_one, src, pct(limit.rate_one, 1))
     t.add("limitUpperTwo", limit.upper_two, src, fmt(limit.upper_two, 2))
     t.add("limitRateTwo", limit.rate_two, src, pct(limit.rate_two, 1))
+    # Three detections: the two stars above and TIC 171516986, the third star
+    # the paper's own account does not rule out (Section 6).
+    upper_three = rate_limit.poisson_upper(3, limit.confidence)
+    t.add("limitUpperThree", upper_three, src + " (3 detections)", fmt(upper_three, 2))
+    t.add(
+        "limitRateThree",
+        upper_three / limit.n_eff,
+        src + " (3 detections)",
+        pct(upper_three / limit.n_eff, 1),
+    )
     t.add("limitPmin", limit.period_min, src, fmt(limit.period_min, 0))
     t.add("limitPmax", limit.period_max, src, fmt(limit.period_max, 0))
     t.add("limitConfidence", limit.confidence, src, pct(limit.confidence, 0))
@@ -727,9 +753,15 @@ def rate(t: Table) -> None:
     held, _ = rate_limit.compute(rule)
     label = f"{src} (without campaigns {sorted(rule)}, {rate_limit.LIMIT}#rule_campaigns)"
     t.add("limitHeldStars", held.stars, label)
-    t.add("limitHeldNeff", held.n_eff, label, fmt(held.n_eff, 0))
+    t.add("limitHeldNeff", held.n_eff, label, fmt(held.n_eff, 1))
     t.add("limitHeldRateZero", held.rate_zero, label, pct(held.rate_zero, 1))
     t.add("limitHeldRateTwo", held.rate_two, label, pct(held.rate_two, 1))
+    t.add(
+        "limitHeldRateThree",
+        rate_limit.poisson_upper(3, held.confidence) / held.n_eff,
+        label + " (3 detections)",
+        pct(rate_limit.poisson_upper(3, held.confidence) / held.n_eff, 1),
+    )
     t.add("limitHeldCampaigns", len(rule), label)
 
 
@@ -1169,6 +1201,9 @@ CONFIG_VALUES: tuple[tuple[str, str, str, int], ...] = (
     ("VetRadiusRj", "exploratory", "vetting.max_radius_rjup", 0),
     ("InjKMin", "validation", "injection.radius_ratio_min", 2),
     ("EpochCoveragePct", "search", "single.min_coverage", -100),
+    ("WindowFloor", "detrend", "window.floor_days", 2),
+    ("WindowCap", "detrend", "window.cap_days", 1),
+    ("EclipticBand", "exploratory", "field_rule.min_abs_ecl_lat_deg", 0),
     ("InjKMax", "validation", "injection.radius_ratio_max", 1),
     ("GateDetection", "validation", "gate.min_detection_fraction", 2),
     ("GateDuo", "validation", "gate.min_duo_containment", 2),
@@ -1407,7 +1442,8 @@ def inconclusive_table(t: Table) -> None:
             if p_value == 0:
                 p_text = "0"  # the archive's value: below its floating-point floor
             rv_cell = (
-                f"{int(g['rv_nb_transits'])}; {p_text}; {fmt(float(g['rv_renormalised_gof']), 1)}; "
+                f"{int(g['rv_nb_transits'])}; {p_text}; "
+                f"{signed(float(g['rv_renormalised_gof']), 1)}; "
                 + ("yes" if rv["variable_katz2023"] else "no")
             )
         listed = [*(f"VSX {x}" for x in cat["vsx"]), *(f"TESS EB {x}" for x in cat["tess_ebs"])]
@@ -1919,6 +1955,15 @@ def dr4_extra(t: Table) -> None:  # noqa: PLR0915 - one file, three stars
     t.add("candRvFitSecondP", fit["second_period_days"], lab, fmt(fit["second_period_days"], 0))
     t.add("candRvFitSecondDchi", fit["second_delta_chi2"], lab, fmt(fit["second_delta_chi2"], 0))
     con = fit["constrained"]
+    # One more constraint (the conjunction at the event): Delta chi2 with one
+    # degree of freedom, as a Gaussian significance, before and after scaling
+    # by the reduced chi2 of the free fit.
+    reduced = float(fit["chi2"]) / int(fit["dof"])
+    t.add("candRvFitReduced", reduced, lab, fmt(reduced, 2))
+    sigma = float(np.sqrt(con["delta_chi2"]))
+    t.add("candRvFitConSigma", sigma, lab + " (sqrt delta chi2)", fmt(sigma, 1))
+    scaled = float(np.sqrt(con["delta_chi2"] / reduced))
+    t.add("candRvFitConSigmaScaled", scaled, lab + " (sqrt delta chi2 / reduced)", fmt(scaled, 1))
     t.add("candRvFitConP", con["period_days"], lab, fmt(con["period_days"], 1))
     t.add("candRvFitConE", con["eccentricity"], lab, fmt(con["eccentricity"], 2))
     t.add("candRvFitConK", con["semi_amplitude_kms"], lab, fmt(con["semi_amplitude_kms"], 0))
@@ -1941,6 +1986,21 @@ def dr4_extra(t: Table) -> None:  # noqa: PLR0915 - one file, three stars
         t.add(name, mid, lab, fmt(mid, digits))
         t.add(name + "Low", lo, lab, fmt(lo, digits))
         t.add(name + "High", hi, lab, fmt(hi, digits))
+    import dr4_extra as dr4  # noqa: PLC0415 - imports the follow-up script
+
+    point = dr4.duration_factor(float(sb1["eccentricity"]), float(sb1["arg_periastron"]))
+    t.add("candEclFactorPoint", point, at(src, "candidate.sb1 (e, omega)"), fmt(point, 2))
+    f_m = dr4.mass_function(
+        float(sb1["period"]), float(sb1["semi_amplitude_primary"]), float(sb1["eccentricity"])
+    )
+    m_min = dr4.minimum_mass(f_m, float(c["masses"]["m1"]))
+    t.add("candDrFourFm", f_m, at(src, "candidate.sb1"), fmt(f_m, 3))
+    t.add("candDrFourMmin", m_min, at(src, "candidate.sb1; masses.m1"), fmt(m_min, 2))
+    lo, mid, hi = dr4.minimum_mass_percentiles(sb1, c["masses"])
+    lab_m = at(src, "candidate.sb1, masses (dr4_extra.minimum_mass_percentiles)")
+    t.add("candDrFourMminLow", lo, lab_m, fmt(lo, 2))
+    t.add("candDrFourMminMid", mid, lab_m, fmt(mid, 2))
+    t.add("candDrFourMminHigh", hi, lab_m, fmt(hi, 2))
     t.add(
         "candEclCircular",
         ecl["central_t14_hours_circular"],
@@ -2032,6 +2092,58 @@ def dr4_extra(t: Table) -> None:  # noqa: PLR0915 - one file, three stars
     t.add("drFourStars", len(d["stars"]), at(src, "stars"))
 
 
+def searched_products(t: Table) -> None:
+    """Add the shares of searched star-sectors by product and cotrending state.
+
+    A star-sector is searched in TESS-SPOC where the star has a TESS-SPOC
+    light curve, otherwise in QLP; a QLP star-sector is cotrended where the
+    search status gives its CCD-sector a basis ("basis"), uncotrended
+    otherwise.
+    """
+    counts = {"spoc": 0, "qlp_basis": 0, "qlp_none": 0}
+    for n in SEARCHED_CAMPAIGNS:
+        status_src = paperlib.campaign_file(n, "search_status.parquet")
+        if not status_src.exists():
+            continue
+        status = pd.read_parquet(status_src.path, columns=["tic_id", "state", "keys"])
+        status = status[status["state"] == "ready"]
+        keys = {
+            int(star): json.loads(str(text or "{}"))
+            for star, text in zip(status["tic_id"], status["keys"], strict=True)
+        }
+        sel = pd.read_parquet(
+            paperlib.campaign_file(n, "selection.parquet").path,
+            columns=["tic_id", "selected", "lc_sectors"],
+        )
+        sel = sel[sel["selected"] & sel["tic_id"].isin(keys)]
+        files = pd.read_parquet(
+            paperlib.campaign_file(n, "files.parquet").path, columns=["tic_id", "sector", "product"]
+        )
+        spoc = set(
+            zip(
+                files.loc[files["product"] == "TESS-SPOC", "tic_id"].astype(int),
+                files.loc[files["product"] == "TESS-SPOC", "sector"].astype(int),
+                strict=True,
+            )
+        )
+        for star, sectors in zip(sel["tic_id"].astype(int), sel["lc_sectors"], strict=True):
+            for sector in (int(x) for x in np.asarray(sectors).tolist()):
+                if (star, sector) in spoc:
+                    counts["spoc"] += 1
+                    continue
+                state = [v for k, v in keys[star].items() if k.startswith(f"s{sector:04d}_")]
+                counts["qlp_basis" if state and state[0] == "basis" else "qlp_none"] += 1
+    total = sum(counts.values())
+    label = "campaigns/campaign-N/{search_status,selection,files}.parquet"
+    t.add("starSectorsSearched", total, label)
+    for name, key in (
+        ("starSectorsSpocPct", "spoc"),
+        ("starSectorsQlpBasisPct", "qlp_basis"),
+        ("starSectorsQlpNonePct", "qlp_none"),
+    ):
+        t.add(name, counts[key] / total, f"{label} ({key})", pct(counts[key] / total, 0))
+
+
 def duo_events_without_dip() -> tuple[list[int], int, int]:
     """Return the campaigns whose per-star TCE files are complete, their duos, and those touched.
 
@@ -2076,11 +2188,13 @@ def masked_defect(t: Table) -> None:
     """
     label = "previews/campaign-N[@newest]/promoted_tces.csv#kind,depth"
     counts = {"single": [0, 0], "duo": [0, 0]}
+    periodic = 0
     for n in SEARCHED_CAMPAIGNS:
         src = paperlib.preview_file(n, "promoted_tces.csv")
         if src is None:
             continue
         table = pd.read_csv(src.path, usecols=["kind", "depth"])
+        periodic += int((~table["kind"].isin(["single", "duo"])).sum())
         for kind, (total, low) in list(counts.items()):
             rows = table[table["kind"] == kind]
             counts[kind] = [total + len(rows), low + int((rows["depth"] <= 0).sum())]
@@ -2088,6 +2202,11 @@ def masked_defect(t: Table) -> None:
     t.add("defectSingles", counts["single"][1], f"{label} (single, depth<=0)")
     t.add("defectDuosTotal", counts["duo"][0], label)
     t.add("defectDuos", counts["duo"][1], f"{label} (duo, depth<=0)")
+    t.add("promotedPeriodic", periodic, f"{label} (neither single nor duo)")
+    total = counts["single"][0] + counts["duo"][0] + periodic
+    if total != int(t.value("promotedTotal")):
+        msg = f"the promoted TCEs by kind ({total}) do not add up to the total"
+        raise ValueError(msg)
     # A duo's depth is the mean of its two events' masked depths, so one event
     # without a dip can hide behind the other. The per-event measurements are
     # kept only in the per-star TCE files, which exist for the campaigns run on
@@ -2170,6 +2289,105 @@ def triage_rules(t: Table) -> None:
     if lacking:
         msg = f"campaigns whose newest triage lacks a rule: {lacking}"
         raise ValueError(msg)
+
+
+def rules_table(t: Table) -> None:
+    """Write tab_rules.tex: the triage's rules in their order, with every level from its file."""
+    src = Source("repo", "configs/exploratory.toml")
+    c = tomllib.loads(src.path.read_text(encoding="utf-8"))
+    tr, fl = c["triage"], c["flags"]
+    shape, over, spike = tr["flux_shape"], tr["overshoot"], tr["adjacent_brightening"]
+    same, excess = tr["same_time"], tr["same_time_excess"]
+    rows = [
+        (
+            "many TCEs",
+            f"the star has more than {c['review']['max_promoted_tces']} promoted TCEs",
+        ),
+        (
+            "repeating events",
+            (
+                f"the star has more than {tr['repeating']['max_distinct_events']} distinct event"
+                " times, or a periodic TCE"
+            ),
+        ),
+        (
+            "bad flux",
+            (
+                f"more than {pct(float(tr['bad_flux']['max_fraction']), 0)}\\,\\% of the segment's"
+                f" cadences are not a number or at or below {tr['bad_flux']['floor']} of the median"
+            ),
+        ),
+        (
+            "edge",
+            (
+                f"the event lies within {tr['edge']['edge_days']}\\,d plus half its duration of the"
+                f" start or end of a sector, or of a gap longer than {tr['edge']['gap_days']}\\,d"
+            ),
+        ),
+        (
+            "same time",
+            (
+                f"at least {same['min_other_stars']} other stars of the CCD-sector have an event"
+                f" within {same['tolerance_days']}\\,d, at least {same['min_ratio']} times the"
+                " number expected"
+            ),
+        ),
+        (
+            "depth",
+            (
+                "the depth implies a companion larger than"
+                f" {tr['depth']['max_radius_rjup']:g}\\,\\rj\\ for the star's catalogued radius"
+            ),
+        ),
+        (
+            "second product",
+            (
+                "the sector's other product covers the event and does not dim by"
+                f" {fl['cross_product_sign']['min_sigma']:g}$\\sigma$ (baseline 1 to"
+                f" {1 + float(fl['cross_product_sign']['side_durations']):g} durations away)"
+            ),
+        ),
+        (
+            "background",
+            (
+                "the flux follows the background, $|r| \\ge"
+                f" {fl['flux_background_correlation']['min_abs_correlation']}$ within"
+                f" {fl['flux_background_correlation']['window_durations']} durations of the event"
+            ),
+        ),
+        (
+            "overshoot",
+            (
+                f"the flux within {shape['adjacent_durations']:g} duration after the event lies at"
+                f" least {over['min_sigma']:g}$\\sigma$ and {over['min_ratio']} of the depth above"
+                f" a line fitted to the cadences out to {shape['far_durations']:g} durations beyond"
+            ),
+        ),
+        (
+            "brightening",
+            (
+                f"one cadence within {shape['adjacent_durations']:g} duration of the event, in"
+                f" either product, is at least {spike['min_sigma']:g} times the scatter and"
+                f" {spike['min_ratio']:g} times the depth above that line"
+            ),
+        ),
+        (
+            "same-time excess",
+            (
+                f"where more than {excess['min_expected']} events are expected: at least"
+                f" {same['min_other_stars']} other stars, an excess of at least"
+                f" {excess['min_sigma']:g} Poisson standard deviations"
+            ),
+        ),
+    ]
+    if len(rows) != int(t.value("triageRules")):
+        msg = f"tab_rules.tex has {len(rows)} rules, the triages ran {t.value('triageRules')}"
+        raise ValueError(msg)
+    lines = [f"{i} & {name} & {text} \\\\" for i, (name, text) in enumerate(rows, start=1)]
+    (paperlib.PAPER / "tab_rules.tex").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+    )
+    t.add("rulesTableRows", len(rows), str(src))
 
 
 def retriage(t: Table) -> None:
@@ -2263,7 +2481,9 @@ def main() -> None:
     gap_extra(t)
     limit_all_open(t)
     triage_rules(t)
+    rules_table(t)
     masked_defect(t)
+    searched_products(t)
     dr4_extra(t)
     campaign_sde(t)
     retriage(t)

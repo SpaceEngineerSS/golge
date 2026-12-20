@@ -1,0 +1,27 @@
+{
+ "label": "exploratory, validation incomplete; synthetic; added after the third review",
+ "written_utc": "2026-12-20T11:26:50+00:00",
+ "recovered_singles": 438,
+ "share_in_spoc_sectors": 0.958904109589041,
+ "depth_ratio": {
+  "median": 0.9400656295403091,
+  "quartiles": [
+   0.8212683595725236,
+   1.0317262504254932
+  ]
+ },
+ "search_depth_ratio": {
+  "median": 0.8980545686330457,
+  "quartiles": [
+   0.7375983013432096,
+   1.0078283007037423
+  ]
+ },
+ "duration_ratio": {
+  "median": 0.7687955460230196,
+  "quartiles": [
+   0.6723207748743687,
+   0.9003638275056763
+  ]
+ }
+}

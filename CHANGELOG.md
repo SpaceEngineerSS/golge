@@ -13,6 +13,15 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 
 ### Added
 
+- After the third review ([report](docs/reports/p3-review-3-2026-12-20.md)), the survey paper adds:
+  - a limit counting three detections (TIC 171516986 as well): 35.3 %, or 47.1 % without campaigns 1, 2 and 4 to 6;
+  - the reconciliation of TIC 28245562's minimum companion mass (0.30 Msun; DR4's 0.22 is the 16th percentile);
+  - the significance of a conjunction at its event (2.4 sigma, 2.1 scaled);
+  - the decomposition of the gate's SNR ratio against injected singles (`paper/scripts/injection_depth.py`, `paper/injection_depth.json`);
+  - campaigns 1, 2 and 4 to 6 as a development set and campaigns 7 to 20 as the blind set;
+  - a table of the triage's rules with every level (`tab_rules.tex`);
+  - the shares of searched star-sectors by product and cotrending state;
+  - the T3 lesson in `docs/lessons.md`.
 - `paper/scripts/dr4_extra.py`: Gaia DR4 for every star the rules keep open or as a candidate (`paper/dr4_extra.json`). It covers TIC 28245562's SB1 orbit (95.0 d, e = 0.76), a fit of its 35 epoch velocities (`paper/dr4_epoch_rv_299142174359616256.csv`), the conjunction and eclipse duration that orbit predicts, and the photocentre motion of its minimum companion masses; TIC 284992028's 3.219-d SB1 orbit; and for TIC 171516986 the velocity an eclipsing M dwarf would cause, with DR4 photometry and TESS sectors at its predicted epochs. Added after the second review, not pre-registered; no verdict depends on it.
 - T6 run again for the five stars SIMBAD had not answered for; it now passes for TIC 171516986, 63015614 and 386838610. No verdict changed. `paperlib.first_vetting` applies a re-run to the stars vetted first.
 - The paper's limit is also given without campaigns 1, 2 and 4 to 6, whose data informed the triage's rules (`paper/limit.toml` `rule_campaigns`): 18.2 % (no detection) and 38.2 % (two). Figure 3 adds the recovery of single events in TESS-SPOC sectors. The gate's post-mortem counts are quoted from `paper/gate_postmortem.toml`.

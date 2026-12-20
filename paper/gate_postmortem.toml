@@ -22,4 +22,13 @@ recoverable_promoted_true_period = 1
 below_single_threshold_spoc = 8   # TESS-SPOC single events below SNR 11.2
 qlp_not_promoted = 2              # QLP singles are not promoted; duo candidates below threshold
 unexplained = 1                   # TIC 306401382
-found_over_expected_snr = 0.69    # median over 581 predicted epochs with a recorded event
+
+# Section 2: the search's SNR at the predicted epochs against the expected one
+# (median over 581 epochs with a recorded event), and its two factors. The
+# expected SNR takes the archive depth over the whole of T14 against white
+# noise.
+[snr]
+found_over_expected = 0.69
+depth_found_over_archive = 0.82
+noise_over_assumed = 1.20
+duration_over_t14 = 0.81

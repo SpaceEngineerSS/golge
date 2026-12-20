@@ -50,3 +50,19 @@ the radius at all.
 (cadences, or a share of the window) below which T3 is inconclusive; and
 whether a PASS also needs the radius posterior to be narrower than some width
 or the fitted duration to agree with the TCE's.
+
+## 2026-12-20: T3 passes on the lower radius percentile alone
+
+**Shown by.** The third review of the survey paper, reading TIC 284992028 and
+TIC 171516986 together. T3 passes when the 2.5th percentile of the companion's
+radius is below 2 R_Jup. The wider the posterior, the lower that percentile:
+an unconstrained fit (TIC 284992028, radius 0.64 to 5.7 R_Jup at 68 %) passes
+more easily than a well-measured one of the same median.
+
+**Weakness.** The rule rewards a poorly constrained fit. Its pass says that a
+planet-sized companion is allowed, not that the data favour one.
+
+**A rule would have to fix.** That a PASS also needs a constrained posterior:
+for example an upper bound on the width of the radius's 95 % interval, or on
+its ratio to the median, below which the fit counts as constraining; wider
+posteriors give INCONCLUSIVE.

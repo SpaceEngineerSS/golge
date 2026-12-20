@@ -368,6 +368,44 @@ def eclipse_duration(  # noqa: PLR0913, PLR0917 - the orbit, the star and the ev
     }
 
 
+def mass_function(period_days: float, k_kms: float, e: float) -> float:
+    """Return the spectroscopic mass function (solar masses)."""
+    f = period_days * 86400 * (k_kms * 1e3) ** 3 * (1 - e**2) ** 1.5 / (2 * math.pi * const.G.value)
+    return float(f / const.M_sun.value)
+
+
+def minimum_mass(f_msun: float, m1: float) -> float:
+    """Return the companion mass for sin i = 1 that a mass function and primary mass give."""
+    return float(brentq(lambda m: m**3 / (m1 + m) ** 2 - f_msun, 1e-6, 100.0))
+
+
+def minimum_mass_percentiles(orbit: dict[str, Any], masses: dict[str, Any]) -> list[float]:
+    """Return the 16th, 50th and 84th percentiles of the minimum companion mass.
+
+    The SB1 elements are drawn from their published errors (Gaussian,
+    independent) and the primary mass uniformly between DR4's m1_lower and
+    m1_upper; DRAWS draws with SEED. DR4's own m2_lower is compared with the
+    16th percentile in the paper.
+    """
+    rng = np.random.default_rng(SEED)
+    period = rng.normal(orbit["period"], orbit["period_error"], DRAWS)
+    k = rng.normal(orbit["semi_amplitude_primary"], orbit["semi_amplitude_primary_error"], DRAWS)
+    e = np.clip(rng.normal(orbit["eccentricity"], orbit["eccentricity_error"], DRAWS), 0.0, 0.99)
+    m1 = rng.uniform(float(masses["m1_lower"]), float(masses["m1_upper"]), DRAWS)
+    m2 = np.array(
+        [
+            minimum_mass(mass_function(p, kk, ee), mm)
+            for p, kk, ee, mm in zip(period, np.abs(k), e, m1, strict=True)
+        ]
+    )
+    return [float(x) for x in np.percentile(m2, [16, 50, 84])]
+
+
+def duration_factor(e: float, omega_deg: float) -> float:
+    """Return sqrt(1 - e^2) / (1 + e sin omega), omega of the primary (Kipping 2010)."""
+    return float(math.sqrt(1 - e**2) / (1 + e * math.sin(math.radians(omega_deg))))
+
+
 def photocentre_mas(period_days: float, m1: float, m2: float, distance_pc: float) -> float:
     """Return the semi-major axis (mas) of the primary's orbit for a dark companion."""
     total = (m1 + m2) * const.M_sun.value

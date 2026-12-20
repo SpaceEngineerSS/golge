@@ -217,7 +217,7 @@ def _compass(ax: Axes, wcs: Any, ra: float, dec: float, shape_: tuple[int, ...])
     ax.text(
         right - length / 2,
         1.0,
-        f"{SCALE_ARCSEC / 60:.0f} arcmin",
+        f"${SCALE_ARCSEC / 60:.0f}'$",
         color="white",
         fontsize=6,
         ha="center",

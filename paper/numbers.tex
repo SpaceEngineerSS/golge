@@ -158,6 +158,13 @@
 \newcommand{\gGateMissedQlp}{2}
 \newcommand{\gGateMissedUnexplained}{1}
 \newcommand{\gGateSnrRatio}{0.69}
+\newcommand{\gGateDepthRatio}{0.82}
+\newcommand{\gGateNoiseRatio}{1.20}
+\newcommand{\gGateDurationRatio}{0.81}
+\newcommand{\gInjDepthSingles}{438}
+\newcommand{\gInjDepthRatio}{0.94}
+\newcommand{\gInjSearchDepthRatio}{0.90}
+\newcommand{\gInjDurationRatio}{0.77}
 \newcommand{\gVettedCount}{three}
 \newcommand{\gVettedCountCap}{Three}
 \newcommand{\gVetATic}{171516986}
@@ -262,7 +269,7 @@
 \newcommand{\gCandPrfChiDiff}{3.7}
 \newcommand{\gLimitStars}{35{,}523}
 \newcommand{\gLimitStarsWithout}{2{,}143}
-\newcommand{\gLimitNeff}{22}
+\newcommand{\gLimitNeff}{22.0}
 \newcommand{\gLimitTransit}{1.19}
 \newcommand{\gLimitCovered}{17}
 \newcommand{\gLimitEfficiency}{81}
@@ -272,6 +279,8 @@
 \newcommand{\gLimitRateOne}{21.6}
 \newcommand{\gLimitUpperTwo}{6.30}
 \newcommand{\gLimitRateTwo}{28.7}
+\newcommand{\gLimitUpperThree}{7.75}
+\newcommand{\gLimitRateThree}{35.3}
 \newcommand{\gLimitPmin}{50}
 \newcommand{\gLimitPmax}{500}
 \newcommand{\gLimitConfidence}{95}
@@ -285,9 +294,10 @@
 \newcommand{\gLimitCoveredOld}{59}
 \newcommand{\gLimitEfficiencyOld}{37}
 \newcommand{\gLimitHeldStars}{26{,}060}
-\newcommand{\gLimitHeldNeff}{16}
+\newcommand{\gLimitHeldNeff}{16.5}
 \newcommand{\gLimitHeldRateZero}{18.2}
 \newcommand{\gLimitHeldRateTwo}{38.2}
+\newcommand{\gLimitHeldRateThree}{47.1}
 \newcommand{\gLimitHeldCampaigns}{5}
 \newcommand{\gInjSinglesCovered}{3{,}737}
 \newcommand{\gInjSinglesRecoveredOld}{686}
@@ -438,6 +448,9 @@
 \newcommand{\gCVetRadiusRj}{2}
 \newcommand{\gCInjKMin}{0.02}
 \newcommand{\gCEpochCoveragePct}{70}
+\newcommand{\gCWindowFloor}{0.50}
+\newcommand{\gCWindowCap}{3.4}
+\newcommand{\gCEclipticBand}{20}
 \newcommand{\gCInjKMax}{0.2}
 \newcommand{\gCGateDetection}{0.80}
 \newcommand{\gCGateDuo}{0.90}
@@ -574,10 +587,12 @@
 \newcommand{\gTriageRules}{11}
 \newcommand{\gTriageCampaignsAllRules}{19}
 \newcommand{\gTriageCampaignsLacking}{0}
+\newcommand{\gRulesTableRows}{11}
 \newcommand{\gDefectSinglesTotal}{7{,}657}
 \newcommand{\gDefectSingles}{6}
 \newcommand{\gDefectDuosTotal}{180{,}622}
 \newcommand{\gDefectDuos}{2}
+\newcommand{\gPromotedPeriodic}{195}
 \newcommand{\gDefectEventCampaigns}{1 and 2}
 \newcommand{\gDefectEventDuos}{9{,}400}
 \newcommand{\gDefectEventTouched}{0}
@@ -590,6 +605,10 @@
 \newcommand{\gDefectMaskedSnr}{$-$2.8}
 \newcommand{\gDefectShift}{1.16}
 \newcommand{\gDefectFixCommit}{\texttt{b79f9a1}}
+\newcommand{\gStarSectorsSearched}{148{,}297}
+\newcommand{\gStarSectorsSpocPct}{35}
+\newcommand{\gStarSectorsQlpBasisPct}{39}
+\newcommand{\gStarSectorsQlpNonePct}{26}
 \newcommand{\gCandDrFourP}{95.0}
 \newcommand{\gCandDrFourPErr}{0.6}
 \newcommand{\gCandDrFourE}{0.76}
@@ -615,6 +634,9 @@
 \newcommand{\gCandRvFitChiConst}{275}
 \newcommand{\gCandRvFitSecondP}{191}
 \newcommand{\gCandRvFitSecondDchi}{10}
+\newcommand{\gCandRvFitReduced}{1.40}
+\newcommand{\gCandRvFitConSigma}{2.4}
+\newcommand{\gCandRvFitConSigmaScaled}{2.1}
 \newcommand{\gCandRvFitConP}{95.6}
 \newcommand{\gCandRvFitConE}{0.85}
 \newcommand{\gCandRvFitConK}{32}
@@ -629,6 +651,12 @@
 \newcommand{\gCandEclCentral}{17}
 \newcommand{\gCandEclCentralLow}{14}
 \newcommand{\gCandEclCentralHigh}{21}
+\newcommand{\gCandEclFactorPoint}{1.81}
+\newcommand{\gCandDrFourFm}{0.017}
+\newcommand{\gCandDrFourMmin}{0.30}
+\newcommand{\gCandDrFourMminLow}{0.22}
+\newcommand{\gCandDrFourMminMid}{0.30}
+\newcommand{\gCandDrFourMminHigh}{0.37}
 \newcommand{\gCandEclCircular}{10}
 \newcommand{\gCandEclB}{1.07}
 \newcommand{\gCandEclBLow}{1.04}
