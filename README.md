@@ -93,7 +93,7 @@ Cite the software through [CITATION.cff](CITATION.cff) (GitHub shows a "Cite thi
 - every version (concept DOI, resolves to the latest): [10.5281/zenodo.25426525](https://doi.org/10.5281/zenodo.25426525);
 - version 1.0.0: [10.5281/zenodo.25426526](https://doi.org/10.5281/zenodo.25426526).
 
-The survey paper is on Zenodo as [10.5281/zenodo.25426569](https://doi.org/10.5281/zenodo.25426569) (this version; every version: [10.5281/zenodo.25426568](https://doi.org/10.5281/zenodo.25426568)), built from [paper/](paper/). Cite the data providers as [NOTICE](NOTICE) lists.
+The survey paper is on Zenodo: version 2, [10.5281/zenodo.25448886](https://doi.org/10.5281/zenodo.25448886), built from commit `e41befc`; version 1, [10.5281/zenodo.25426569](https://doi.org/10.5281/zenodo.25426569), superseded by version 2; every version: [10.5281/zenodo.25426568](https://doi.org/10.5281/zenodo.25426568). Both are built from [paper/](paper/). Cite the data providers as [NOTICE](NOTICE) lists.
 
 ## AI assistance
 

@@ -15,7 +15,10 @@ identifiers:
     description: "The software, version 1.0.0 (Zenodo)"
   - type: doi
     value: "10.5281/zenodo.25426569"
-    description: "The survey paper, this version (Zenodo)"
+    description: "The survey paper, version 1 (Zenodo; superseded by version 2)"
+  - type: doi
+    value: "10.5281/zenodo.25448886"
+    description: "The survey paper, version 2 (Zenodo)"
   - type: doi
     value: "10.5281/zenodo.25426568"
     description: "The survey paper, every version (Zenodo concept DOI)"
