@@ -1,0 +1,84 @@
+# Campaign plan from 21 on
+
+**Label: exploratory, validation incomplete.** Approved by the author as a plan on 2026-12-20; nothing here has been run. The TIKE kit is built and installed only after gate fold 2 has passed. It plans the second stage of the survey: about 50,000 searched stars, under [pre-registration 2](../preregistration-2.md), after gate version 2 ([proposal](p4-gate-v2-proposal.md)).
+
+## 1. How many campaigns
+
+Stage 1 searched 37,666 stars in 19 campaigns (2,000 drawn per campaign; campaign 14's field held only 1,667 eligible stars). Reaching 50,000 needs about 12,334 more stars: **7 campaigns of 2,000 (21 to 27), plus one reserve (28)** in case a field comes out short, as campaign 14 did. That gives 51,666 with 7 full campaigns, or 53,666 with all 8.
+
+## 2. Which fields
+
+The fields come from the 44 that pass the field rule on the 15° × 7.5° grid (`p3_campaign_requeue_20261218_b.json`; [field queue report](p3-campaign-queue-fields.md)). None has been used. The rule's ranking (fewest no-basis decisions, most sectors; the ecliptic band |β| < 20° last) fixes the order. The plan takes the queue as ranked and does not pick by hand:
+
+| Campaign | Queue place | RA, Dec | Radius (°) | β (°) | Sectors centre / ring | Expected eligible |
+|---|---|---|---|---|---|---|
+| 21 | 1 | 270, +37.5 | 2.5 | 60.9 | 7 / 9 | 2,794 |
+| 22 | 2 | 165, +67.5 | 3.5 | 53.9 | 7 / 11 | 2,132 |
+| 23 | 3 | 195, +60 | 4.0 | 57.8 | 7 / 10 | 2,276 |
+| 24 | 4 | 135, +67.5 | 3.5 | 47.7 | 6 / 10 | 2,500 |
+| 25 | 5 | 270, +22.5 | 2.0 | 45.9 | 5 / 6 | 2,505 |
+| 26 | 6 | 255, +37.5 | 3.0 | 59.7 | 5 / 8 | 2,436 |
+| 27 | 7 | 225, +30 | 4.0 | 44.6 | 5 / 6 | 2,340 |
+| 28 (reserve) | 8 | 315, +22.5 | 2.0 | 37.7 | 4 / 5 | 3,376 |
+
+All eight lie outside the ecliptic band, so none falls in the region where the triage's same-time and EB rules were hardest to apply.
+
+**Caveats from the field report:**
+- Fields 2, 3 and 4 exceed 8 sectors on their ring, and 2, 3, 4, 6 and 8 exceed a third of 30-minute CCD-sectors on it. The rule tests only the centre.
+- These fields therefore cost more search time and more no-basis QLP sectors. Fields 22 to 24 will be the slowest.
+- Field 22's expectation (2,132) is close to 2,000, so it could come out short.
+- Before the kit is made, each field is checked against `earlier_campaigns` in order: each added campaign joins that list, so a later field that overlaps an earlier one of this plan is skipped and the next in the queue taken (the requeue script does this).
+
+## 3. Run time and disk on TIKE
+
+**Time.** From the chain logs of campaigns 12 to 20, after the fetch fix (`7c902a4`, `fd40e0f`), a campaign takes 2 to 4.5 h on the Medium server (4 vCPU, 15 GiB), most of it in search, which grows with the number of light-curve files. Campaigns 4 and 20, with 18,000 to 20,000 files, took 4.4 to 4.7 h.
+
+Fields 21 to 24 have more sectors and more 30-minute data than most of stage 1, so the estimate is:
+- **3.5 to 5 h each for 21 to 24;**
+- **2.5 to 3.5 h each for 25 to 28.**
+- **About 25 to 35 h in all,** in two sessions:
+  - campaigns 21 to 25, about 17 to 22 h;
+  - campaigns 26 to 28, about 8 to 11 h.
+
+**Disk.** About 0.4 GB of tables per sector of 2,000 stars, plus 0.3 GB of search output and reports per campaign. With 5 to 11 sectors, that is about 2.5 to 5 GB per campaign and **20 to 35 GB for all eight**, plus the 20 GB cap of the raw cache.
+
+**TIKE disk, checked by the author on 2026-12-20:** `quota -s` reports no per-user quota, and home is a shared network file system of 8.0 EB, 1 % used. So 20 to 35 GB fits. Because the disk is shared, each campaign's intermediate files are cleaned up after it, inside the golge data directory only. The retention step (drop the points tables of stars with no promoted TCE, about 90 % of the volume) is built for that purpose before the kit.
+
+## 4. What changes in the kit
+
+- **Code:** the rules of pre-registration 2 that act on TIKE are A1 (edge v2) and A3 (known objects).
+  - Both are triage columns. The triage runs after the search, on the development machine, from the downloaded previews, so they do not change the search on TIKE.
+  - A2, A4, A5 and A6 act in the triage and the vetting, also on the development machine.
+  - The kit's search code is therefore the stage-1 search with only the gate fixes added. The configuration hash changes, because `exploratory.toml` gains campaigns 21 to 28 and the new rule values.
+- **Data archive:**
+  - the known-object tables are refreshed (ExoFOP, NASA Exoplanet Archive, TESS EBs), with dates recorded;
+  - the selections of campaigns 21 to 28;
+  - any new bases.
+- **Config:** `[fields.campaign-21]` to `[fields.campaign-28]`, those numbers appended to `earlier_campaigns`, and `[queue] series = [21, …, 28]`, `batch = 5`.
+
+## 5. Order
+
+1. **Pre-registration 2:** the author approves the document; implement the rules; measure their costs on development data (Part B); adopt or fall back as it says; commit. *Development machine.*
+2. **Gate version 2:** the author approves the proposal; restore the fixes; check them on fold 1; write the host-overlap count; commit; run fold 2 once; report. *Development machine.*
+3. **Stage-2 configuration:** add campaigns 21 to 28; refresh the known-object tables; build the retention rule or confirm the quota; make the kit. *Development machine.*
+4. **TIKE session 1:** campaigns 21 to 25.
+5. **TIKE session 2:** campaigns 26 to 28.
+6. **Triage, vetting and limit** under pre-registration 2, on the downloaded results; the paper's next version. *Development machine.*
+
+Campaigns start only after step 2, whatever the gate's result: a failed gate keeps the label "exploratory", as now, but does not stop the survey.
+
+## 6. What you need to do on TIKE, and when
+
+Nothing until step 3 is done; I will say when the kit is ready. Then:
+
+1. **Disk: checked (2026-12-20, no quota, shared file system).** Before session 1, check whether MAST's announced credit model has started for your account; the help desk (INC0228902) named Fornax as the alternative.
+2. **Session 1 (about 17 to 22 h):**
+   - upload `golge-code.tar.gz` and `golge-data.tar.gz` (both change for stage 2) through JupyterLab;
+   - install with the command in `docs/tr/tike-talimat.md` while nothing runs, with the data archive this time;
+   - run the equivalence check (`scripts/p3_platform_equivalence.sh`, about 10 min);
+   - open `notebooks/tike_run.ipynb` and run its cell. It offers campaigns 21 to 25; press Enter.
+   - Keep a browser tab active: the server stops about 30 min after the last activity, and jobs die with it. If it stops, re-run the cell; finished steps are skipped.
+3. **After session 1:** run `scripts/tike_pack_back.sh` and download `~/golge-geri.tar.gz`. I unpack it on the development machine and start the triage while session 2 runs.
+4. **Session 2 (about 8 to 11 h):** run the cell again for campaigns 26 to 28, then pack and download as above.
+
+If the quota or credits rule out TIKE, the same kit runs on any Linux machine with 4 cores and 16 GB of memory; the time scales with the cores.

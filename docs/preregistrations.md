@@ -41,3 +41,10 @@ A rule that judges data is committed before those data are read. Each row gives 
 | Vetting of the transit-like survivors of campaigns 17 to 20 (Part A) | `3e4993e` | 2026-12-19 | [vetting](reports/p3-vetting.md) |
 | Follow-up of TIC 28245562 (Part D, D1 to D8) | `6601895` | 2026-12-19 | [vetting](reports/p3-vetting.md) |
 | Archive cuts, outlier rule and check fold (D9; set after the trial run, before the record run) | `cc5aa24` | 2026-12-19 | [vetting](reports/p3-vetting.md) |
+
+## Second stage (campaigns 21 on)
+
+| Rule | Commit | Date | Document |
+|---|---|---|---|
+| Pre-registration 2: edge v2, repeating candidates, known-object list, T3 v2, T7 binarity, T6 snapshots, second limit bin | this commit (see `git log -- docs/preregistration-2.md`) | 2026-12-20 | [pre-registration 2](preregistration-2.md) |
+| Validation gate version 2 (approved proposal; fixed values committed before fold 2 is unsealed) | this commit | 2026-12-20 | [gate v2 proposal](reports/p4-gate-v2-proposal.md) |

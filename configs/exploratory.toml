@@ -1090,3 +1090,77 @@ ctoi_columns = [
     "sma_unc", "ecc", "ecc_unc", "arg_peri", "arg_peri_err", "time_peri", "time_peri_unc",
     "vsa", "vsa_unc", "tag", "group", "prop_period", "paper", "notes",
 ]
+
+# ---------------------------------------------------------------------------
+# Pre-registration 2 (docs/preregistration-2.md): the rules of the survey's
+# second stage, campaigns 21 on. Fixed 2026-12-20 before any data they judge
+# are read. Stage 1 (campaigns 1 to 20) keeps the sections above; nothing in
+# this block is read by the stage-1 code. Part B of the document records each
+# rule's measured cost and whether the rule or its fallback is adopted.
+# ---------------------------------------------------------------------------
+
+[prereg2.edge]
+# A1: a step between quality-0 cadences longer than this also ends a stretch
+# (0.21-d gaps inside orbits of later sectors; TIC 284992028). The margin is
+# the stage-1 edge_days + 0.5 x duration.
+short_gap_days = 0.1
+# Fallback: short gaps get their own margin from the in-transit window.
+short_gap_margin_days = 0.1
+# Acceptance on the 2,597 recovered injected events (planet-sized ones):
+# events newly set by short gaps alone.
+accept_max_share = 0.05
+accept_max_upper = 0.07
+
+[prereg2.repeating]
+# A2: three or more distinct events become a repeating candidate when
+# consistent (TIC 207363637).
+min_events = 3
+depth_sigma = 3.0
+max_depth_ratio = 1.5
+max_duration_ratio = 1.5
+max_divisor = 30
+# Phase tolerance: max(this x the median duration, t0_sigma x the t0 error).
+phase_duration_fraction = 0.5
+phase_t0_sigma = 3.0
+# A predicted epoch counts as covered at this share of expected cadences
+# (the gate's epoch_min_coverage).
+epoch_min_coverage = 0.7
+# Acceptance on injected three-transit planets of at most 2 R_Jup.
+accept_min_consistent = 0.8
+three_transit_stars_per_campaign = 400
+three_transit_seed = 20261220
+
+[prereg2.known]
+# A3: known-object TCEs pass the rules and are listed in triage/known_tces.csv.
+list_file = "known_tces.csv"
+
+[prereg2.t3]
+# A4: coverage on both sides of the event within the fit window, and a
+# constrained radius for a PASS.
+side_min_cadences = 10
+side_min_fraction = 0.25
+max_radius_width_factor = 3.0
+fallback_radius_width_factor = 4.0
+# Acceptance: share of planet-sized recovered injected singles made
+# INCONCLUSIVE by the width condition alone.
+accept_max_width_inconclusive = 0.20
+cost_sample = 150
+cost_seed = 20261220
+
+[prereg2.binarity]
+# A5 (T7): Gaia DR3 and DR4 binarity.
+min_companion_msun = 0.08
+conjunction_sigma = 2.0
+max_sigma_period_fraction = 0.25
+draws = 20000
+katz_min_transits = 10
+katz_max_pvalue = 0.01
+katz_min_gof = 4.0
+ruwe_max = 1.4
+# Acceptance on the host stars of fold 1's confirmed planets.
+accept_max_fail = 0.02
+accept_max_inconclusive = 0.25
+
+[prereg2.catalogues]
+# A6 (T6): snapshots before the run; fail-closed.
+retry_after_hours = 1.0

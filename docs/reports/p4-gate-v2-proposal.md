@@ -1,0 +1,95 @@
+# Validation gate, version 2: a proposal
+
+**Label: exploratory, validation incomplete.** Approved by the author on 2026-12-20, section 6 included. It proposes a corrected gate design from the [fold-1 post-mortem](p3-gate-fold1-postmortem.md), to be run once on gate fold 2, which is sealed: never drawn on, searched or read. Once approved, the parts marked **fixed** go into `configs/validation.toml` and the code. They are committed before fold 2 is unsealed, and its row goes into [preregistrations.md](../preregistrations.md).
+
+## 1. Where the gate stands
+
+- **Folds:** the pool of 1,221 objects was split by object into three folds (410, 407 and 404 objects, with 20, 22 and 22 duo cases).
+  - Fold 0: sealed after attempt 1 was stopped; its outputs were never opened.
+  - Fold 1: used by attempt 2, which failed all three tests; it is development data now.
+  - Fold 2: untouched. **It is the last fresh fold.**
+- **What failed:**
+  - Detection: 39 of 50 expected-detectable objects (0.78; 38/50 after TOI-2095 c's false match).
+  - Duo containment: 0 of 22 cases.
+  - Coverage and bias: the period, mid-time and duration fits failed.
+- **The post-mortem's causes:**
+  - The expected-SNR model is too high: found / expected = 0.69, with depth 0.82, noise 1.20 times white and best trial duration 0.81 of T14.
+  - The duo cases were mostly unrecoverable by construction: 7 had no transit in our data, 6 had one, 1 had three, and of the 8 with two, only 3 were detectable.
+  - Two scoring faults: a2, the nearest event of any kind was taken, so a single beat the duo; a3, a periodic match had no period test.
+  - A periodic fitter fault (b1): a period prior about 10,000 times the posterior width; its refinement was rejected.
+  - The TGLC lookup files were reused from fold 0 (b3).
+- **The fixes a1 to a4 are not on `main`.** They were written on branch `gate-fixes` (commits `804f858` a4, `d1ad449` a1, `865eb64` a2, `7ecafa1` a3; report `0586d02`). That branch no longer exists as a ref. The commits survive in this clone as unreachable objects, which git may prune. **First step if this proposal is approved:** give them a branch name so they are not lost, then bring them onto `main` by cherry-pick, with their tests.
+
+## 2. What "detectable" means (fixed)
+
+The gate tests what the pipeline is built to find: single events and duos. An object enters the detection denominator through one of these routes, judged on our own light curves and the frozen sample:
+
+1. **Single-detectable:** at least one covered epoch (at least 0.7 of the expected in-transit cadences, unchanged) in a sector with a TESS-SPOC (or TGLC) light curve, whose calibrated expected SNR (section 3) reaches that product's single-event threshold (11.2 TESS-SPOC, 30.4 TGLC). QLP singles are not promoted, so a QLP-only epoch does not make an object single-detectable.
+2. **Duo-detectable:** exactly two covered epochs, in two different seasons, whose combined calibrated SNR (the two per-epoch SNRs in quadrature) reaches the duo threshold of the products that cover them (15.4 cotrended QLP, 57.3 uncotrended QLP, the TESS-SPOC duo threshold of `configs/search.toml`).
+3. **Periodic only if the search can find it:** an object detectable only as a periodic signal, with no single- or duo-detectable route, is left out of the denominator. The periodic search runs per season and needs two transits within one, and its SDE threshold has no expected-SNR model to set against. Such objects are reported, not scored.
+
+An object is **detected** when a promoted TCE has an event at one of its detectable epochs within 0.5 × the published T14 (unchanged). If that TCE is periodic, its period must also match the published one or a ratio of small integers of it within 0.01 (a3). Detection is also reported separately for objects with 1, 2 and 3 or more covered epochs (a5); the test is the total.
+
+## 3. The expected-SNR model (fixed)
+
+SNR_exp = depth / (β σ) × sqrt(f_T × T14 / cadence), with σ the point-to-point scatter within 3.4 d of the epoch, as now, and:
+
+- **β = 1.20:** the post-mortem's ratio of the noise the search meets to the white noise the model assumes;
+- **f_T = 0.81:** the post-mortem's best trial duration as a share of T14;
+- **no depth term (1.0).**
+
+Both factors were measured on fold 1, which is development data, and both appear in injections too. On the injected single events of campaigns 1 and 2, the search's trial duration is 0.77 of T14 and its noise is the light curve's own (`paper/injection_depth.json`), so they are properties of the search, not of real planets. The depth term (0.82 on real planets, 0.90 to 0.94 on injections) is left out because the post-mortem cannot say whether it is the pipeline's or comes from archive depths measured with other instruments. Leaving it out keeps the test strict. The combined factor is 0.75 (= sqrt(0.81) / 1.20). It goes into a4's `snr_calibration` as these two named terms, not as one fitted number.
+
+For information only, the run also reports detection with the uncalibrated model (factor 1.0) and with the full empirical ratio (0.69); neither decides the gate.
+
+## 4. The duo test, built from what our light curves cover (fixed)
+
+- **Case selection:** a duo case counts only if it is duo-detectable by route 2 of section 2, judged on our own light curves after the fetch: two covered epochs in two seasons and a combined calibrated SNR above the threshold. Cases that our data cannot recover (no epoch, one epoch, three epochs, or two below threshold) are reported with their reason and are not scored (a1).
+- **Minimum:** the test is scored only if at least **10** cases qualify (`duo_min_cases = 10`, read by the code this time). Fold 1 had 3.
+- **If fewer than 10 qualify:** the duo test is scored on **injected duos into fold 2's own stars**:
+  - two per star, with periods drawn so that exactly two epochs fall in covered data in two seasons, and radius ratios from the injection grid (k 0.02 to 0.2);
+  - each injection is searched alone, as the injection campaign does;
+  - the test is containment of the injected period among the surviving aliases, within 0.01, for at least **0.9** of the recovered injected duos (the level is unchanged);
+  - the real duo cases are reported beside it.
+
+## 5. The scoring fixes (fixed)
+
+- **a2:** a duo case is matched first to a promoted duo whose two events fall on its two epochs; only if there is none is it matched to the nearest event.
+- **a3:** a periodic match needs a period match (above).
+- **b3:** the TGLC lookup files are rebuilt for fold 2's stars, not reused.
+- **Fold hygiene:** before unsealing, the run lists fold 2's objects whose host star also hosts an object of fold 0 or fold 1 (the split was by object, not by star). Only the membership lists in `folds.json` are read for this, no light curve. Those objects are left out of fold 2's scoring and reported. The count is written into this file before the run.
+
+## 6. Coverage and bias (fixed)
+
+The four parameters (period, T0, k, T14) keep their tests and family-wise level (alpha 0.05, Šidák per test). The tests are scored on single and duo fits, the pipeline's products. Periodic fits are reported but not scored until the b1 fault (the period prior) is fixed by a change tested on development data; that change would need its own pre-registration.
+
+## 7. Pass, fail and what follows
+
+The levels are unchanged:
+- detection ≥ 0.8 (Clopper–Pearson interval reported);
+- duo containment ≥ 0.9;
+- coverage and bias at family-wise 0.05;
+- more than 0.2 non-converged fits makes the verdict inconclusive.
+
+Fold 2 is the last fresh fold. If version 2 fails, the survey's results stay exploratory: no candidate is exported, the campaigns go on under that label, and a gate version 3 would need a new, independent sample (for example, objects confirmed after the pool's freeze date). That is not proposed here.
+
+## 8. Where and how long
+
+The gate runs on the development machine, not on TIKE, as fold 1 did. Fold 1 took:
+
+| Step | Time |
+|---|---|
+| Fetch (388 stars, 3,020 star-sectors) | 4.0 h |
+| Bases (17 CCD-sectors) | about 1 to 2 h |
+| Search | 41 min |
+| Evaluation and fits | about 1.3 h |
+
+Expect about 7 to 9 h for fold 2, plus about 1 h for the injected duos if section 4's fallback applies. Nothing is needed on TIKE.
+
+## 9. Steps, in order
+
+1. Approved (2026-12-20). The fix commits are kept on branch `gate-fixes` on origin (`7ecafa1`).
+2. Recover a1 to a4 onto `main` and fix b3, each with tests. Add the calibration terms, the detectability routes, the duo-case rule and its injected fallback, and the scoring scope of section 6.
+3. Run these on fold 1 (development) to check that the code does what this file says. The fold-1 result is reported, not scored.
+4. Write the fold-2 host-overlap count into this file. Commit the proposal, the config and the code: the pre-registration commit. `log_attempt` records the state hash.
+5. Unseal fold 2 and run it once. Report in a Part B of this file whatever the result.
