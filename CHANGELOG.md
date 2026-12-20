@@ -15,6 +15,10 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 
 ### Added
 
+- After the final checks before the paper's second Zenodo version ([report](docs/reports/p3-review-5-2026-12-20.md)), the survey paper adds:
+  - TIC 207363637 (CTOI 207363637.01, Salinas et al. 2025), a community candidate in the limit's range that the triage set aside as a known object: three events found by the search, a period of 69.509 d derived from their separations (not validated), and why the limits stand; with the lesson that the repeating rule removes three-transit candidates;
+  - in Figure 3's caption, that periodic injections above 200 d are recovered only by single and duo TCEs at an injected epoch (0 of 332 by a periodic TCE);
+  - the exceptions to rules written before their data were seen (Section 3.5), and the tensions of the occultation reading of TIC 28245562 (duration, depth, shape).
 - After the fourth review ([report](docs/reports/p3-review-4-2026-12-20.md)), the survey paper adds:
   - the occultation test of TIC 28245562 (`paper/scripts/occultation.py`, `paper/occultation.json`, with the TESS response function `paper/tess-response-function-v2.0.csv`): the epoch velocities with either conjunction at the event, the duration, depth and geometric probability of each eclipse for a 0.30 Msun, 0.30 Rsun, 3300 K companion, and the TESS coverage of the primary conjunction; its event now reads most likely as the companion's secondary eclipse, the verdict unchanged;
   - the equation for N_eff, what the radius-ratio range means (Jupiter around a 1.2 Rsun star is k = 0.086, below it) and that the limit does not constrain long-period giants beyond radial velocities (about 4 % at 50 to 500 d from Cumming et al. 2008);

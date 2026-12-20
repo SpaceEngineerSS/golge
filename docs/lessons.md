@@ -85,3 +85,25 @@ with its date and checksum recorded, against which T6 judges; or a fail-closed
 retry rule: how many retries over how long, and that a test whose service
 still does not answer is recorded as not run, with the verdict withheld until
 it is run, rather than decided by the other tests.
+
+## 2026-12-20: the repeating rule removes a three-transit candidate
+
+**Shown by.** TIC 207363637 (campaign 7), CTOI 207363637.01 (Salinas et al. 2025,
+doi:10.1093/mnras/staf347). The search found three single events on it, at BTJD
+1922.92, 2687.50 and 3382.61, 8.0 to 8.3 ppt deep; their separations, 764.58
+and 695.11 d, are in the ratio 11 : 10 and give a period of 69.509 d (or an
+integer fraction of it), the three pairings agreeing to 0.004 d. The period is
+derived from the event times and not validated; the CTOI entry, as read on
+2026-11-02, lists none. Its TCEs were set aside as a known object, but the
+repeating rule would have set them too: the star has three events. Raised by
+the final checks of the survey paper before its second Zenodo version.
+
+**Weakness.** The repeating rule treats any star with three or more events as
+a likely variable or eclipsing binary. A long-period planet that transits three
+times in a star's data meets that rule, and the rate limit, which counts such a
+star as not found, inherits the blind spot.
+
+**A rule would have to fix.** A candidate class for three (or more) events of
+consistent depth and duration whose separations share a period within a stated
+tolerance, kept apart from variables; and a limit that counts those stars as
+found.

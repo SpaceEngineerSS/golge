@@ -25,6 +25,7 @@ import pandas as pd
 import paperlib
 import rate_limit
 from golge.campaign.explore import RSUN_IN_RJUP
+from golge.config import load_config
 from golge.followup import arrays, periods
 from paperlib import Source
 
@@ -1627,6 +1628,10 @@ def gap_extra(t: Table) -> None:  # noqa: PLR0915 - one star's added checks, one
         f"{src}#t3_fit",
         fmt(fit["first_fitted_cadence_days_from_t0"], 3),
     )
+    # Good data start at the first fitted cadence (the two cadences after the gap
+    # are flagged); the TCE's own ingress is half its duration before mid-time.
+    lead = -1440.0 * float(fit["first_fitted_cadence_days_from_t0"]) - 30.0 * hours
+    t.add("gapIngressMinutes", lead, f"{src}#t3_fit; event.duration_days", fmt(lead, 0))
     for i, tag in enumerate(("Low", "", "High")):
         t.add(
             f"gapFitTFourteen{tag}",
@@ -2242,6 +2247,7 @@ def occultation(t: Table) -> None:  # noqa: PLR0915 - one file, two readings
     t.add("candBRatio", ratio, lab, fmt(ratio, 1))
     b_limit = (1 + comp["radius_ratio"]) / ratio
     t.add("candBLimit", b_limit, lab + " (1 + k) / ratio", fmt(b_limit, 2))
+    occultation_point(t, d)
     cov = d["tess_primary_conjunction"]
     lab = at(src, "tess_primary_conjunction")
     t.add(
@@ -2257,6 +2263,186 @@ def occultation(t: Table) -> None:  # noqa: PLR0915 - one file, two readings
         lab,
         fmt(cov["lowest_6h_bin_away_from_event_ppt"], 1),
     )
+
+
+def occultation_point(t: Table, d: dict[str, Any]) -> None:
+    """Add the occultation test's values at the published elements, and the fit's shape."""
+    import dr4_extra as dr4  # noqa: PLC0415 - imports the follow-up script
+    import occultation as occ  # noqa: PLC0415
+
+    sb1 = read_json(Source("repo", "paper/dr4_extra.json"))["candidate"]["sb1"]
+    e, omega = float(sb1["eccentricity"]), np.radians(float(sb1["arg_periastron"]))
+    esinw = e * float(np.sin(omega))
+    ratio = (1 - esinw) / (1 + esinw)
+    lab = "paper/dr4_extra.json#candidate.sb1 (e, omega)"
+    t.add("candBRatioPoint", ratio, lab, fmt(ratio, 2))
+    k = float(d["companion"]["radius_ratio"])
+    t.add(
+        "candBLimitPoint",
+        (1 + k) / ratio,
+        lab + "; occultation.json#companion",
+        fmt((1 + k) / ratio, 2),
+    )
+    one = {
+        "period": np.array([float(sb1["period"])]),
+        "tp": np.array([float(sb1["t_periastron"]) + dr4.REF_BTJD]),
+        "e": np.array([e]),
+        "omega": np.array([omega]),
+    }
+    primary, secondary = occ.conjunction_times(one)
+    event = float(d["event"]["t0_btjd"])
+    for name, times in (("candConjPointPri", primary), ("candConjPointSec", secondary)):
+        offset = float(occ.nearest(times, one["period"], event)[0])
+        t.add(name, offset, lab + "; the event", fmt(offset, 1))
+    flat = (1 - k) / (1 + k)
+    t.add(
+        "candOccFlat",
+        flat,
+        "occultation.json#companion.radius_ratio: (1 - k) / (1 + k)",
+        fmt(flat, 2),
+    )
+    model = cand_fit_minimum_ppt()
+    t.add(
+        "candFitMinDepth",
+        model,
+        "followup fit at the posterior medians (fig_vetting.transit_model)",
+        fmt(model, 1),
+    )
+    teff = occ.teff_for_depth(
+        model,
+        float(d["companion"]["radius_rsun"]),
+        float(d["primary"]["radius_rsun"]),
+        float(d["primary"]["teff_k"]),
+    )
+    t.add(
+        "candOccTeffMatchFit",
+        teff,
+        "occultation.teff_for_depth at candFitMinDepth",
+        fmt(int(round(teff / 10) * 10)),
+    )
+
+
+def cand_fit_minimum_ppt() -> float:
+    """Return the depth (ppt) of the follow-up fit's model at its posterior medians (Figure 15)."""
+    from fig_vetting import event_points, transit_model  # noqa: PLC0415 - the figure's model
+
+    summary = read_json(paperlib.followup_file("followup.json"))
+    points = pd.read_parquet(
+        paperlib.followup_file(f"lightcurves/tic{paperlib.CANDIDATE_TIC}_points.parquet").path
+    )
+    cfg = load_config("exploratory")["vetting"]
+    tce, event = summary["tce"], summary["event"]
+    t14 = float(tce["duration_days"])
+    near = event_points(
+        points,
+        int(event["sector"]),
+        str(event["product"]),
+        float(tce["t0_btjd"]),
+        float(cfg["fit_window_t14"]) * t14,
+    )
+    time = near["time_btjd"].to_numpy(dtype=float)
+    flux = near["flux_norm"].to_numpy(dtype=float)
+    cadence = float(np.median(near["cadence_s"].to_numpy(dtype=float))) / 86400.0
+    _, curve, _, _ = transit_model(
+        time, flux, {**summary["fit"], "sigma": float(np.std(flux))}, cadence
+    )
+    return float(1e3 * (1 - np.min(curve)))
+
+
+def periodic_recovery(t: Table) -> None:
+    """Add how injected periodic signals count as recovered (Figure 3's caption)."""
+    src = Source("data", "campaigns/injection/injection_recovery.parquet")
+    rows = pd.read_parquet(src.path)
+    rows = rows[(rows["mode"] == "periodic") & (rows["n_covered"] > 0)]
+    kinds = rows["recovered_as"].astype(str)
+    by_periodic = kinds.str.contains("periodic")
+    label = f"{src}#mode periodic, n_covered > 0"
+    t.add("injPeriodicN", len(rows), label)
+    share = float(rows["recovered"].mean())
+    t.add("injPeriodicShare", share, label, fmt(100 * share, 0))
+    via = float(by_periodic.mean())
+    t.add("injPeriodicByPeriodic", via, label + "; recovered_as periodic", fmt(100 * via, 0))
+    long_ = rows["period_days"] > 200  # noqa: PLR2004 - the text's 200 d
+    t.add("injPeriodicByPeriodicLong", int(by_periodic[long_].sum()), label + "; period > 200 d")
+    t.add("injPeriodicLongN", int(long_.sum()), label + "; period > 200 d")
+
+
+KNOWN_IN_RANGE_TIC = 207363637  # a CTOI on a searched star inside the limit's range
+
+
+def known_in_range(t: Table) -> None:  # noqa: PLR0915 - one star, two sources
+    """Add TIC 207363637: a community candidate set aside as a known object (Section 8).
+
+    Its three single TCEs of campaign 7 and the period their separations give
+    (not validated; the CTOI lists none), and its CTOI entry as the cached
+    ExoFOP table holds it.
+    """
+    tces_src = paperlib.preview_file(7, "triage/triage_tces.csv")
+    if tces_src is None:
+        msg = "campaign 7 has no triage table"
+        raise ValueError(msg)
+    tces = pd.read_csv(tces_src.path, low_memory=False)
+    star = tces[tces["tic_id"] == KNOWN_IN_RANGE_TIC]
+    singles = star[star["kind"] == "single"].sort_values("t0_btjd")
+    if len(singles) != 3 or not star["known_object"].astype(bool).all():  # noqa: PLR2004
+        msg = f"TIC {KNOWN_IN_RANGE_TIC}: expected three single TCEs, all on a known object"
+        raise ValueError(msg)
+    if not star["triage_repeating"].astype(bool).all():
+        msg = f"TIC {KNOWN_IN_RANGE_TIC}: the text says the repeating rule sets it"
+        raise ValueError(msg)
+    label = f"{tces_src}#tic_id {KNOWN_IN_RANGE_TIC}, kind single"
+    t.add("knownTic", KNOWN_IN_RANGE_TIC, label, str(KNOWN_IN_RANGE_TIC))
+    times = singles["t0_btjd"].to_numpy(dtype=float)
+    depths = singles["depth"].to_numpy(dtype=float)
+    for i, name in enumerate(("One", "Two", "Three")):
+        t.add(f"knownTime{name}", times[i], label, fmt(times[i], 2))
+        t.add(f"knownDepth{name}", depths[i], label, fmt(1e3 * depths[i], 1))
+    first, second = times[1] - times[0], times[2] - times[1]
+    t.add("knownSepOne", first, label, fmt(first, 2))
+    t.add("knownSepTwo", second, label, fmt(second, 2))
+    # The smallest integers in the ratio of the separations (11 : 10) give the
+    # longest period consistent with both; each pairing's period is compared.
+    n_one, n_two = 11, 10
+    if abs(first / second - n_one / n_two) > 0.01:  # noqa: PLR2004
+        msg = "the separations are no longer in the ratio 11 : 10"
+        raise ValueError(msg)
+    pairings = [first / n_one, second / n_two, (times[2] - times[0]) / (n_one + n_two)]
+    period = float(np.mean(pairings))
+    spread = float(max(pairings) - min(pairings))
+    t.add("knownPeriod", period, label + "; separations / (11, 10, 21)", fmt(period, 3))
+    t.add("knownPeriodSpread", spread, label + "; max - min of the three pairings", fmt(spread, 3))
+    t.add("knownNOne", n_one, "the ratio of the separations")
+    t.add("knownNTwo", n_two, "the ratio of the separations")
+    radius = float(singles["radius_rsun"].iloc[0])
+    k_ours = float(np.sqrt(np.median(depths)))
+    t.add("knownKOurs", k_ours, label + "; sqrt(median depth)", fmt(k_ours, 2))
+    t.add("knownStarRadius", radius, label + "; radius_rsun", fmt(radius, 2))
+    ctoi_src = Source("tike", "known/exofop_ctoi.parquet")
+    ctoi = pd.read_parquet(ctoi_src.path)
+    row = ctoi[ctoi["TIC ID"].astype("int64") == KNOWN_IN_RANGE_TIC].iloc[0]
+    if pd.notna(row["Period (days)"]):
+        msg = "the text says the CTOI entry lists no period"
+        raise ValueError(msg)
+    prov = read_json(Source("tike", "known/exofop_ctoi.provenance.json"))
+    clab = f"{ctoi_src}#TIC ID {KNOWN_IN_RANGE_TIC}"
+    t.add("knownCtoi", row["CTOI"], clab, f"{float(row['CTOI']):.2f}")
+    rp = float(row["Planet Radius (R_Earth)"])
+    k_ctoi = rp / (float(row["Stellar Radius (R_Sun)"]) * 109.076)
+    t.add("knownKCtoi", k_ctoi, clab + "; planet radius / stellar radius", fmt(k_ctoi, 3))
+    rj = rp / 11.209
+    t.add("knownRadiusRj", rj, clab + "; planet radius in R_Jup", fmt(rj, 2))
+    t.add(
+        "knownCtoiDate",
+        prov["retrieved_utc"],
+        "tike:known/exofop_ctoi.provenance.json",
+        prov["retrieved_utc"][:10],
+    )
+    known = 0
+    for n in range(1, 21):
+        src = paperlib.preview_file(n, "triage/triage.json")
+        if src is not None:
+            known += int(read_json(src)["known_object"])
+    t.add("knownSetAside", known, "previews/campaign-N/triage/triage.json#known_object (sum)")
 
 
 def searched_products(t: Table) -> None:
@@ -2653,6 +2839,8 @@ def main() -> None:
     searched_products(t)
     dr4_extra(t)
     occultation(t)
+    periodic_recovery(t)
+    known_in_range(t)
     campaign_sde(t)
     retriage(t)
     write(t, rows)
