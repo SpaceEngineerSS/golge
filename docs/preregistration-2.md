@@ -126,4 +126,63 @@ Every value above is in `configs/exploratory.toml`, in sections `[prereg2.edge]`
 
 ## Part B. Measurements
 
-Empty until the measurements of A8 are run.
+**Measured 2026-12-20 to 2026-12-21.** Label: exploratory, validation incomplete; development data only. Script: `scripts/p4_prereg2_costs.py` (commands `a1`, `a2-plan`, `a2-run`, `a2-measure`, `a4`, `a5`, `a7`); rule code `golge.campaign.prereg2`; outputs in `<data>/prereg2_costs/`. **The scripts were not committed with Part A**, as A8 said they would be: they were written after Part A's commit (`c622efa`) and before any of their output was read, and are committed with this Part B (author's decision, 2026-12-20). Intervals are 95 % Clopper–Pearson.
+
+### B1. Edge rule v2 (A1): the rule is adopted
+
+- On the 2,597 measured events (the stage-1 edge column recomputed from the points agrees with the stored one on all 2,597; 419 set, 16.1 %):
+  - A1 sets 586 (22.6 %), 167 of them newly (6.4 %).
+  - **Newly set by short gaps alone, among the 1,873 planet-sized events: 85 (4.5 %, 3.6 to 5.6 %).** Within the level (≤ 5 %, upper bound ≤ 7 %).
+  - The fallback would set 38 of 1,873 newly and alone (2.0 %, 1.4 to 2.8 %). Reported, not adopted.
+- Development check: TIC 284992028's event (BTJD 3266.594) lies 0.030 d after a short gap and 4.40 d from the orbit edge; **A1 sets it** (kind "short gap"; the fallback sets it too, stage 1 did not). **Campaign 17, which holds this star, was in stage 1's blind set.** It is used here only as a development check, which is acceptable because stage 1 is published; it plays no part in the adoption.
+
+### B2. Repeating rule v2 (A2): the fallback is adopted (a list for reading)
+
+- The injection: one planet with exactly three covered transits per star into 400 stars of each of campaigns 1 and 2 (drawn as the triage recovery draws them, seed 20261220): 758 planets (383 and 375); all searched, none failed. **The draws cover periods of about 20 to 52 d** (campaign 1: 20.0 to 52.2 d; campaign 2: median 38.6 d, 75th percentile 48.1 d, one at 778 d): only such periods give exactly three transits in these stars' data. The measurement says little about planets with transits years apart, like TIC 207363637.
+- **Consistent: 17 of 187 recovered planet-sized three-transit planets (9.1 %, 5.4 to 14.2 %); 17 of 176 (9.7 %) on stars with no observed promoted TCE.** Below the 80 % level, so the fallback applies: the class is reported in a list for reading and is not passed to the vetting automatically. The rule is not changed.
+- Why the rest fail (information only):
+  - 58 have a periodic TCE as well, which sets the rule as written (the periodic search finds three transits 20 to 50 d apart);
+  - 48 fail the depth condition: the median depth ratio is 1.19, but the search's depth errors are about 2 % of the depth, so a 10 to 20 % scatter between events exceeds 3 σ;
+  - 46 fail the period condition: in each, two transits are one cycle apart and the third 10 to 36 cycles away. The rule takes P = s_min / m without fitting it to all events, so a small timing error multiplied by that many cycles exceeds the tolerance (the matched times lie within 0.03 to 0.13 durations of the injected ones);
+  - 14 have a missed epoch and 4 unequal durations.
+- **Sensitivity check, not adopted:** with the period fitted by least squares over all events (for each m), 77 of 187 (41 %) would be consistent, and no missed epoch remains. The periodic-TCE and depth causes are unchanged, so the fallback stands under either reading.
+- Development check: **TIC 207363637** (campaign 7's triage table: three single and three duo promoted TCEs) passes conditions 1 to 3: depths 7.98 to 8.34 ppt, durations 3.1 to 3.8 h, period 69.511 d. Condition 4 (no missed epoch) is not tested: the star's light curve is not on this machine.
+
+### B3. T3 v2 (A4): the width factor 3 is adopted
+
+- 150 recovered, planet-sized injected single events drawn at random (seed 20261220) from the 2,597, each fitted with the vetting's own T3 code and settings (median 201 s a fit, run alone).
+- **INCONCLUSIVE by the width condition alone, at factor 3: 7 of 150 (4.7 %, 1.9 to 9.4 %).** Within the level (≤ 20 %), so the factor is 3. At factor 4 it would be 6 (4.0 %); reported, not adopted.
+- The 95 % width ratio radius(97.5 %) / radius(2.5 %): median 1.26; 5th, 25th, 75th and 95th percentiles 1.19, 1.22, 1.46 and 5.37.
+- **Coverage condition (always adopted): 23 of 150 fail it (15.3 %, 10.0 to 22.1 %)**, 18 of them among the 120 that stage 1's T3 passed (15.0 %).
+- Verdicts: stage 1 PASS 120, INCONCLUSIVE 24, FAIL 6; version 2 at factor 3 PASS 97, INCONCLUSIVE 49, FAIL 4. The two former FAILs lack coverage on one side, so version 2 does not judge their fit.
+- Choice the pre-registration left open, made before the result was read: the stellar density comes from the TIC mass and radius (`tic_params.parquet` holds no density), as the vetting does when the density is missing.
+
+### B4. T7 (A5): the rule is adopted
+
+- The hosts of gate fold 1's confirmed planets: 327 planets (archive-confirmed, and TOIs dispositioned CP or KP) on 309 stars; fold 2 was not read. Gaia DR3 and DR4 were queried once (snapshot `a5_gaia.json`, 2026-12-20); 308 hosts have a DR3 and a DR4 source.
+- **FAIL: 2 of 309 hosts (0.6 %, 0.1 to 2.3 %); INCONCLUSIVE: 37 (12.0 %, 8.6 to 16.1 %); PASS: 270.** Within the levels (FAIL ≤ 2 %, INCONCLUSIVE ≤ 25 %).
+- The two FAILs are hosts of circumbinary planets, Kepler-1661 (a DR4 orbit of 28.2 d with a conjunction at the event) and Kepler-1647 (an SB2 or eclipsing-binary entry): both stars are eclipsing binaries, so T7 is right about them.
+- INCONCLUSIVE causes among the planets: RUWE above 1.4 (28), an orbit inconsistent with the event or of low or unknown mass (9), an astrometric acceleration (3), radial-velocity variability (2). Without RUWE (the fallback) 12 would be INCONCLUSIVE (3.9 %). Reported, not adopted.
+- Choices the pre-registration left open, made before the result was read:
+  - the event is each planet's transit nearest the middle of its host's observed TESS sectors;
+  - a host with several planets takes its worst verdict;
+  - the minimum mass is the mass function with the TIC mass for an orbit with a semi-amplitude, otherwise the release's mass table (`m2_lower`); without either, the orbit does not count as stellar;
+  - an orbit without an argument of periastron has no usable conjunction time (INCONCLUSIVE);
+  - RUWE and the radial-velocity statistics of DR3 and DR4 are both judged;
+  - DR3 `t_periastron` is counted from J2016.0 (BJD 2457389.0), DR4's from J2017.5, as `paper/scripts/dr4_extra.py` reads DR4.
+
+### B5. T6 v2 (A6): passed
+
+The snapshot step (`prereg2.catalogue_snapshot`) with one service that never answers gives an incomplete snapshot after three tries, the one-hour round and three more tries, and T6 = NOT RUN with the service named (`tests/unit/test_prereg2.py`). A complete snapshot lets T6 be judged.
+
+### B6. Second limit bin (A7): reported beside the main limit
+
+Same stars (35,523; 2,143 without parameters), periods 50 to 500 d, at most two transits, TESS-SPOC sectors for singles, 95 % Poisson upper limits.
+
+| Radius ratio | Recovery (mean efficiency) | Keep rate | Effective stars | Rate limit, 0 / 1 / 2 survivors |
+|---|---|---|---|---|
+| (0.1, 0.2], main (recomputed, unchanged) | 0.807 | 0.768 | 22.0 | 13.6 % / 21.6 % / 28.7 % |
+| (0.05, 0.1], second | 0.595 | 0.795 (400 of 503; 0.757 to 0.830) | 34.8 | 8.6 % / 13.6 % / 18.1 % |
+
+- The second bin's recovery is measured on that bin's own injected events and its keep rate on its own 503 recovered planet-sized events, as A7 says. The main limit keeps the paper's keep rate, taken over all planet-sized events; counted on the (0.1, 0.2] bin alone it would be 0.757 (1,345 events). Information only; the paper's number is not changed.
+- The second bin has more effective stars than the main one because nearly all of its events are planet-sized (planet share 0.97 against 0.58), which outweighs its lower recovery.

@@ -251,9 +251,20 @@ def searched_stars(
 
 def compute(  # noqa: PLR0915 - one pass over the stars
     exclude: frozenset[int] = frozenset(),
+    *,
+    radius_ratio_bin: str | None = None,
+    triage_share: float | None = None,
 ) -> tuple[Limit, list[str]]:
-    """Return the limit over the campaigns not in ``exclude``, and the files it read."""
+    """Return the limit over the campaigns not in ``exclude``, and the files it read.
+
+    ``radius_ratio_bin`` and ``triage_share`` replace paper/limit.toml's bin
+    and the keep rate of all planet-sized events, for a second bin whose keep
+    rate is measured on its own events (pre-registration 2, A7); the paper's
+    limit uses neither.
+    """
     config = tomllib.loads(LIMIT.path.read_text(encoding="utf-8"))
+    if radius_ratio_bin is not None:
+        config["radius_ratio_bin"] = radius_ratio_bin
     pmin, pmax = float(config["period_min_days"]), float(config["period_max_days"])
     periods = np.geomspace(pmin, pmax, int(config["periods"]))
     k_lo, k_hi = (float(x) for x in str(config["radius_ratio_bin"]).strip("(]").split(","))
@@ -266,9 +277,12 @@ def compute(  # noqa: PLR0915 - one pass over the stars
         which = np.clip(np.searchsorted(edges, periods, side="left") - 1, 0, len(eff) - 1)
         effs[first_method] = eff[which]
     spans = sector_spans_btjd(load_config("tess_sectors"))
-    triage_share = float(
-        json.loads(RECOVERY.path.read_text(encoding="utf-8"))["survive_among_planet_sized"]["share"]
-    )
+    if triage_share is None:
+        triage_share = float(
+            json.loads(RECOVERY.path.read_text(encoding="utf-8"))["survive_among_planet_sized"][
+                "share"
+            ]
+        )
     sources = [str(LIMIT), str(INJECTION), str(INJECTION_ROOT), str(RECOVERY)]
     sources.append("repo:configs/tess_sectors.toml")
     sums = dict.fromkeys(
