@@ -1,6 +1,6 @@
 """Measure and freeze the cotrending state of fold 1's QLP star-sectors (operator rule, 2026-12-01).
 
-Usage: python scripts/p3_gate_fold1_bases.py [--freeze | --check]
+Usage: python scripts/p3_gate_fold1_bases.py [--fold N] [--freeze | --check]
 
 The rule (ADR 0001, amendment of 2026-12-01, fixed before the corrected duo
 results existed): if at least ``FAST_PATH_MIN_FRACTION`` of fold 1's QLP
@@ -30,6 +30,13 @@ With ``--check`` (run by ``scripts/p3_gate_fold1_run.sh`` before every search
 round) it exits 1 unless the frozen file exists, every CCD-sector of the
 build list is decided (a basis, or "none"), and every other star-sector's
 state equals the frozen one.
+
+``--fold`` (default 1): gate fold 2 uses the same rule on its own stars, with
+its own files, ``fold2_bases.json`` and ``policy_fold2.json``
+(docs/reports/p4-gate-v2-proposal.md, section 9). A CCD-sector that an
+earlier addendum put on the build list and that was never decided is
+"pending": it is not cotrended, ``golge gate-bases`` decides it, and
+``--check`` waits for it like the build list.
 """
 
 import argparse
@@ -51,11 +58,11 @@ from golge.validation.run import star_keys
 # rule of 2026-12-01 for this one fold, not a pipeline tunable).
 FAST_PATH_MIN_FRACTION = 0.5
 FAST_PATH = "fast path: existing bases only"
-BUILD_PATH = "build bases for CCD-sectors with at least min_stars fold 1 stars"
+BUILD_PATH = "build bases for CCD-sectors with at least min_stars stars of the fold"
 
 
-def star_sector_states(gate: Path) -> dict[str, dict[str, str]]:
-    """Return each fetched fold 1 star's QLP CCD-sectors with their states; refuse if incomplete."""
+def star_sector_states(gate: Path, fold: int) -> dict[str, dict[str, str]]:
+    """Return each fetched star's QLP CCD-sectors with their states; refuse if incomplete."""
     apply_cfg = load_config("cotrend")["apply"]
     priority = list(load_config("search")["stitch"]["priority"])
     work = campaign_dir("cotrend") / "gate_bases"
@@ -64,8 +71,8 @@ def star_sector_states(gate: Path) -> dict[str, dict[str, str]]:
     policy = load_policy(work)
     selection = pd.read_parquet(gate / "selection.parquet")
     selection = selection[selection["selected"]]
-    if set(selection["fold"]) != {1}:
-        msg = "the gate's star list is not fold 1 (run golge gate-prepare --fold 1)"
+    if set(selection["fold"]) != {fold}:
+        msg = f"the gate's star list is not fold {fold} (run golge gate-prepare --fold {fold})"
         raise SystemExit(msg)
     states: dict[str, dict[str, str]] = {}
     for tic in (int(t) for t in selection["tic_id"]):
@@ -75,12 +82,12 @@ def star_sector_states(gate: Path) -> dict[str, dict[str, str]]:
         keys = star_keys(pd.read_parquet(path), priority)
         states[str(tic)] = {key_name(k): policy_status(k, source, decided, policy) for k in keys}
     if len(states) < len(selection):
-        msg = f"{len(selection) - len(states)} of {len(selection)} fold 1 stars are not fetched yet"
+        msg = f"{len(selection) - len(states)} of {len(selection)} stars are not fetched yet"
         raise SystemExit(msg)
     return states
 
 
-def measure(states: dict[str, dict[str, str]]) -> dict[str, Any]:
+def measure(states: dict[str, dict[str, str]], fold: int) -> dict[str, Any]:
     """Return the counts, the cotrended fraction and the path the rule gives."""
     min_stars = int(load_config("validation")["bases"]["min_stars"])
     counts = Counter(s for per_star in states.values() for s in per_star.values())
@@ -90,7 +97,7 @@ def measure(states: dict[str, dict[str, str]]) -> dict[str, Any]:
         k for per_star in states.values() for k, s in per_star.items() if s != "basis"
     )
     return {
-        "fold": 1,
+        "fold": fold,
         "stars": len(states),
         "stars_with_qlp": sum(bool(v) for v in states.values()),
         "qlp_star_sectors": total,
@@ -105,7 +112,7 @@ def measure(states: dict[str, dict[str, str]]) -> dict[str, Any]:
 
 
 def build_list(frozen: dict[str, Any]) -> tuple[list[str], dict[str, int]]:
-    """Return the CCD-sectors to build under the frozen list, and fold 1's stars per CCD-sector."""
+    """Return the CCD-sectors to build under the frozen list, and the stars per CCD-sector."""
     if frozen["path"] == FAST_PATH:
         return [], {}
     min_stars = int(load_config("validation")["bases"]["min_stars"])
@@ -122,6 +129,7 @@ def check(out: Path, states: dict[str, dict[str, str]]) -> None:
         raise SystemExit(msg)
     frozen = json.loads(out.read_text(encoding="utf-8"))
     build = set(build_list(frozen)[0])
+    build |= {k for per in frozen["states"].values() for k, s in per.items() if s == "pending"}
     now = {k: s for per_star in states.values() for k, s in per_star.items()}
     pending = sorted(k for k in build if now.get(k) not in ("basis", "none"))
     if pending:
@@ -138,7 +146,7 @@ def check(out: Path, states: dict[str, dict[str, str]]) -> None:
     print(f"matches the frozen list (sha256 {frozen['sha256']}); build list: {dict(built)}")
 
 
-def freeze_build(out: Path) -> None:
+def freeze_build(out: Path, fold: int) -> None:
     """Write the policy addendum of the frozen list's build path once."""
     frozen = json.loads(out.read_text(encoding="utf-8"))
     build, counts = build_list(frozen)
@@ -146,27 +154,28 @@ def freeze_build(out: Path) -> None:
         return
     min_stars = int(load_config("validation")["bases"]["min_stars"])
     work = campaign_dir("cotrend") / "gate_bases"
-    addendum = freeze_addendum(work, "fold1", build, counts, min_stars)
+    addendum = freeze_addendum(work, f"fold{fold}", build, counts, min_stars)
     print(f"build list: {len(addendum['build'])} CCD-sectors, sha256 {addendum['sha256']}")
 
 
 def main() -> None:
-    """Count fold 1's QLP star-sectors by state; print the fraction and the path."""
+    """Count the fold's QLP star-sectors by state; print the fraction and the path."""
     parser = argparse.ArgumentParser()
+    parser.add_argument("--fold", type=int, default=1)
     parser.add_argument("--freeze", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     gate = campaign_dir("gate")
-    out = gate / "stages" / "fold1_bases.json"
+    out = gate / "stages" / f"fold{args.fold}_bases.json"
     if args.freeze and out.is_file():
         print(f"already frozen: {out}")
-        freeze_build(out)
+        freeze_build(out, args.fold)
         return
-    states = star_sector_states(gate)
+    states = star_sector_states(gate, args.fold)
     if args.check:
         check(out, states)
         return
-    body = measure(states)
+    body = measure(states, args.fold)
     digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     print(json.dumps({k: v for k, v in body.items() if k != "states"}, indent=2))
     print(f"sha256 {digest}")
@@ -180,7 +189,7 @@ def main() -> None:
     }
     out.write_text(json.dumps(frozen, indent=2), encoding="utf-8")
     print(f"frozen: {out}")
-    freeze_build(out)
+    freeze_build(out, args.fold)
 
 
 if __name__ == "__main__":

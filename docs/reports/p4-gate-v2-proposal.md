@@ -80,6 +80,11 @@ The levels are unchanged:
 
 Fold 2 is the last fresh fold. If version 2 fails, the survey's results stay exploratory: no candidate is exported, the campaigns go on under that label, and a gate version 3 would need a new, independent sample (for example, objects confirmed after the pool's freeze date). That is not proposed here.
 
+**Amendment, 2026-12-22 (author's decision), made before fold 2 was read:**
+- **If fold 2 fails, the result is reported as it is.** Fold 2 is never rerun, and stage-2 results carry the label "validation incomplete".
+- **An interrupted run is resumed, not rerun.** If the run stops (memory, crash, restart), it goes on from its saved outputs with the same code and configuration. That is not a second attempt: `log_attempt` refuses fold 2 under any other state.
+- **Nothing changes once fold 2 has been read:** no rule, threshold, seed or gate code. A bug found after that is reported, not fixed.
+
 ## 8. Where and how long
 
 The gate runs on the development machine, not on TIKE, as fold 1 did. Fold 1 took:
@@ -100,3 +105,11 @@ Expect about 7 to 9 h for fold 2, plus about 1 h for the injected duos if sectio
 3. Run these on fold 1 (development) to check that the code does what this file says. The fold-1 result is reported, not scored. Done 2026-12-21: [p4-gate-v2-fold1-check.md](p4-gate-v2-fold1-check.md), which found the period test without a case; decided by the amendment to section 6 (2026-12-21).
 4. Commit the proposal (with the amendments above), the config and the code: the pre-registration commit. `log_attempt` records the state hash. The host-overlap count is made by the run (section 5).
 5. Unseal fold 2 and run it once. Report in a Part B of this file whatever the result.
+
+**How step 5 is run (2026-12-22, written before fold 2 was read).** `scripts/p4_gate_v2_fold2.py` runs the `golge` commands unchanged, with one worker (one fit at a time) and a wait for 3 GiB of free memory; `src` and `configs` stay as in `77da38f`. Section 8 lists the bases as a step but no rule for them, so fold 2 takes fold 1's rule (ADR 0001, amendment of 2026-12-01), applied after the fetch and before any search:
+- if at least half of fold 2's QLP star-sectors lie on a CCD-sector with a basis, no basis is built for fold 2;
+- otherwise bases are built for the never-drawn CCD-sectors with at least 3 fold 2 stars, and the list is frozen first (`policy_fold2.json`);
+- a CCD-sector left undecided on an earlier build list (9 exist today) is decided in either case if a fold 2 star needs it, because the search waits for it;
+- every other QLP star-sector is searched uncotrended, with the uncotrended thresholds.
+
+Stars that fold 2 shares with an earlier fold keep the light curves fetched then. Their objects are not scored (section 5), but the injected duos of section 4 use every fold 2 star, as on fold 1.
