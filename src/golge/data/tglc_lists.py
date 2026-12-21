@@ -164,3 +164,40 @@ def check_sorted(
             )
             raise UnsortedListError(msg)
         previous = first
+
+
+def needed_pairs(
+    tics: list[int], sectors: list[list[int]], first: int, last: int
+) -> set[tuple[int, int]]:
+    """Return the (TIC, sector) pairs a target-list check must hold for these stars.
+
+    Only sectors ``first`` to ``last`` have official target lists.
+    """
+    return {
+        (int(t), int(s))
+        for t, observed in zip(tics, sectors, strict=True)
+        for s in observed
+        if first <= int(s) <= last
+    }
+
+
+def lists_cover(checked: set[tuple[int, int]], needed: set[tuple[int, int]]) -> bool:
+    """Return whether a stored target-list check covers every needed (TIC, sector) pair.
+
+    A fold's fetch must not reuse another fold's lookup (gate fold 1
+    post-mortem, b3): a check that misses any pair is rebuilt.
+    """
+    return needed <= checked
+
+
+def stored_urls(stored: object, tics: set[int]) -> dict[int, list[tuple[str, str]]] | None:
+    """Return a stored TGLC script lookup when it was made for exactly these stars, else None.
+
+    The lookup is ``{"stars": [...], "urls": {tic: [[product, url], ...]}}``;
+    the older form (the URL map alone, with no star list) is never reused.
+    """
+    if not isinstance(stored, dict) or "stars" not in stored or "urls" not in stored:
+        return None
+    if {int(t) for t in stored["stars"]} != tics:
+        return None
+    return {int(t): [(str(p), str(u)) for p, u in v] for t, v in stored["urls"].items()}

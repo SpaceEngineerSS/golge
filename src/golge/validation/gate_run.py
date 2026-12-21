@@ -21,7 +21,7 @@ import pandas as pd
 
 from golge.config import load_config
 from golge.search.stitch import StarLightCurve
-from golge.validation import evaluate, gate
+from golge.validation import evaluate, gate, gate_v2
 
 HOURS_PER_DAY = 24.0
 
@@ -45,6 +45,202 @@ def qlp_category(
     return "QLP uncotrended" if len(left) == len(qlp) else "QLP mixed"
 
 
+def epoch_detectable(
+    obj: Mapping[str, Any],
+    lc: StarLightCurve,
+    covered: tuple[Sequence[float], Sequence[tuple[float, float]]],
+    uncotrended: set[int],
+    cfgs: tuple[Mapping[str, Any], Mapping[str, Any]],
+) -> list[bool]:
+    """Return, per covered epoch, whether its own expected SNR clears its own threshold.
+
+    ``covered``: the epochs and their (noise, cadence) from ``point_sigma``.
+    Each epoch takes the threshold of its sector's product, with the number
+    of covered epochs, uncotrended when its sector was left uncotrended
+    (``promotion_threshold``); ``cfgs`` is (search, [expected_snr]).
+    """
+    search_cfg, expected_cfg = cfgs
+    epochs, sigmas = covered
+    by_sector = lc.product_by_sector()
+    depth = float(obj["depth"])
+    duration = float(obj["duration_hours"]) / HOURS_PER_DAY
+    out = []
+    for sector, (sigma, cadence) in zip(epoch_sectors(lc, epochs), sigmas, strict=True):
+        if not (np.isfinite(sigma) and sigma > 0 and np.isfinite(depth) and np.isfinite(duration)):
+            out.append(False)
+            continue
+        snr = evaluate.expected_snr(
+            depth, duration, sigma, cadence, float(expected_cfg["snr_calibration"])
+        )
+        threshold = evaluate.promotion_threshold(
+            by_sector[sector],
+            len(epochs),
+            search_cfg,
+            expected_cfg,
+            uncotrended=sector in uncotrended,
+        )
+        out.append(threshold is not None and snr >= threshold)
+    return out
+
+
+def duo_rows(group: pd.DataFrame, cfg: Mapping[str, Any]) -> pd.DataFrame:
+    """Return the objects that count in the duo containment test (``[gate] duo_denominator``).
+
+    "flagged": every duo test case of the frozen fold; "recoverable": those
+    with ``duo_recoverable`` (``object_row``).
+
+    Raises
+    ------
+    ValueError
+        An unknown denominator, or "recoverable" on a table without the column.
+    """
+    duo = group[group["duo_case"].astype(bool)]
+    rule = str(cfg["duo_denominator"])
+    if rule == "flagged":
+        return duo
+    if rule != "recoverable":
+        msg = f"unknown [gate] duo_denominator {rule!r}"
+        raise ValueError(msg)
+    if "duo_recoverable" not in group.columns:
+        msg = "the object table has no duo_recoverable column (written before 2026-12-02)"
+        raise ValueError(msg)
+    return duo[duo["duo_recoverable"].astype(bool)]
+
+
+def match_object(
+    obj: Mapping[str, Any], epochs: Sequence[float], tces: pd.DataFrame, cfg: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """Return the promoted TCE that recovers an object, if any (``cfg``: ``[gate]``).
+
+    With ``duo_match_prefers_pair``, a duo test case takes a promoted duo TCE
+    whose two events fall on its two covered epochs (``match_duo``) before
+    the nearest event of any kind (``match``).
+    """
+    duration = float(obj["duration_hours"]) / HOURS_PER_DAY
+    fraction = float(cfg["match_duration_fraction"])
+    if obj.get("duo_case") and bool(cfg["duo_match_prefers_pair"]):
+        pair = evaluate.match_duo(epochs, tces, duration, fraction)
+        if pair is not None:
+            return pair
+    return evaluate.match(epochs, tces, duration, fraction, periodic_rule(obj, cfg))
+
+
+def matched_ratio(
+    obj: Mapping[str, Any], matched: Mapping[str, Any] | None, cfg: Mapping[str, Any]
+) -> str | None:
+    """Return a matched periodic TCE's period over the archive period as "n/d", else None.
+
+    Any ratio other than "1/1" records the match as a period alias.
+    """
+    rule = periodic_rule(obj, cfg)
+    if matched is None or rule is None or str(matched["kind"]) != "periodic":
+        return None
+    ratio = evaluate.period_ratio(float(matched["period_days"]), rule)
+    return None if ratio is None else f"{ratio[0]}/{ratio[1]}"
+
+
+def periodic_rule(obj: Mapping[str, Any], cfg: Mapping[str, Any]) -> evaluate.PeriodRule | None:
+    """Return the period rule for matching periodic TCEs, or None when it is switched off."""
+    if not bool(cfg["periodic_match_by_period"]):
+        return None
+    return evaluate.PeriodRule(
+        archive_period_days=float(obj["period_days"]),
+        ratios=tuple((int(n), int(d)) for n, d in cfg["periodic_period_ratios"]),
+        rel_tolerance=float(cfg["periodic_period_rel_tolerance"]),
+    )
+
+
+def object_label(obj: Mapping[str, Any]) -> str:
+    """Return an object's name for reports: its archive name, else ``TOI-<n>``, else its TIC.
+
+    The TOI components (b and c) carry no archive name, only a TOI number.
+    """
+    name = obj.get("name")
+    if name is not None and str(name) not in {"", "None", "nan"}:
+        return str(name)
+    toi = obj.get("toi")
+    if toi is not None and np.isfinite(float(toi)):
+        return f"TOI-{float(toi):.2f}"
+    return f"TIC {int(obj['tic_id'])}"
+
+
+def v2_columns(  # noqa: PLR0913, PLR0917 - one object and what its routes read
+    obj: Mapping[str, Any],
+    lc: StarLightCurve,
+    tces: pd.DataFrame,
+    covered: tuple[Sequence[float], Sequence[tuple[float, float]], Sequence[int]],
+    uncotrended: set[int],
+    cfgs: tuple[Mapping[str, Any], Mapping[str, Any]],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Return an object's gate v2 columns and the TCE matched at its detectable epochs.
+
+    ``covered``: the covered epochs, their (noise, cadence) and seasons.
+    The route at the calibrated factor decides the denominator; the routes
+    at ``information_factors`` are reported only. A duo case counts in the
+    duo test only through the duo route (proposal section 4).
+    """
+    search_cfg, cfg = cfgs
+    expected_cfg, gate_cfg = cfg["expected_snr"], cfg["gate"]
+    epochs, sigmas, seasons = covered
+    by_sector = lc.product_by_sector()
+    cotrend_products = {str(p) for p in load_config("cotrend")["apply"]["products"]}
+    depth = float(obj["depth"])
+    duration = float(obj["duration_hours"]) / HOURS_PER_DAY
+    rows = []
+    for t, sector, (sigma, cadence), season in zip(
+        epochs, epoch_sectors(lc, epochs), sigmas, seasons, strict=True
+    ):
+        ok = np.isfinite(sigma) and sigma > 0 and np.isfinite(depth) and np.isfinite(duration)
+        snr = evaluate.expected_snr(depth, duration, sigma, cadence, 1.0) if ok else float("nan")
+        product = by_sector[sector]
+        rows.append(
+            gate_v2.EpochSNR(
+                float(t),
+                int(sector),
+                product,
+                int(season),
+                snr,
+                int(sector) in uncotrended and product in cotrend_products,
+            )
+        )
+    factor = gate_v2.calibration(expected_cfg)
+    found = gate_v2.routes(rows, factor, search_cfg, expected_cfg)
+    matched = (
+        match_object(obj, found["detectable_epochs"], tces, gate_cfg)
+        if found["detectable"]
+        else None
+    )
+    counted = bool(obj.get("duo_case")) and bool(found["duo_route"])
+    pair = match_object(obj, epochs, tces, gate_cfg) if counted else None
+    out = {
+        "v2_calibration": factor,
+        "v2_route": found["route"],
+        "v2_expected_detectable": found["detectable"],
+        "v2_detectable_epochs": found["detectable_epochs"],
+        "v2_epoch_snr": [factor * e.snr for e in rows],
+        "v2_duo_snr": found["duo_snr"],
+        "v2_duo_threshold": found["duo_threshold"],
+        "v2_covered_bin": gate_v2.covered_bin(len(epochs)),
+        "v2_recovered": matched is not None,
+        "v2_matched_tce": None if matched is None else str(matched.get("tce_id")),
+        "v2_matched_kind": None if matched is None else str(matched["kind"]),
+        "v2_matched_period_ratio": matched_ratio(obj, matched, gate_cfg),
+        "v2_duo_counted": counted,
+        "v2_duo_contained": bool(
+            counted
+            and pair is not None
+            and str(pair["kind"]) == "duo"
+            and evaluate.alias_contains(
+                pair, float(obj["period_days"]), float(gate_cfg["alias_period_rel_tolerance"])
+            )
+        ),
+    }
+    for info in expected_cfg.get("calibration", {}).get("information_factors", []):
+        other = gate_v2.routes(rows, float(info), search_cfg, expected_cfg)
+        out[f"v2_expected_detectable_at_{float(info):g}"] = other["detectable"]
+    return out, matched
+
+
 def object_row(
     obj: Mapping[str, Any],
     lc: StarLightCurve,
@@ -52,7 +248,12 @@ def object_row(
     summary: Mapping[str, Any],
     cfgs: tuple[Mapping[str, Any], Mapping[str, Any]],
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """Return one object's gate row (no fit) and its matched TCE row, if any."""
+    """Return one object's gate row (no fit) and its matched TCE row, if any.
+
+    The row holds the stage-1 columns and the version 2 columns
+    (:func:`v2_columns`); the matched TCE returned, which the fits use, is
+    the version's of ``[gate] version``.
+    """
     search_cfg, cfg = cfgs
     expected_cfg, gate_cfg = cfg["expected_snr"], cfg["gate"]
     duration = float(obj["duration_hours"]) / HOURS_PER_DAY
@@ -76,7 +277,13 @@ def object_row(
     if finite and np.isfinite(float(obj["depth"])) and np.isfinite(duration):
         sigma = float(np.median([s for s, _ in finite]))
         cadence = float(np.median([c for _, c in finite]))
-        snr = evaluate.expected_snr(float(obj["depth"]), duration, sigma, cadence)
+        snr = evaluate.expected_snr(
+            float(obj["depth"]),
+            duration,
+            sigma,
+            cadence,
+            float(expected_cfg["snr_calibration"]),
+        )
     threshold = (
         evaluate.promotion_threshold(
             product,
@@ -89,7 +296,14 @@ def object_row(
         else None
     )
     detectable = bool(epochs) and threshold is not None and np.isfinite(snr) and snr >= threshold
-    matched = evaluate.match(epochs, tces, duration, float(gate_cfg["match_duration_fraction"]))
+    each = epoch_detectable(
+        obj, lc, (epochs, sigmas), {int(s) for s in uncotrended}, (search_cfg, expected_cfg)
+    )
+    seasons = evaluate.epoch_seasons(lc, epochs, float(cfg["duo_cases"]["season_gap_days"]))
+    recoverable = bool(
+        obj.get("duo_case") and len(epochs) == 2 and len(set(seasons)) == 2 and all(each)  # noqa: PLR2004 - a duo has two epochs
+    )
+    matched = match_object(obj, epochs, tces, gate_cfg)
     contained = bool(
         obj.get("duo_case")
         and matched is not None
@@ -100,7 +314,7 @@ def object_row(
     )
     row = {
         "tic_id": int(obj["tic_id"]),
-        "name": str(obj["name"]),
+        "name": object_label(obj),
         "component": str(obj["component"]),
         "duo_case": bool(obj.get("duo_case")),
         "n_covered": len(epochs),
@@ -108,13 +322,29 @@ def object_row(
         "product": product,
         "qlp_category": category,
         "expected_snr": snr,
+        "snr_calibration": float(expected_cfg["snr_calibration"]),
         "threshold": threshold,
         "expected_detectable": detectable,
+        "epoch_seasons": seasons,
+        "epoch_detectable": each,
+        "duo_recoverable": recoverable,
         "recovered": matched is not None,
         "matched_tce": None if matched is None else str(matched.get("tce_id")),
         "matched_kind": None if matched is None else str(matched["kind"]),
+        "matched_period_ratio": matched_ratio(obj, matched, gate_cfg),
         "duo_contained": contained,
     }
+    extra, matched_v2 = v2_columns(
+        obj,
+        lc,
+        tces,
+        (epochs, sigmas, seasons),
+        {int(s) for s in uncotrended},
+        (search_cfg, cfg),
+    )
+    row.update(extra)
+    if int(gate_cfg.get("version", 1)) >= 2:  # noqa: PLR2004 - gate version 2
+        return row, matched_v2
     return row, matched
 
 
@@ -247,6 +477,11 @@ def fit_job(job: Mapping[str, Any]) -> dict[str, Any]:
                 "n_samples": result.n_samples,
                 "n_points": int(data[0].size),
                 "noise": noise_rows,
+                **(
+                    {"period_status": gate_v2.PERIOD_NOT_VALIDATED}
+                    if result.kind == "periodic"
+                    else {}
+                ),
             }
         )
     Path(job["fit_path"]).parent.mkdir(parents=True, exist_ok=True)
@@ -295,7 +530,7 @@ def _statistics(
     detectable = group[group["expected_detectable"].astype(bool)]
     fitted = [z_by_object[int(i)] for i in group.index if int(i) in z_by_object]
     z = {p: pd.Series([f[p] for f in fitted if p in f], dtype=float) for p in cfg["parameters"]}
-    duo = group[group["duo_case"].astype(bool)]
+    duo = duo_rows(group, cfg)
     return {
         "n_objects": len(group),
         "n_fitted": len(fitted),
@@ -349,3 +584,103 @@ def joint_verdict(primary: str, clean: str) -> str:
     the verdict is "inconclusive" (operator rule of 2026-12-02, ADR 0001).
     """
     return primary if primary == clean else "inconclusive"
+
+
+def v2_result(  # noqa: PLR0913, PLR0917 - the sealed outputs and the rules that score them
+    table: pd.DataFrame,
+    z_by_object: Mapping[int, Mapping[str, float]],
+    fit_status: Sequence[tuple[int, str]],
+    shared: Sequence[bool],
+    injected: Mapping[str, Any] | None,
+    cfg: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return the gate version 2 statistics and verdict of one fold (proposal sections 2 to 7).
+
+    ``table``: the sealed object table (v2 columns); ``z_by_object`` and
+    ``fit_status``: the fits by row position; ``shared``: per object, whether
+    its host star also hosts an object of an earlier fold; ``injected``: the
+    injected-duo result of section 4 (``{"contained": [...]}``), needed only
+    when fewer than ``duo_min_cases`` real duo cases count. With
+    ``host_overlap = "exclude"`` the shared-host objects leave the scoring
+    and are reported. Coverage and bias score single and duo fits only; the
+    convergence count is over those fits. Everything else is reported, not
+    scored.
+
+    Raises
+    ------
+    ValueError
+        Too few real duo cases and no injected-duo result.
+    """
+    table = table.reset_index(drop=True)
+    exclude = str(cfg.get("host_overlap", "joint")) == "exclude"
+    keep = np.array([not s for s in shared], dtype=bool) if exclude else np.ones(len(table), bool)
+    kept = table[keep]
+    positions = {int(i) for i in kept.index}
+    kinds = {int(str(i)): str(k) for i, k in table["v2_matched_kind"].items()}
+    scored = {i for i, _ in fit_status if i in positions and gate_v2.scored_fit(kinds.get(i, ""))}
+    not_applicable = [str(p) for p in cfg.get("not_applicable", [])]
+    z = {
+        p: pd.Series(
+            [z_by_object[i][p] for i in sorted(scored) if i in z_by_object and p in z_by_object[i]],
+            dtype=float,
+        )
+        for p in cfg["parameters"]
+        if p not in not_applicable
+    }
+    detectable = kept[kept["v2_expected_detectable"].astype(bool)]
+    real = list(kept.loc[kept["v2_duo_counted"].astype(bool), "v2_duo_contained"].astype(bool))
+    source = "real duo cases"
+    contained = real
+    if len(real) < int(cfg["duo_min_cases"]):
+        if injected is None:
+            msg = (
+                f"{len(real)} real duo cases count, fewer than duo_min_cases "
+                f"{int(cfg['duo_min_cases'])}: run gate-duo-injection for this fold first"
+            )
+            raise ValueError(msg)
+        contained = [bool(c) for c in injected["contained"]]
+        source = "injected duos into the fold's own stars (section 4 fallback)"
+    result = gate.evaluate(list(detectable["v2_recovered"].astype(bool)), z, contained, cfg)
+    for p in not_applicable:
+        result["coverage"][p] = {
+            "status": "not applicable",
+            "reason": "no scored fit kind (single, duo) has this parameter",
+            "tested_by": "duo_containment (section 4)" if p == "period_days" else None,
+        }
+    result["gate_version"] = 2
+    result["duo_test_source"] = source
+    result["real_duo_cases_reported"] = gate.duo_containment(real, cfg)
+    result["convergence"] = gate.convergence(
+        [(kinds.get(i, ""), s) for i, s in fit_status if i in scored], cfg
+    )
+    result["verdict"] = gate.verdict(result)
+    result["passed"] = result["verdict"] == "passed"
+    unscored = sorted(i for i, _ in fit_status if i in positions and i not in scored)
+    result["reported_not_scored"] = {
+        "periodic_fits": [
+            {
+                "object": str(table.loc[i, "name"]),
+                **dict(z_by_object.get(i, {})),
+                "period_status": gate_v2.PERIOD_NOT_VALIDATED,
+            }
+            for i in unscored
+        ],
+        "routes": {str(k): int(v) for k, v in kept["v2_route"].value_counts().items()},
+        "detection_by_covered_epochs": {
+            str(b): gate.detection(list(g["v2_recovered"].astype(bool)), cfg)
+            for b, g in detectable.groupby("v2_covered_bin", sort=True)
+        },
+        "detection_at_information_factors": {
+            column.removeprefix("v2_expected_detectable_at_"): gate.detection(
+                list(kept.loc[kept[column].astype(bool), "v2_recovered"].astype(bool)), cfg
+            )
+            for column in kept.columns
+            if column.startswith("v2_expected_detectable_at_")
+        },
+        "host_overlap": {
+            "rule": "exclude" if exclude else "joint",
+            "objects_on_shared_hosts": int(sum(bool(x) for x in shared)),
+            "excluded_objects": [str(n) for n in table.loc[~keep, "name"]],
+        },
+    }
+    return result

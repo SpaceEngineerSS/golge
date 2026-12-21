@@ -55,10 +55,9 @@ frozen_utc = "2026-11-15T10:20:04+00:00"
 # Seasons as the search groups sectors (configs/search.toml [stitch]
 # season_gap_days).
 season_gap_days = 60.0
-# Below min_cases the duo test is reported as a limitation (operator,
-# 2026-11-15): with fewer, the containment fraction's binomial interval is
-# wider than the difference between a working and a failing alias pruning.
-min_cases = 10
+# The minimum number of cases below which the duo test is a limitation is
+# [gate] duo_min_cases (moved there 2026-12-02 from min_cases here, where no
+# code read it; the value and its rationale are unchanged).
 
 [expected_snr]
 # Only objects whose expected SNR clears the product's single-event threshold
@@ -86,6 +85,36 @@ epoch_min_coverage = 0.7
 # transit: the biweight window cap (configs/detrend.toml [window] cap_days),
 # the scale over which the search's detrended noise is set.
 noise_window_days = 3.4
+# Calibration of the expected SNR (proposal a4 of the fold 1 post-mortem,
+# docs/reports/p3-gate-fold1-postmortem.md, section 2): the expected SNR is
+# multiplied by this factor before it is compared with the threshold. 1.0 is
+# the pre-registered rule (no calibration). On fold 1 the search found 0.69
+# of the expected SNR in the median over 581 epochs, but that number is
+# in-sample (measured on the fold it would correct) and must not be adopted.
+# A value other than 1.0 has to be measured on the injections (synthetic,
+# independent of the gate folds: found over expected SNR of injected events)
+# and is the operator's decision, made before the fold it is applied to is
+# evaluated.
+snr_calibration = 1.0
+
+[expected_snr.calibration]
+# Gate version 2 (docs/reports/p4-gate-v2-proposal.md, section 3; approved
+# 2026-12-20, before fold 2 is unsealed): the expected SNR is
+# depth_factor x depth / (noise_factor x sigma) x sqrt(duration_fraction x
+# T14 / cadence), i.e. snr_calibration above replaced by
+# depth_factor x sqrt(duration_fraction) / noise_factor = 0.75. Both terms
+# were measured on fold 1 (development data) and appear in the injections
+# too (paper/injection_depth.json): the noise the search meets is 1.20 times
+# the white noise, and its best trial duration is 0.81 of T14. The depth
+# term (0.82 on fold 1) is left out (1.0), which keeps the test strict.
+# Read by golge.validation.gate_v2.calibration; snr_calibration stays for the
+# stage-1 columns of the object table.
+noise_factor = 1.20
+duration_fraction = 0.81
+depth_factor = 1.0
+# Reported, never deciding: detection with no calibration and with the full
+# empirical ratio of fold 1.
+information_factors = [1.0, 0.69]
 
 [bases]
 # Cotrending bases for the gate and injection stars: option (b) (operator
@@ -275,12 +304,60 @@ family_alpha = 0.05
 # window (z_conf = 3); 0.9 allows for a few cases with underestimated
 # literature or event timing errors.
 min_duo_containment = 0.9
+# Duo denominator (proposal a1 of the fold 1 post-mortem,
+# docs/reports/p3-gate-fold1-postmortem.md, section 1). "flagged" is the
+# pre-registered rule: every duo test case of the frozen fold, flagged from
+# the published ephemeris and the sector list, counts. On fold 1, 19 of its
+# 22 cases could not be recovered (no or one covered epoch, or an expected
+# SNR below the threshold). "recoverable": a flagged case counts only when
+# our light curve covers exactly two of its epochs, in different seasons
+# ([duo_cases] season_gap_days), and each epoch's own expected SNR clears its
+# product's promotion threshold (golge.validation.gate_run.object_row).
+# The choice is the operator's.
+duo_denominator = "recoverable"
+# Below duo_min_cases counted cases the duo test is reported as a limitation,
+# not as passed or failed, and does not enter the verdict (operator,
+# 2026-11-15, as [duo_cases] min_cases): with fewer, the containment
+# fraction's binomial interval is wider than the difference between a working
+# and a failing alias pruning (10 of 10 contained gives a 95 % lower bound of
+# 0.69). The rule was in this file but not in the code until 2026-12-02;
+# 0 restores the behaviour of the code before then.
+duo_min_cases = 10
 parameters = ["period_days", "t0_btjd", "radius_ratio", "duration_days"]
 # Fixed 2026-11-16, before any gate search. A promoted TCE recovers an object
 # when one of its events lies within match_duration_fraction of the object's
 # (published) duration from a covered predicted transit: the injection
 # recovery rule ([injection] match_duration_fraction).
 match_duration_fraction = 0.5
+# Duo matching (proposal a2 of the fold 1 post-mortem, section 1, TOI-4600 c).
+# false is the pre-registered rule: the promoted TCE with the event nearest a
+# covered epoch, of any kind, so a single TCE of one event of a promoted duo
+# can be taken instead of the duo and the case scored as not contained.
+# true: a duo test case first takes a promoted duo TCE whose two events lie,
+# within match_duration_fraction, on its two covered epochs
+# (golge.validation.evaluate.match_duo); the nearest-event rule applies only
+# when there is none. The choice is the operator's.
+duo_match_prefers_pair = true
+# Periodic matching (proposal a3 of the fold 1 post-mortem, section 3,
+# TOI-2095 c, which matched the star's other object at 17.66 d against
+# 28.17 d). false is the pre-registered rule: a periodic TCE matches when any
+# of its epochs over +-200 cycles falls within match_duration_fraction of a
+# covered epoch, with no test on its period. true: its period over the
+# archive period must be one of periodic_period_ratios (numerator,
+# denominator), within periodic_period_rel_tolerance, and its epochs must
+# fall on at least two covered epochs (on the one, when only one is
+# covered). A ratio other than 1/1 is recorded as an alias
+# (matched_period_ratio), as TOI-4504 c's 3/2 (fold 1, 1.497). The choice
+# is the operator's.
+periodic_match_by_period = true
+# Small-integer ratios a periodic search returns for a true period: half and
+# double, a third and three times, and 3/2 and 2/3 (as in TTV systems,
+# post-mortem c4). Any two listed ratios differ by at least a third of the
+# smaller, so with the tolerance below a TCE matches at most one.
+periodic_period_ratios = [[1, 1], [1, 2], [2, 1], [1, 3], [3, 1], [2, 3], [3, 2]]
+# The benchmark's relative period tolerance, as alias_period_rel_tolerance
+# below. TOI-2095 c's ratio 0.627 is 6 % from 2/3 and does not match.
+periodic_period_rel_tolerance = 0.01
 # A duo test case is contained when a surviving alias of its matched duo TCE
 # lies within this relative distance of the literature period: the
 # benchmark's period tolerance (configs/search.toml [benchmark]); adjacent
@@ -294,6 +371,31 @@ alias_period_rel_tolerance = 0.01
 # than this fraction of the fit jobs do not converge, the verdict is
 # "inconclusive" (operator rule of 2026-11-23, set before any result was read).
 max_not_converged_fraction = 0.2
+# Gate version 2 (p4-gate-v2-proposal.md, approved 2026-12-20). 2: the
+# detection denominator is the single and duo routes at the calibrated SNR
+# (section 2), a duo case counts only through the duo route (section 4),
+# the coverage and bias tests score single and duo fits only (section 6),
+# and objects whose host star also hosts an object of an earlier fold are
+# left out of the scoring and reported (host_overlap = "exclude", section 5).
+# 1 keeps the stage-1 rules (and host_overlap = "joint", the operator rule
+# of 2026-12-02).
+version = 2
+host_overlap = "exclude"
+# Section 4's fallback when fewer than duo_min_cases real duo cases count:
+# this many duos injected into each of the fold's own stars (drawn on the
+# data as [injection] duo_draw = "data": exactly two covered epochs in two
+# seasons, radius ratios of the injection grid), each searched alone;
+# scored by containment of the injected period among the surviving aliases
+# of the recovered duos, at min_duo_containment.
+injected_duos_per_star = 2
+injected_duo_seed = 20261221
+# Amendment of 2026-12-21 (author), made after the fold-1 check on
+# development data and before fold 2 was read: with single and duo fits
+# scored only, no scored fit has a period parameter, so these parameters'
+# coverage and bias tests are "not applicable" in version 2. The duo's period
+# is tested by the section 4 alias containment instead. The per-test level
+# stays as computed for all of `parameters` (no level is relaxed).
+not_applicable = ["period_days"]
 
 [limb_darkening]
 # Per-star quadratic limb darkening for injections and fits alike (operator,

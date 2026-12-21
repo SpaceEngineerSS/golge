@@ -14,6 +14,7 @@ Per gate object, from its published ephemeris and our light curve:
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -47,6 +48,24 @@ def covered_epochs(
         if inside.sum() >= min_fraction * duration_days / cadence:
             out.append(mid)
     return out
+
+
+def epoch_seasons(lc: StarLightCurve, epochs: Sequence[float], season_gap_days: float) -> list[int]:
+    """Return the season of each epoch's sector in our light curve.
+
+    Seasons group sectors whose first cadences are within ``season_gap_days``
+    of the previous sector's, as the gate pool groups sector windows
+    (``golge.validation.pool.windows``).
+    """
+    starts = sorted((float(lc.time[lc.sector == s].min()), int(s)) for s in np.unique(lc.sector))
+    season_of: dict[int, int] = {}
+    season, last = -1, None
+    for start, sector in starts:
+        if last is None or start - last > season_gap_days:
+            season += 1
+        season_of[sector] = season
+        last = start
+    return [season_of[int(lc.sector[int(np.argmin(np.abs(lc.time - e)))])] for e in epochs]
 
 
 def point_sigma(lc: StarLightCurve, near: float, window_days: float) -> tuple[float, float]:
@@ -92,20 +111,55 @@ def promotion_threshold(
     return float(search_cfg["duo"]["snr_threshold"][product])
 
 
-def expected_snr(depth: float, duration_days: float, sigma: float, cadence_s: float) -> float:
-    """Return depth / sigma x sqrt(points in transit)."""
+def expected_snr(
+    depth: float, duration_days: float, sigma: float, cadence_s: float, calibration: float
+) -> float:
+    """Return calibration x depth / sigma x sqrt(points in transit).
+
+    ``calibration`` is ``[expected_snr] snr_calibration`` (1.0: none), the
+    ratio of the SNR the search finds to this estimate.
+    """
     n_points = duration_days * SECONDS_PER_DAY / cadence_s
-    return float(depth / sigma * np.sqrt(max(n_points, 0.0)))
+    return float(calibration * depth / sigma * np.sqrt(max(n_points, 0.0)))
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodRule:
+    """How a periodic TCE's period must relate to the archive period to match (``[gate]``)."""
+
+    archive_period_days: float
+    ratios: tuple[tuple[int, int], ...]
+    rel_tolerance: float
+
+
+def period_ratio(tce_period_days: float, rule: PeriodRule) -> tuple[int, int] | None:
+    """Return the first allowed ratio (TCE period / archive period) matched, or None."""
+    for num, den in rule.ratios:
+        target = rule.archive_period_days * num / den
+        if abs(tce_period_days - target) <= rule.rel_tolerance * target:
+            return num, den
+    return None
 
 
 def match(
-    epochs: Sequence[float], tces: pd.DataFrame, duration_days: float, fraction: float
+    epochs: Sequence[float],
+    tces: pd.DataFrame,
+    duration_days: float,
+    fraction: float,
+    periodic: PeriodRule | None = None,
 ) -> dict[str, Any] | None:
-    """Return the promoted TCE with an event closest to a covered epoch, within the tolerance."""
+    """Return the promoted TCE with an event closest to a covered epoch, within the tolerance.
+
+    ``periodic``: a periodic TCE matches only if its period is an allowed
+    ratio of the archive period (``period_ratio``) and its events fall on at
+    least two covered epochs, or on the one there is. None keeps the rule
+    fixed before the gate search: any of its events near any covered epoch.
+    """
     if tces.empty or not epochs:
         return None
     promoted = tces[tces["promotion"].astype(str).str.contains("promoted")]
-    best, gap = None, fraction * duration_days
+    tolerance = fraction * duration_days
+    best, gap = None, tolerance
     for row in promoted.to_dict("records"):
         events = [float(row["t0_btjd"])]
         second = row.get("t0_2_btjd")
@@ -114,10 +168,41 @@ def match(
         if str(row["kind"]) == "periodic":
             period = float(row["period_days"])
             events = [float(row["t0_btjd"]) + n * period for n in range(-200, 201)]
+            if periodic is not None:
+                if period_ratio(period, periodic) is None:
+                    continue
+                hits = sum(min(abs(t - e) for t in events) < tolerance for e in epochs)
+                if hits < min(2, len(epochs)):  # two epochs fix the ephemeris
+                    continue
         for t in events:
             near = min(abs(t - e) for e in epochs)
             if near < gap:
                 best, gap = {str(k): v for k, v in row.items()}, near
+    return best
+
+
+def match_duo(
+    epochs: Sequence[float], tces: pd.DataFrame, duration_days: float, fraction: float
+) -> dict[str, Any] | None:
+    """Return the promoted duo TCE whose two events fall on the two covered epochs, if any.
+
+    Each event must lie within ``fraction`` of the duration of a different
+    epoch (the same tolerance as ``match``); among several such TCEs, the one
+    whose larger offset is smallest. None unless exactly two epochs are given.
+    """
+    if tces.empty or len(epochs) != 2:  # noqa: PLR2004 - a duo has two epochs
+        return None
+    first, last = sorted(float(e) for e in epochs)
+    promoted = tces[tces["promotion"].astype(str).str.contains("promoted")]
+    best, gap = None, fraction * duration_days
+    for row in promoted.to_dict("records"):
+        second = row.get("t0_2_btjd")
+        if str(row["kind"]) != "duo" or second is None or not np.isfinite(float(second)):
+            continue
+        early, late = sorted((float(row["t0_btjd"]), float(second)))
+        offset = max(abs(early - first), abs(late - last))
+        if offset < gap:
+            best, gap = {str(k): v for k, v in row.items()}, offset
     return best
 
 

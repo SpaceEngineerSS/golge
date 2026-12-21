@@ -55,6 +55,9 @@ from golge.data.tglc_lists import (
     contains,
     content_length,
     http_range_reader,
+    lists_cover,
+    needed_pairs,
+    stored_urls,
     target_list_url,
 )
 from golge.log import configure
@@ -2295,6 +2298,56 @@ def _injection_root() -> Path:
     return campaign_dir("injection")
 
 
+def _tglc_lookup(root: Path, chosen: pd.DataFrame) -> dict[int, list[tuple[str, str]]]:
+    """Return the TGLC script addresses of the chosen stars, from a lookup made for them.
+
+    The target-list check and the script lookup are reused only when they
+    cover exactly these stars (gate fold 1 post-mortem, b3: fold 1 reused
+    fold 0's files); otherwise they are made again.
+    """
+    lists_path = root / "tglc_target_lists.parquet"
+    # A stored lookup is reused only when it was made for these stars (gate
+    # fold 1 post-mortem, b3: fold 1 reused fold 0's files).
+    first, last = load_config("endpoints")["tglc"]["target_list_sectors"]
+    listable = chosen[chosen["gaia_dr3_id"].notna()]
+    needed = needed_pairs(
+        [int(t) for t in listable["tic_id"]],
+        [[int(s) for s in v] for v in listable["observed_sectors"]],
+        int(first),
+        int(last),
+    )
+
+    def checked() -> set[tuple[int, int]]:
+        if not lists_path.is_file():
+            return set()
+        lists = pd.read_parquet(lists_path, columns=["tic_id", "sector"])
+        return set(zip(lists["tic_id"].astype(int), lists["sector"].astype(int), strict=True))
+
+    if not lists_cover(checked(), needed):
+        _tglc_lists_at(root)
+        if not lists_cover(checked(), needed):
+            msg = "the TGLC target-list check does not cover the selected stars"
+            raise typer.BadParameter(msg)
+    # The script lookup reads the large official TGLC download scripts and
+    # takes hours; its result is kept with its star list, so a resumed fetch
+    # of the same stars does not repeat it.
+    urls_path = root / "tglc_bulk_urls.json"
+    tics = {int(t) for t in chosen["tic_id"]}
+    stored = json.loads(urls_path.read_text(encoding="utf-8")) if urls_path.is_file() else None
+    found = stored_urls(stored, tics)
+    if found is not None:
+        extra = found
+    else:
+        extra = tglc_bulk_urls(chosen, pd.read_parquet(lists_path))
+        partial = urls_path.with_name(urls_path.name + ".partial")
+        partial.write_text(
+            json.dumps({"stars": sorted(tics), "urls": {str(t): v for t, v in extra.items()}}),
+            encoding="utf-8",
+        )
+        partial.replace(urls_path)
+    return extra
+
+
 def _validation_fetch(root: Path) -> None:
     """Fetch a validation campaign's stars as the campaign fetch does (P3.2, P3.3).
 
@@ -2321,21 +2374,8 @@ def _validation_fetch(root: Path) -> None:
             # (docs/reports/p1b-gaia-archives.md). The endpoint is recorded.
             typer.echo(f"Gaia ESA archive failed ({type(error).__name__}); using gaia_ari")
             _match_gaia_at(root, "gaia_ari")
-    lists_path = root / "tglc_target_lists.parquet"
-    if not lists_path.is_file():
-        _tglc_lists_at(root)
     chosen = _selected(root)
-    # The script lookup reads the large official TGLC download scripts and
-    # takes hours; its result is kept, so a resumed fetch does not repeat it.
-    urls_path = root / "tglc_bulk_urls.json"
-    if urls_path.is_file():
-        stored = json.loads(urls_path.read_text(encoding="utf-8"))
-        extra = {int(t): [(str(p), str(u)) for p, u in v] for t, v in stored.items()}
-    else:
-        extra = tglc_bulk_urls(chosen, pd.read_parquet(lists_path))
-        partial = urls_path.with_name(urls_path.name + ".partial")
-        partial.write_text(json.dumps({str(t): v for t, v in extra.items()}), encoding="utf-8")
-        partial.replace(urls_path)
+    extra = _tglc_lookup(root, chosen)
     pause = float(load_config("runtime")["campaign"]["mast_min_interval_s"])
     log_path = root / "fetch_log.parquet"
     done = pd.read_parquet(log_path) if log_path.is_file() else pd.DataFrame()
@@ -3199,6 +3239,34 @@ def _joint_gate_verdict(
     result["passed"] = result["verdict"] == "passed"
 
 
+def _gate_v2_report(
+    root: Path,
+    fold: int,
+    table: pd.DataFrame,
+    fits: tuple[dict[int, dict[str, float]], list[tuple[int, str]]],
+    shared: list[bool],
+) -> dict[str, Any]:
+    """Return the gate version 2 result of a fold (golge.validation.gate_run.v2_result).
+
+    Reads the fold's injected-duo result (``gate-duo-injection``) when it
+    exists; refuses (exit 6) when the duo test needs it and it does not.
+    """
+    from golge.validation.gate_run import v2_result  # noqa: PLC0415
+
+    if len(shared) != len(table):
+        msg = f"{len(table)} objects in the sealed table, {len(shared)} in the frozen fold"
+        raise typer.BadParameter(msg)
+    path = root / f"gate_fold{fold}_injected_duos.json"
+    injected = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    try:
+        return v2_result(
+            table, fits[0], fits[1], shared, injected, load_config("validation")["gate"]
+        )
+    except ValueError as error:
+        typer.echo(str(error))
+        raise typer.Exit(code=6) from error
+
+
 @app.command("gate-report")
 @locked(_gate_root)
 def gate_report_command(
@@ -3212,7 +3280,7 @@ def gate_report_command(
     cotrended, QLP uncotrended, QLP mixed; information only).
     """
     from golge.validation import gate, sealed  # noqa: PLC0415
-    from golge.validation.gate_run import split_gate  # noqa: PLC0415
+    from golge.validation.gate_run import duo_rows, split_gate  # noqa: PLC0415
 
     root = _gate_root()
     rows = _frozen_fold(fold)
@@ -3229,13 +3297,6 @@ def gate_report_command(
     z_by, z_by_object = _gate_z(rows, fit_jobs, list(cfg["gate"]["parameters"]))
     n_fitted = len(z_by_object)
     detectable = table[table["expected_detectable"].astype(bool)]
-    result = gate.evaluate(
-        list(detectable["recovered"].astype(bool)),
-        {p: pd.Series(v, dtype=float) for p, v in z_by.items()},
-        list(table[table["duo_case"].astype(bool)]["duo_contained"].astype(bool)),
-        cfg["gate"],
-    )
-    result["split_by_qlp_cotrending_information_only"] = split_gate(table, z_by_object, cfg["gate"])
     fit_status = [
         (
             int(str(j["variant"]).split("-")[1]),
@@ -3243,12 +3304,24 @@ def gate_report_command(
         )
         for j in fit_jobs
     ]
-    result["convergence"] = gate.convergence(
-        [(str(table.iloc[i]["qlp_category"]), status) for i, status in fit_status], cfg["gate"]
-    )
-    _joint_gate_verdict(
-        result, table, [int(t) in earlier for t in rows["tic_id"]], (z_by_object, fit_status)
-    )
+    shared = [int(t) in earlier for t in rows["tic_id"]]
+    if int(cfg["gate"].get("version", 1)) >= 2:  # noqa: PLR2004 - gate version 2
+        result = _gate_v2_report(root, fold, table, (z_by_object, fit_status), shared)
+    else:
+        result = gate.evaluate(
+            list(detectable["recovered"].astype(bool)),
+            {p: pd.Series(v, dtype=float) for p, v in z_by.items()},
+            list(duo_rows(table, cfg["gate"])["duo_contained"].astype(bool)),
+            cfg["gate"],
+        )
+        result["split_by_qlp_cotrending_information_only"] = split_gate(
+            table, z_by_object, cfg["gate"]
+        )
+        result["convergence"] = gate.convergence(
+            [(str(table.iloc[i]["qlp_category"]), status) for i, status in fit_status],
+            cfg["gate"],
+        )
+        _joint_gate_verdict(result, table, shared, (z_by_object, fit_status))
     complete = json.loads(
         (sealed.sealed_dir(root, fold, attempt) / sealed.COMPLETE).read_text(encoding="utf-8")
     )
@@ -3260,6 +3333,8 @@ def gate_report_command(
         "fit_failures": sum(n for s, n in complete["job_status"].items() if s != "done"),
         "no_limb_darkening": int(fit_jobs[0]["no_limb_darkening"]) if fit_jobs else 0,
         "duo_cases": int(table["duo_case"].astype(bool).sum()),
+        "duo_cases_counted": len(duo_rows(table, cfg["gate"])),
+        "duo_denominator": str(cfg["gate"]["duo_denominator"]),
     }
     gate.write_record(root / "gate_record.json", current, fold, attempt, result)
     (root / f"gate_fold{fold}_report.json").write_text(
@@ -3270,6 +3345,139 @@ def gate_report_command(
             {"verdict": result["verdict"], "passed": result["passed"], **result["counts"]},
             indent=2,
         )
+    )
+
+
+def _gate_duo_jobs(root: Path, fold: int) -> list[dict[str, Any]]:
+    """Return the injected-duo jobs of a fold's stars (gate v2, proposal section 4).
+
+    Per fetched and ready star of the fold: ``[gate] injected_duos_per_star``
+    duos drawn on its data as ``draw_duos`` draws them (exactly two covered
+    epochs in two seasons, no other epoch on the data; radius ratios of the
+    injection grid), from the stream ``[injected_duo_seed, tic]``; one job
+    per duo, searched alone with the campaign search, unchanged. Labelled
+    synthetic.
+    """
+    from golge.catalog import claret  # noqa: PLC0415
+    from golge.search.pipeline import stellar_parameters  # noqa: PLC0415
+    from golge.validation.injection import Star, draw_duos, to_payload  # noqa: PLC0415
+    from golge.validation.limb_darkening import (  # noqa: PLC0415
+        ClaretModel,
+        GridModel,
+        LimbDarkeningError,
+        star_parameters,
+    )
+
+    validation, detrend_cfg = load_config("validation"), load_config("detrend")
+    gate_cfg, ld_cfg = validation["gate"], validation["limb_darkening"]
+    inj_cfg = {**validation["injection"], "duo_per_star": int(gate_cfg["injected_duos_per_star"])}
+    wanted = {int(t) for t in _frozen_fold(fold)["tic_id"]}
+    base_jobs = [j for j in _validation_jobs(root)[0] if int(j["tic_id"]) in wanted]
+    model = ClaretModel(
+        GridModel(claret.load(ld_cfg)), GridModel(claret.load_phoenix(ld_cfg)), ld_cfg
+    )
+    cfgs = (load_config("search"), detrend_cfg)
+    target = root / "injected_duos" / f"fold{fold}"
+    jobs = []
+    for job in base_jobs:
+        tic = int(job["tic_id"])
+        try:
+            coefficients = model.coefficients(star_parameters(job["stellar"], ld_cfg))
+        except LimbDarkeningError:
+            continue
+        stellar = stellar_parameters(job["stellar"], detrend_cfg["fallback"])
+        radius_cm = float(stellar["radius_rsun"]) * 6.957e10
+        density = float(stellar["mass_msun"]) * 1.98847e33 / (4.0 / 3.0 * np.pi * radius_cm**3)
+        coverage = _star_coverage(job, cfgs).coverage
+        star = Star(tic, coverage.time, density, (coefficients.u1, coefficients.u2), coverage)
+        rng = np.random.default_rng([int(gate_cfg["injected_duo_seed"]), tic])
+        for i, injection in enumerate(draw_duos(star, inj_cfg, rng)):
+            variant = f"gate-duo-{i:02d}"
+            jobs.append(
+                {
+                    **job,
+                    "variant": variant,
+                    "search_variant": "observed",
+                    "step": "gate-duo-injection",
+                    "injections": [to_payload(injection)],
+                    "synthetic": True,
+                    "config_hash": _validation_digest(root, variant),
+                    "out_dir": str(target / variant),
+                    "log_dir": str(target / "logs"),
+                }
+            )
+    return jobs
+
+
+@app.command("gate-duo-injection")
+@locked(_gate_root)
+def gate_duo_injection_command(
+    *, fold: Annotated[int, typer.Option(help="Frozen fold index.")] = 2
+) -> None:
+    """Search duos injected into a fold's stars and write their containment (gate v2, section 4).
+
+    Resumable. Writes ``gate_fold<F>_injected_duos.json``: per recovered
+    injected duo (a promoted duo TCE on both its epochs), whether the
+    injected period is among the duo's surviving aliases within
+    ``alias_period_rel_tolerance``. Synthetic; ``gate-report`` reads it only
+    when fewer than ``duo_min_cases`` real duo cases count.
+    """
+    from golge.search.pipeline import search_star  # noqa: PLC0415
+    from golge.validation.evaluate import alias_contains, match_duo  # noqa: PLC0415
+    from golge.validation.injection import from_payload  # noqa: PLC0415
+
+    root = _gate_root()
+    record_run(root, f"gate-duo-injection --fold {fold}")
+    jobs = _gate_duo_jobs(root, fold)
+    target = root / "injected_duos" / f"fold{fold}"
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "jobs.json").write_text(json.dumps(jobs, default=str), encoding="utf-8")
+    outcomes = run_jobs(search_star, jobs, target / "manifest.duckdb", _workers())
+    failed = sum(o["status"] != "done" for o in outcomes)
+    gate_cfg = load_config("validation")["gate"]
+    fraction = float(load_config("validation")["injection"]["match_duration_fraction"])
+    rows = []
+    for job in jobs:
+        tic = int(job["tic_id"])
+        path = Path(str(job["out_dir"])) / f"tic{tic}_tces.parquet"
+        injection = from_payload(job["injections"][0])
+        tces = pd.read_parquet(path) if path.is_file() else pd.DataFrame()
+        pair = match_duo(list(injection.data_epochs), tces, injection.duration_days, fraction)
+        rows.append(
+            {
+                "tic_id": tic,
+                "variant": str(job["variant"]),
+                "period_days": float(injection.period_days),
+                "radius_ratio": float(injection.radius_ratio),
+                "searched": path.is_file(),
+                "recovered": pair is not None,
+                "contained": bool(
+                    pair is not None
+                    and alias_contains(
+                        pair,
+                        float(injection.period_days),
+                        float(gate_cfg["alias_period_rel_tolerance"]),
+                    )
+                ),
+            }
+        )
+    recovered = [r for r in rows if r["recovered"]]
+    out = {
+        "label": "exploratory, validation incomplete; synthetic (injected duos)",
+        "fold": fold,
+        "stars": len({r["tic_id"] for r in rows}),
+        "injected": len(rows),
+        "search_failures": failed,
+        "recovered": len(recovered),
+        "contained": [r["contained"] for r in recovered],
+        "rows": rows,
+    }
+    (root / f"gate_fold{fold}_injected_duos.json").write_text(
+        json.dumps(out, indent=1, default=float), encoding="utf-8"
+    )
+    typer.echo(
+        f"fold {fold}: {len(rows)} injected duos on {out['stars']} stars, "
+        f"{len(recovered)} recovered, {failed} search failures"
     )
 
 

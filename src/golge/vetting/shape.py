@@ -69,6 +69,8 @@ class ShapeResult:
     model_time: np.ndarray = field(repr=False)
     model_flux: np.ndarray = field(repr=False)
     samples: dict[str, np.ndarray] = field(repr=False, default_factory=dict)
+    # The 97.5th percentile, for T3 v2's width condition (pre-registration 2, A4).
+    radius_rjup_p97_5: float = float("nan")
 
 
 def a_over_rstar(rho_solar: np.ndarray | float, period_days: np.ndarray | float) -> np.ndarray:
@@ -216,6 +218,7 @@ def fit(
         model_time=fine,
         model_flux=np.ones_like(fine) if curve is None else curve,
         samples=col,
+        radius_rjup_p97_5=float(np.nanpercentile(radius_rjup, 97.5)),
     )
 
 

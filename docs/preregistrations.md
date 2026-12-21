@@ -46,5 +46,5 @@ A rule that judges data is committed before those data are read. Each row gives 
 
 | Rule | Commit | Date | Document |
 |---|---|---|---|
-| Pre-registration 2: edge v2, repeating candidates, known-object list, T3 v2, T7 binarity, T6 snapshots, second limit bin | this commit (see `git log -- docs/preregistration-2.md`) | 2026-12-20 | [pre-registration 2](preregistration-2.md) |
-| Validation gate version 2 (approved proposal; fixed values committed before fold 2 is unsealed) | this commit | 2026-12-20 | [gate v2 proposal](reports/p4-gate-v2-proposal.md) |
+| Pre-registration 2: edge v2, repeating candidates, known-object list, T3 v2, T7 binarity, T6 snapshots, second limit bin | `c622efa` (Part A; Part B, the measurements, followed) | 2026-12-20 | [pre-registration 2](preregistration-2.md) |
+| Validation gate version 2 (approved proposal; fixed values committed before fold 2 is unsealed) | `c622efa` (proposal); amendments of 2026-12-20 and 2026-12-21, config and code: the commit that adds the [fold-1 check](reports/p4-gate-v2-fold1-check.md) (`git log -- docs/reports/p4-gate-v2-fold1-check.md`) | 2026-12-20 | [gate v2 proposal](reports/p4-gate-v2-proposal.md) |

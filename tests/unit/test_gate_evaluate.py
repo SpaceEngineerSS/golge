@@ -52,8 +52,13 @@ def test_promotion_threshold_follows_the_two_tier_rule() -> None:
 
 
 def test_expected_snr_scales_with_root_points() -> None:
-    one = evaluate.expected_snr(1e-3, 0.25, 1e-3, 600.0)
+    one = evaluate.expected_snr(1e-3, 0.25, 1e-3, 600.0, 1.0)
     assert one == pytest.approx(6.0)
+
+
+def test_the_snr_calibration_scales_the_expected_snr_and_defaults_to_none() -> None:
+    assert EXPECTED["snr_calibration"] == 1.0  # the pre-registered rule
+    assert evaluate.expected_snr(1e-3, 0.25, 1e-3, 600.0, 0.5) == pytest.approx(3.0)
 
 
 def _tces() -> pd.DataFrame:
@@ -91,6 +96,57 @@ def test_match_takes_promoted_tces_only_within_the_tolerance() -> None:
     assert got["kind"] == "duo"  # its second event is exact
     assert evaluate.match([400.0], _tces(), 0.25, 0.5) is None  # unpromoted QLP single
     assert evaluate.match([600.0], _tces(), 0.25, 0.5) is None
+
+
+ARCHIVE_P = 28.17232  # TOI-2095 c's archive period; the rest of this case is synthetic
+
+
+def _periodic_tce(period: float, t0: float) -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {
+                "kind": "periodic",
+                "t0_btjd": t0,
+                "t0_2_btjd": None,
+                "period_days": period,
+                "promotion": "periodic, promoted",
+            }
+        ]
+    )
+
+
+def _rule() -> evaluate.PeriodRule:
+    gate_cfg = load_config("validation")["gate"]
+    return evaluate.PeriodRule(
+        ARCHIVE_P,
+        tuple((int(n), int(d)) for n, d in gate_cfg["periodic_period_ratios"]),
+        float(gate_cfg["periodic_period_rel_tolerance"]),
+    )
+
+
+def test_a_periodic_tce_of_another_period_no_longer_matches() -> None:
+    # Covered epochs of the object; a TCE at 17.66 d (the sibling) lands on the first.
+    epochs = [10.0 + n * ARCHIVE_P for n in (0, 13, 26)]
+    sibling = _periodic_tce(17.66483, 10.01 - 17.66483 * 3)
+    assert evaluate.match(epochs, sibling, 0.25, 0.5) is not None  # the pre-registered rule
+    assert evaluate.match(epochs, sibling, 0.25, 0.5, _rule()) is None
+    assert evaluate.period_ratio(17.66483, _rule()) is None  # 0.627, 6 % from 2/3
+
+
+def test_a_periodic_tce_at_the_period_or_a_small_ratio_matches_on_two_epochs() -> None:
+    epochs = [10.0 + n * ARCHIVE_P for n in (0, 12, 24)]
+    same = _periodic_tce(ARCHIVE_P * 1.0001, 10.02)
+    assert evaluate.match(epochs, same, 0.25, 0.5, _rule()) is not None
+    assert evaluate.period_ratio(ARCHIVE_P * 1.0001, _rule()) == (1, 1)
+    alias = _periodic_tce(1.5 * ARCHIVE_P, 10.02)  # on epochs 0, 12 and 24 (every 3/2)
+    assert evaluate.match(epochs, alias, 0.25, 0.5, _rule()) is not None
+    assert evaluate.period_ratio(1.497 * ARCHIVE_P, _rule()) == (3, 2)  # TOI-4504 c's ratio
+    # The right period on one covered epoch only, of two: not matched.
+    off = [10.0, 10.0 + 5 * ARCHIVE_P + 1.0]
+    assert evaluate.match(off, same, 0.25, 0.5) is not None
+    assert evaluate.match(off, same, 0.25, 0.5, _rule()) is None
+    # One covered epoch: one event on it suffices.
+    assert evaluate.match([10.0], same, 0.25, 0.5, _rule()) is not None
 
 
 def test_alias_containment_uses_surviving_aliases() -> None:

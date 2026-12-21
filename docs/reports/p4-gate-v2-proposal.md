@@ -47,7 +47,7 @@ For information only, the run also reports detection with the uncalibrated model
 - **Case selection:** a duo case counts only if it is duo-detectable by route 2 of section 2, judged on our own light curves after the fetch: two covered epochs in two seasons and a combined calibrated SNR above the threshold. Cases that our data cannot recover (no epoch, one epoch, three epochs, or two below threshold) are reported with their reason and are not scored (a1).
 - **Minimum:** the test is scored only if at least **10** cases qualify (`duo_min_cases = 10`, read by the code this time). Fold 1 had 3.
 - **If fewer than 10 qualify:** the duo test is scored on **injected duos into fold 2's own stars**:
-  - two per star, with periods drawn so that exactly two epochs fall in covered data in two seasons, and radius ratios from the injection grid (k 0.02 to 0.2);
+  - two per star, with periods drawn so that exactly two epochs fall in covered data in two seasons, and radius ratios from the injection grid (k 0.02 to 0.2), from the random stream `[20261221, TIC]` (seed fixed by the author on 2026-12-20, before fold 2 is unsealed; `[gate] injected_duo_seed`);
   - each injection is searched alone, as the injection campaign does;
   - the test is containment of the injected period among the surviving aliases, within 0.01, for at least **0.9** of the recovered injected duos (the level is unchanged);
   - the real duo cases are reported beside it.
@@ -57,11 +57,18 @@ For information only, the run also reports detection with the uncalibrated model
 - **a2:** a duo case is matched first to a promoted duo whose two events fall on its two epochs; only if there is none is it matched to the nearest event.
 - **a3:** a periodic match needs a period match (above).
 - **b3:** the TGLC lookup files are rebuilt for fold 2's stars, not reused.
-- **Fold hygiene:** before unsealing, the run lists fold 2's objects whose host star also hosts an object of fold 0 or fold 1 (the split was by object, not by star). Only the membership lists in `folds.json` are read for this, no light curve. Those objects are left out of fold 2's scoring and reported. The count is written into this file before the run.
+- **Fold hygiene:** the run lists fold 2's objects whose host star also hosts an object of fold 0 or fold 1 (the split was by object, not by star). Those objects are left out of fold 2's scoring and reported (`[gate] host_overlap = "exclude"`).
+  - *Amended 2026-12-20, before fold 2 is unsealed (author's decision):* `folds.json` holds no membership lists, only each fold's hash, size and counts, so the count cannot be made from it in advance. The rule is fixed, so the count is not needed beforehand: the gate run itself counts the shared hosts from the TIC column of `fold2.parquet` at run time and reports the number. Nothing of fold 2 is read before the run.
 
 ## 6. Coverage and bias (fixed)
 
 The four parameters (period, T0, k, T14) keep their tests and family-wise level (alpha 0.05, Šidák per test). The tests are scored on single and duo fits, the pipeline's products. Periodic fits are reported but not scored until the b1 fault (the period prior) is fixed by a change tested on development data; that change would need its own pre-registration.
+
+**Amendment, 2026-12-21 (author's decision).** Made after the fold-1 check on development data ([p4-gate-v2-fold1-check.md](p4-gate-v2-fold1-check.md)) and before fold 2 was read. The check showed that no fit scored under this section has a period parameter: a single fit has one event, and a duo fit fits its two mid-times, because its period is one of its aliases. As first written, the period test could never have a case, and the gate would fail by construction. Therefore:
+- the period's coverage and bias tests are **not applicable** in version 2 and are reported as such (`[gate] not_applicable = ["period_days"]`); the gate is judged on T0, k and T14;
+- the per-test level stays as computed for the four parameters (alpha 0.00427), so no level is relaxed;
+- a duo's period is tested by section 4's alias-containment test, which takes the period test's place;
+- in stage 2, any period from the periodic fitter is labelled **"not validated"** until that fitter's fault (b1) is fixed; the fit files and the gate report carry the label.
 
 ## 7. Pass, fail and what follows
 
@@ -90,6 +97,6 @@ Expect about 7 to 9 h for fold 2, plus about 1 h for the injected duos if sectio
 
 1. Approved (2026-12-20). The fix commits are kept on branch `gate-fixes` on origin (`7ecafa1`).
 2. Recover a1 to a4 onto `main` and fix b3, each with tests. Add the calibration terms, the detectability routes, the duo-case rule and its injected fallback, and the scoring scope of section 6.
-3. Run these on fold 1 (development) to check that the code does what this file says. The fold-1 result is reported, not scored.
-4. Write the fold-2 host-overlap count into this file. Commit the proposal, the config and the code: the pre-registration commit. `log_attempt` records the state hash.
+3. Run these on fold 1 (development) to check that the code does what this file says. The fold-1 result is reported, not scored. Done 2026-12-21: [p4-gate-v2-fold1-check.md](p4-gate-v2-fold1-check.md), which found the period test without a case; decided by the amendment to section 6 (2026-12-21).
+4. Commit the proposal (with the amendments above), the config and the code: the pre-registration commit. `log_attempt` records the state hash. The host-overlap count is made by the run (section 5).
 5. Unseal fold 2 and run it once. Report in a Part B of this file whatever the result.
