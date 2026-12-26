@@ -27,7 +27,7 @@ A campaign's report is read from the newest tagged preview directory that holds 
 - `scripts/fig_*.py`: one script per figure, each writing a vector PDF under `figures/`.
 - `release.toml`: the repository URL and the DOIs the availability section prints; empty DOIs print a placeholder.
 - `ack_archives.tex`: the archives' acknowledgements, verbatim from the pages `NOTICE` names.
-- `refs.bib`: every entry fetched by its DOI from Crossref, with the collaborations written as corporate authors; `GumusSurvey` is a placeholder for the survey paper until it has a DOI.
+- `refs.bib`: every entry fetched by its DOI from Crossref, with the collaborations written as corporate authors; `GumusSurvey` is version 2 of the survey paper on Zenodo.
 - `readings.csv`: the reading of every triage survivor that was not vetted, with its source report.
 
 The label of everything here: exploratory, validation incomplete. No object is called a planet.

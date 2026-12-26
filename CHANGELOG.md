@@ -6,6 +6,7 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 
 ### Fixed
 
+- The README and the research note (`paper/rnaas.tex`) no longer call TIC 28245562 a single-transit candidate. Both follow version 2 of the survey paper: a 95.0-day spectroscopic binary in Gaia DR4, whose event is most likely an eclipse of it. The note cites version 2 (`paper/refs.bib`).
 - The survey paper's test of a conjunction of TIC 28245562 at its TESS event used the epoch-velocity fit's coarse grid, whose periods near 95 d are 0.6 d apart and move a conjunction by about 17 d over the orbits to the event. A fine grid refined from its best points (`paper/scripts/occultation.py`) replaces it: a primary conjunction at the event costs Δχ² = 2.9 (was 5.9, quoted as 2.4 sigma) but only at the bound e = 0.97, with a companion of at least 1.3 Msun; a secondary conjunction costs 0.8 (the coarse grid gave 67) with an orbit within DR4's errors ([fourth review](docs/reports/p3-review-4-2026-12-20.md)).
 - The survey paper no longer says that the masked-pass defect cannot remove a real dip: the triage measures at the masked pass's time, so it can.
 - The survey paper's duration factor for an eccentric orbit is √(1 − e²)/(1 + e sin ω); it was printed inverted. The period range it gives is unchanged ([second review](docs/reports/p3-review-2-2026-12-20.md)).
