@@ -98,6 +98,8 @@ The gate runs on the development machine, not on TIKE, as fold 1 did. Fold 1 too
 
 Expect about 7 to 9 h for fold 2, plus about 1 h for the injected duos if section 4's fallback applies. Nothing is needed on TIKE.
 
+*Amended 2026-12-27:* the fetch runs on Google Colab (section 9, last amendment); everything else stays on the development machine.
+
 ## 9. Steps, in order
 
 1. Approved (2026-12-20). The fix commits are kept on branch `gate-fixes` on origin (`7ecafa1`).
@@ -113,3 +115,12 @@ Expect about 7 to 9 h for fold 2, plus about 1 h for the injected duos if sectio
 - every other QLP star-sector is searched uncotrended, with the uncotrended thresholds.
 
 Stars that fold 2 shares with an earlier fold keep the light curves fetched then. Their objects are not scored (section 5), but the injected duos of section 4 use every fold 2 star, as on fold 1.
+
+**Amendment, 2026-12-27 (author's decision): where the fetch runs and how it saves.** Made after fold 2's star list was read (2026-12-21T23:31Z) and before any fold 2 star was searched or scored. No fold 2 light curve had been downloaded either; the 56 stars that fold 2 shares with an earlier fold have theirs from then.
+
+- **Why:** the fetch of 2026-12-22 was stopped from outside when the development machine ran low on memory, 9 h in. The TGLC address lookup is written only when it is complete, so its finished lookups (at least 1,013 of 2,313) were lost.
+- **What moves:** only step `fetch`: the TGLC address lookup and the download of the raw light-curve files, to a Google Colab CPU session (`notebooks/colab_fold2_fetch.ipynb`, `scripts/p4_fold2_colab_fetch.py`). Bases, search, fits and report stay on the development machine.
+- **What does not change:** the rules, thresholds, seeds and gate code. `src` and `configs` stay as in `77da38f`, and the notebook checks this before it runs. The lookup (`tglc_bulk_urls`) and the download (`fetch_star`) are called unchanged, one request at a time, with the same retry waits. The star list and the target-list check are those already made here.
+- **What changes:** when the work is saved. The lookup is called for one star-sector at a time and saved every two minutes, and each star's raw files are saved as soon as they are fetched, so that a stopped session is resumed. Each sector script's size and order are checked once per session instead of once per unbroken lookup. The assembled lookup file is the one that an unbroken lookup would write.
+- **What comes back:** the raw files with their sha256 and the order in which they were read, not processed tables. After every file has been checked, they go into the download cache here, and the light-curve tables are written on this machine by `write_tables`, the function `fetch_star` itself ends with, in the same order and without a network. The unchanged step `fetch` then runs once more and must find nothing left to fetch.
+- **Test first, on fold 1 only:** the notebook refuses fold 2 until it has repeated 25 fold 1 lookups and the download of 3 fold 1 stars (24 files), with one forced stop inside a sector and one inside a star, and found every address and every file's sha256 equal to this machine's records of November 2026.

@@ -95,6 +95,8 @@ convention = "numpy"
 "scripts/**" = ["T201", "INP001"]
 "envs/**" = ["T201", "INP001"]
 "paper/scripts/**" = ["T201", "INP001"]
+# Cells that a person runs and reads: they print, call git and uv, and assert.
+"notebooks/**" = ["ANN", "D103", "INP001", "S101", "S603", "S607", "T201"]
 
 [tool.mypy]
 python_version = "3.12"
