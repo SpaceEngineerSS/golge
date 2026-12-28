@@ -1,14 +1,17 @@
 """Whether the gate record of fold 2 carries over to a later state of the repository.
 
-The rule is the amendment of 2026-12-28 in docs/decisions/0001-scope.md. The
-baseline is the state in the gate record. ``configs/`` is compared by parsed
+The rule is the amendment of 2026-12-28 in docs/decisions/0001-scope.md, with
+its addition of 2026-12-29. The baseline is the state in the gate record, and
+the ``uv.lock`` that run was installed from. ``configs/`` is compared by parsed
 value and ``src/`` by file, each with the baseline's git tree, and every
 difference is listed with the reason why it is allowed or refused. The record
 carries over only if nothing is refused; a baseline that cannot be read
 refuses. ``golge.validation.gate.require_gate`` is separate and stays strict.
 
 Not visible here, and so not checked: part d of the rule (every machine that
-searches a new campaign first passes scripts/p3_platform_equivalence.py).
+searches a new campaign first passes scripts/p3_platform_equivalence.py, and
+installs with ``uv sync --frozen``). ``scripts/`` is not compared: the gate
+tested the search and the fits, not triage and vetting.
 """
 
 import ast
@@ -29,7 +32,10 @@ BASELINE: Mapping[str, str] = {
     "src_tree": "5b7424bb990944cfb6d237af719665a817710590",
     "configs_tree": "58d86d5d9ee915af6e03673b8fdc38f808ae3575",
     "fold_sha256": "f92d25f3032d9eb16f8efe23ddbb797397d366d78aaa4567a430c1503d2bcd0a",
+    "uv_lock": "23150d6b30237211e29648d707b74b756b7cce2f",
 }
+# What the gate record itself holds; it does not hold the lock file.
+RECORDED = ("src_tree", "configs_tree", "fold_sha256")
 NEW_CAMPAIGN = re.compile(r"campaign-(2[1-9]|[3-9]\d|[1-9]\d{2,})")
 QUEUE_KEYS = frozenset({"enabled", "series", "batch"})
 RUNTIME_KEYS = frozenset(
@@ -107,6 +113,7 @@ def carry_over(
         if holds(findings):
             findings += _configs(repo, baseline["configs_tree"])
             findings += _source(repo, baseline["src_tree"])
+            findings += _lock(repo, baseline["uv_lock"])
         if holds(findings):
             findings += _fold(record_path, repo)
     except gate.GateError as error:
@@ -124,8 +131,8 @@ def _record(path: Path, baseline: Mapping[str, str]) -> list[Finding]:
     state = record.get("state", {})
     return [
         Finding("gate record", key, allowed=False, reason="not the record the rule was written for")
-        for key, value in baseline.items()
-        if state.get(key) != value
+        for key in RECORDED
+        if state.get(key) != baseline[key]
     ]
 
 
@@ -137,6 +144,19 @@ def _fold(path: Path, repo: Path) -> list[Finding]:
     if frozen[int(record["fold"])] == record["state"]["fold_sha256"]:
         return []
     return [Finding("gate record", "fold_sha256", allowed=False, reason="the fold hash differs")]
+
+
+def _lock(repo: Path, blob: str) -> list[Finding]:
+    """Return a finding when ``uv.lock`` is not the file of the gate run (part e of the rule)."""
+    if not (repo / "uv.lock").is_file():
+        return [
+            Finding("uv.lock", "missing", allowed=False, reason="the library versions are fixed")
+        ]
+    if _git(repo, "hash-object", "uv.lock").decode("ascii").strip() == blob:
+        return []
+    return [
+        Finding("uv.lock", "file changed", allowed=False, reason="the library versions are fixed")
+    ]
 
 
 def _git(repo: Path, *arguments: str) -> bytes:

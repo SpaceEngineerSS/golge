@@ -44,6 +44,7 @@ FILES = {
     ),
     "src/golge/cli.py": CLI_TEXT,
     "src/golge/search.py": "THRESHOLD = 1\n",
+    "uv.lock": "version = 1\n",
 }
 NEW = [f"campaign-{n}" for n in range(21, 29)]
 
@@ -93,7 +94,10 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict[str, 
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     subprocess.run([git, "init", "-q", str(repo)], check=True, env=env)  # noqa: S603 - fixed
     trees = {f"{folder}_tree": gate.tree_hash(repo, folder) for folder in ("src", "configs")}
-    return repo, {**trees, "fold_sha256": FOLD}
+    lock = subprocess.run(  # noqa: S603 - fixed
+        [git, "hash-object", "uv.lock"], cwd=repo, env=env, check=True, capture_output=True
+    )
+    return repo, {**trees, "fold_sha256": FOLD, "uv_lock": lock.stdout.decode().strip()}
 
 
 @pytest.fixture
@@ -184,6 +188,8 @@ REFUSED: dict[str, Callable[[Copy], None]] = {
     "the command's signature": lambda c: c.edit(
         "src/golge/cli.py", "export_candidates_command()", "export_candidates_command(x: int)"
     ),
+    "a changed uv.lock": lambda c: c.edit("uv.lock", "version = 1", "version = 2"),
+    "a missing uv.lock": lambda c: (c.repo / "uv.lock").unlink(),
     "a failed record": lambda c: c.write_record(passed=False),
     "a missing record": lambda c: c.record.unlink(),
 }
@@ -195,6 +201,21 @@ def test_what_the_rule_refuses(copy: Copy, change: Callable[[Copy], None]) -> No
     copy.add_campaigns()
     change(copy)
     assert not carryover.holds(copy.check())
+
+
+@pytest.mark.parametrize(("change", "what"), [("edit", "file changed"), ("unlink", "missing")])
+def test_only_the_lock_file_is_reported_when_it_differs(copy: Copy, change: str, what: str) -> None:
+    lock = copy.repo / "uv.lock"
+    if change == "edit":
+        copy.add("uv.lock", "extra = 1\n")
+    else:
+        lock.unlink()
+    (finding,) = copy.check()
+    assert (finding.where, finding.what, finding.allowed) == ("uv.lock", what, False)
+
+
+def test_the_lock_file_of_the_rule_is_the_tested_one() -> None:
+    assert carryover.BASELINE["uv_lock"] == "23150d6b30237211e29648d707b74b756b7cce2f"
 
 
 def test_a_baseline_that_cannot_be_read_refuses(copy: Copy) -> None:
