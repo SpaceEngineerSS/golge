@@ -255,7 +255,7 @@ The numbers come from `gate_fold2_report.json` (sha256 `e195125b75d339ad1780032d
 - Campaigns 1 to 20 and the published paper stay "exploratory, validation incomplete". This result changes none of their numbers or verdicts.
 - Periods from the periodic fitter stay "not validated" (section 6).
 - Nothing is a planet, and nothing is a planet candidate because of this result.
-- The gate record holds for one state: configuration `ff947efc`, source tree `5b7424bb`, configuration tree `58d86d5d`. The export compares all three. Adding campaigns 21 to 28 to `configs/` changes the configuration tree, so the export would refuse them until it is decided how the record carries over. That is not decided here.
+- The gate record holds for one state: configuration `ff947efc`, source tree `5b7424bb`, configuration tree `58d86d5d`. The export compares all three. Adding campaigns 21 to 28 to `configs/` changes the configuration tree, so the export would refuse them until it is decided how the record carries over. *Decided later the same day, after this result was known:* the rule is in [ADR 0001](../decisions/0001-scope.md), amendment of 2026-12-28.
 
 ### How it ran
 

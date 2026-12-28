@@ -355,3 +355,25 @@ Recorded before the fold 1 sealed evaluation is started and before anything of i
 - **Rationale.** The two tests were compared on the 1,327 stars tested the old way (1,218 of the gate pool, 109 of the pilot): 1,326 verdicts are equal. TIC 132766482 was FFI-only at MAST on 2026-11-15 and is a two-minute target in Sectors 109-111, whose data were not at MAST then. The lists are ahead of the archive: they do not depend on the query date, and they never keep a star that has, or is about to have, short-cadence data. The new test is the stricter one.
 - **Scope.** New selections only. The pilot selection, the gate pool and the benchmark were drawn with the old test and are not redrawn; the gate pool does not require FFI-only (amendment of 2026-11-15).
 - **Indexed fetch path.** A star's QLP and TESS-SPOC files and sectors are read from local per-sector indexes of the official bulk download scripts (`golge.data.bulk_index`), with every URL verbatim from a script line; files come from the AWS copy over parallel connections, with the script's MAST URL as the fallback, paced and inside the global MAST limit; the raw cache stays under `[disk] raw_budget_gb`. Proven on 241 gate stars fetched the old way: the same 683 files, the same sha256 for all 683, and the same sectors on 2,436 star-product comparisons (`scripts/p3_bulk_equivalence.py`; report `catalogs/bulk_index/equivalence_2026-12-02T101101+0000.json`). Camera and CCD still come from the light-curve header. TGLC is not part of the indexed path.
+
+## Amendment (2026-12-28): when the gate record of fold 2 carries over to campaigns 21 to 28
+
+Author's decision, 2026-12-28. **Written after the fold 2 result was known** ([Part B](../reports/p4-gate-v2-proposal.md)) and before any data of campaign 21 on were read. Committed before the code that checks it.
+
+- **Why.** The gate record holds for one exact state of `src/` and `configs/`. Adding a campaign changes `configs/exploratory.toml`, and with it the state, although nothing that the gate tested has changed.
+- **Baseline.** The state in the gate record of fold 2: `src` tree `5b7424bb990944cfb6d237af719665a817710590`, `configs` tree `58d86d5d9ee915af6e03673b8fdc38f808ae3575` (both as in commit `77da38f`).
+- **Rule.** The record stays valid for a later state only if all of this holds:
+  - **a) Configuration.** The parsed content of every file in `configs/` equals the baseline's, except for the values below. Any other added, removed or changed value refuses, and so does an added or removed file.
+    - `exploratory.toml`: new tables `[fields.campaign-N]` with N from 21 up, holding only the keys that the existing field tables use (`ra`, `dec`, `radius_deg`, `ring`, `flag`).
+    - `exploratory.toml`: new names appended to the end of `[field_rule] earlier_campaigns` (`campaign-N` with N from 21 up, each once).
+    - `exploratory.toml`: the values of `[queue]` `enabled`, `series` and `batch`.
+    - `runtime.toml`: worker counts, thread counts, timeouts and waits, which are the values of these keys and no others:
+      - workers: `[tglc_lists] workers`, `[campaign] workers`, `[campaign.night_mode] workers` and `max_workers`;
+      - threads: `[cotrend] lookup_threads`, `aws_threads` and `tile_threads`, `[process] blas_threads`;
+      - timeouts: `[triceratops_bridge] ping_timeout_s`, `[http] timeout_s`, `[mast] connect_timeout_s` and `read_timeout_s`;
+      - waits: `[http] retry_pause_s`, `[network] transient_budget_s`, `first_pause_s` and `max_pause_s`, `[campaign] mast_min_interval_s` and `manifest_open_wait_s`, `[mast] slot_poll_s`.
+  - **b) Code.** `src/` equals the baseline, except for the code of this check itself: one new module, `src/golge/validation/carryover.py`, and the body of the `export-candidates` command in `src/golge/cli.py`. Any other change in `src/` refuses. A later change that is needed (a bug, or fault b1) gets its own dated amendment, with a test on development data whose limits are fixed first.
+  - **c) Record.** The fold's hash is unchanged, and the record says that the gate passed.
+  - **d) Machines.** Every machine that searches a new campaign first passes `scripts/p3_platform_equivalence.py` with the limits of `configs/equivalence.toml`, and the result is kept with the campaign. The check in the code cannot see this; it is a step of the campaign.
+- **If the baseline cannot be read** from the repository's history, the record does not carry over.
+- **What carries over** is the verdict with all the limits of Part B, and nothing more. Campaigns 1 to 20 stay "exploratory, validation incomplete", periods of the periodic fitter stay "not validated", and nothing is a planet.
