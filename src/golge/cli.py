@@ -1894,29 +1894,50 @@ def export_candidates_command() -> None:
     """Export candidates, only with a passing validation gate for the current state (ADR 0001).
 
     Refuses (exit 3) while the gate sample is not frozen, without a gate
-    record, after a failed gate, or when the configuration, the code under
-    ``src/`` and ``configs/`` or the fold differ from the record's. The
-    export itself is Phase 4 work; this command is the enforcement point.
+    record and after a failed gate. Two checks follow, and the output says
+    which one held: the record matches this exact state (``require_gate``:
+    configuration, code under ``src/`` and ``configs/``, fold), or it carries
+    over under the rule of 2026-12-28 (``golge.validation.carryover``), which
+    lists every difference from the state the gate tested. The export itself
+    is Phase 4 work; this command is the enforcement point.
     """
-    from golge.config import search_config_hash  # noqa: PLC0415
+    from golge.validation import carryover  # noqa: PLC0415
     from golge.validation.gate import GateError, require_gate, state  # noqa: PLC0415
 
     cfg = load_config("validation")
     if bool(cfg.get("provisional", True)):
         typer.echo("refusing to export: the gate sample is not frozen (configs/validation.toml)")
         raise typer.Exit(code=3)
-    root = _validation_root()
+    # Where gate-report writes the record, and the hash it writes into it.
+    root = _gate_root()
     record_path = root / "gate_record.json"
-    fold_sha = ""
+    digest = fold_sha = ""
     if record_path.is_file():
-        fold_sha = str(json.loads(record_path.read_text(encoding="utf-8"))["state"]["fold_sha256"])
+        fold = int(json.loads(record_path.read_text(encoding="utf-8"))["fold"])
+        fold_sha = str(cfg["folds"]["fold_sha256"][fold])
+        digest = _validation_digest(root, "observed")
     repo = Path(__file__).resolve().parents[2]
     try:
-        require_gate(record_path, state(repo, search_config_hash(), fold_sha))
+        require_gate(record_path, state(repo, digest, fold_sha))
     except GateError as error:
-        typer.echo(f"refusing to export: {error}")
-        raise typer.Exit(code=3) from None
-    typer.echo("validation gate passed for the current state; candidate export is Phase 4 work")
+        typer.echo(f"exact state: no, {error}")
+    else:
+        typer.echo("validation gate passed for this exact state; candidate export is Phase 4 work")
+        return
+    findings = carryover.carry_over(record_path, repo)
+    for finding in findings:
+        typer.echo(f"  {finding}")
+    if not carryover.holds(findings):
+        typer.echo("refusing to export: the gate record does not carry over (ADR 0001, 2026-12-28)")
+        raise typer.Exit(code=3)
+    typer.echo(
+        "the gate record carries over to this state (ADR 0001, 2026-12-28), with the limits of "
+        "its report; candidate export is Phase 4 work"
+    )
+    typer.echo(
+        "not checked here: each machine that searched a new campaign must have passed "
+        "scripts/p3_platform_equivalence.py"
+    )
 
 
 def _gate_root() -> Path:
