@@ -7,6 +7,7 @@
 | [lessons.md](lessons.md) | Weaknesses of the rules that results have shown, for the next pre-registration |
 | [glossary.md](glossary.md) | The terms used in the reports and the code |
 | [tike.md](tike.md) | Running on STScI's TIKE, and the MAST help desk's permission |
+| [mast-bulk-access-notes.md](mast-bulk-access-notes.md) | Fetching many TESS light curves from MAST: what was fast and what was slow |
 | [RELEASE.md](RELEASE.md) | The steps of a release, Zenodo included |
 | [decisions/](decisions/) | Architecture decision records (ADR 0001 to 0007) |
 | [reports/](reports/) | Phase reports, in order: `p1b-*` data coverage, `p2-*` pilot search and false alarms, `p3-*` validation gate, campaigns, triage, second look, vetting |

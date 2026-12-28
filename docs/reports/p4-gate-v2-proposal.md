@@ -124,3 +124,77 @@ Stars that fold 2 shares with an earlier fold keep the light curves fetched then
 - **What changes:** when the work is saved. The lookup is called for one star-sector at a time and saved every two minutes, and each star's raw files are saved as soon as they are fetched, so that a stopped session is resumed. Each sector script's size and order are checked once per session instead of once per unbroken lookup. The assembled lookup file is the one that an unbroken lookup would write.
 - **What comes back:** the raw files with their sha256 and the order in which they were read, not processed tables. After every file has been checked, they go into the download cache here, and the light-curve tables are written on this machine by `write_tables`, the function `fetch_star` itself ends with, in the same order and without a network. The unchanged step `fetch` then runs once more and must find nothing left to fetch.
 - **Test first, on fold 1 only:** the notebook refuses fold 2 until it has repeated 25 fold 1 lookups and the download of 3 fold 1 stars (24 files), with one forced stop inside a sector and one inside a star, and found every address and every file's sha256 equal to this machine's records of November 2026.
+
+**Amendment, 2026-12-28 (author's decision): how the last 42 stars were fetched, and where the rest runs.** Made after fold 2's star list was read (2026-12-21T23:31Z) and before any fold 2 star was searched or scored. It was made during and after the fetch, while the bases were being built.
+
+**What does not change.** The rules, thresholds, seeds, star list, configuration and gate code (`src` and `configs` as in `77da38f`), and the order of the steps. The exam is still run once.
+
+**How the last 42 stars were fetched.** This changes the sentences "one request at a time, with the same retry waits" and "called unchanged" of the amendment of 2026-12-27. `archive.stsci.edu` answered most requests with HTTP 503 or not at all.
+
+| Stars, in order of saving | Code | What was different |
+|---|---|---|
+| 1 to 291 | committed script | nothing |
+| 292 to 304 | v2 | TGLC files from the AWS copy of MAST first (same path, ETag checked), else `archive.stsci.edu`; waits of 5 to 60 s within the same 2 h budget |
+| 305 to 307 | v3 | as v2, and archive files asked for ahead, six at a time |
+| 308 to 333 | v4 | as v3; MAST queries (3 at a time) and AWS files (8 at a time) asked for ahead; failed requests tried again later; stars saved in the order in which they were ready; MAST read timeout 90 s instead of 300 s |
+
+- **AWS against the files already saved:** v1 found 186 the same, 0 different and 68 not on AWS, and stopped because it asked for at least 200 equal files. The threshold was kept and the sample enlarged: v2 found 314 the same, 0 different and 112 not on AWS (sectors 53, 54 and 55).
+- **Interruptions:** the run was interrupted several times on 28 December (MAST errors, changes of code, two copying errors caught by a sha256 check) and resumed each time.
+- **Times that are not real:** for stars saved by v3 and v4, `retrieved_utc` of a file requested ahead, `query_s` and `fetch_s` are not real times.
+- **Result:** 2,313 lookups, 333 stars, 6,743 files, none unreadable, finished 2026-12-28 12:21:07Z. The expected number was 6,748. The 5 missing files are all TESS-SPOC, sector 69: TIC 198161914, 287139872, 320324079 and 356146869 (committed script) and TIC 1551345500 (v4). The stars are used without them.
+
+**Where the rest runs.** Bases, search, injected duos and report move from the development machine to a Google Colab CPU machine (8 cores, 50 GB), with one worker per core. Where `evaluate` with its fits runs is decided by the test below. The stars with the most sectors are searched first. Waits between tries are 5 to 60 s within the same 2 h budget. This changes the sentence "Bases, search, fits and report stay on the development machine". The light-curve tables, too, are written on Colab from the checked raw files, by the same `write_tables`, and not on the development machine.
+
+**Bases.**
+- Only the CCD-sectors that a fold 2 star needs are built: 26. The original command also counts CCD-sectors of earlier star lists, and would stop at the first one without a star position.
+- The lists of field stars come from MAST's TAP service instead of the portal. Both read the same table. Row counts are checked against the server's own count. Three checks rebuilt 6, 3 and 4 stored portal tiles of earlier folds (some may be the same tile): every one had the same rows, order and values. Those checks used the service's direct query. The final run sends the same query through the service's queue, because direct queries are cut off after 60 s; a check of the queued form is reported with the results. Rows outside the 2 deg field, which the command drops anyway, are not asked for.
+- The product lists come from the AWS directory listing; MAST is asked where a directory does not hold exactly one light curve. In 8 sectors with 100 observations each, the lists equalled MAST's.
+- The first basis (sector 54, camera 3, CCD 4) used portal product lists for part of its stars before a restart, and the listing after it.
+
+**Line endings.** The frozen hashes of the folds were made on Windows from CSV text with CR LF. On Linux the text has LF, so `p4_fold_hash.py` writes CR LF before hashing. With it, folds 0, 1 and 2 equal the frozen hashes; without it, none does.
+
+**Tests on fold 1, before the search.**
+- **Search,** `scripts/p3_platform_equivalence.py` with the limits of `configs/equivalence.toml`: equivalent (10 stars). Only `detections.masked_trials` was outside, the known text artefact ([platform equivalence](p3-platform-equivalence.md), section 3).
+- **Object table:** 407 rows, all scored columns equal within 1e-6. The stage-1 label `product`, and `threshold` and `expected_detectable` which follow from it, can differ between any two runs, because a tie is decided by Python's string hash. Version 2 reads none of the three. The gate code is not changed for this.
+- **Fits, first test: failed.** All 17 fits had the same status, but 4 of 17 moved by more than the limit of 0.2 sigma set before the test (largest 0.481). The project assistant had set that limit without measuring how far a fit moves when only the sampler's seed changes. That was then measured on the same 17 fits:
+
+| Compared | Fit pairs | rms shift | Median | Largest | Fits over 0.2 sigma |
+|---|---|---|---|---|---|
+| Development machine and Colab, same seed | 17 | 0.131 | 0.056 | 0.481 | 4 (24 %) |
+| Two seeds, both on Colab | 51 | 0.119 | 0.044 | 0.522 | 12 (24 %) |
+| Development machine and Colab, other seed | 34 | 0.126 | 0.035 | 0.628 | 6 (18 %) |
+
+- The first test could therefore not tell a wrong machine from the sampler's own scatter. It is reported as failed and it is not used to accept the machine.
+
+**Fits, second test, fixed here before it is run.** `p4_fold2_fit_check.py`, on the 87 synthetic injections of the pilot fitter validation, which no gate fold and neither test above has used for this question. Each is fitted on Colab with the configured seed and with seed 1, and compared with the development machine's fit of 2026-12-01. It passes if all five hold:
+
+1. the same inputs: injected truth, start, number of points and noise values (relative 1e-6);
+2. at most 2 of 87 fits with the configured seed do not converge (development machine: 0);
+3. for T0, radius ratio and T14, the mean shift between the machines is within 0.05 sigma of zero;
+4. over the three together, the machine adds at most 0.1 sigma to the seed's own scatter (difference in quadrature), and the rms shift between the machines is at most 0.2 sigma;
+5. the median ratio of the error bars is within 5 % of 1 for each parameter.
+
+In simulations of the test, it passed 97 % of the time with no machine effect, and at most 1 % of the time with an added error of 0.2 sigma or a shift of 0.1 sigma.
+
+**Consequence, fixed with it.** If it passes, the fold 2 fits (step `evaluate`) run on Colab. If any part fails, they run on the development machine from the search results made on Colab. The test is run once and no limit is changed after it. The result is reported either way.
+
+**After the exam.** The results come back to the development machine as files, and Part B of this report is written whatever the result.
+
+**The code that runs,** kept byte for byte under `scripts/` and left out of lint, format and type checks; `exam.sh` holds the order of the steps on Colab. sha256:
+
+| File | sha256 |
+|---|---|
+| `colab_fold2_aws/aws_first_v1.py` | `d16b965fa46f1ae286d6aaf54cfeff151c867416229967b67dbca9c3b77b507f` |
+| `colab_fold2_aws/aws_first_v2.py` | `f0a72011a3f4de6dc39abcf452eab80f36429b1f74739252c8509dcdc4cde640` |
+| `colab_fold2_aws/aws_first_v3.py` | `de0652baed4f905bc3e0f86cafe3801b585534db56bdd0915dc3ae496c798a66` |
+| `colab_fold2_aws/aws_first_v4.py` | `05786bc903998d35030d292c71a1d0e1908234bd18caefeb0ec4686ddd7f4339` |
+| `colab_fold2_aws/test_aws_first_v4.py` | `2c618ecea3e0975db111eee173ef0d20786abfe4274572fc33ebceac6100f987` |
+| `colab_fold2_exam/count_files.py` | `36c7dd9d1bce1e98c40e8e6e612d5e659a42dd048cfe547ac0ef757ef29c224e` |
+| `colab_fold2_exam/exam.sh` | `519ac45f42a1411a09773c29e7ca078b93840e6758e0c07e6c8621962fa9f6a3` |
+| `colab_fold2_exam/p4_fold2_ahead.py` | `52678ee8d96fb738391607466bb83de130e08eec4e67201558c4a39169f1d88d` |
+| `colab_fold2_exam/p4_fold2_colab_test.py` | `c76596dad88f6074bc01d10f1bf2ae80f0e03c1c731ce84b24fc2ac2309d8a10` |
+| `colab_fold2_exam/p4_fold2_fit_check.py` | `39c7a1a975a0729f9cb767632391547fa31e934340894b4620102a7a8428bde4` |
+| `colab_fold2_exam/p4_fold2_fit_scatter.py` | `431ecc44ec0d47c3d6025c39cbf54b20edb9767e3dcad716601c75e67ef15da5` |
+| `colab_fold2_exam/p4_fold2_tiles.py` | `307cd8214eee6498ae98fc3e77f00d235456da9cf757011deb7b4010fd6a448d` |
+| `colab_fold2_exam/p4_fold_hash.py` | `099e0116e69f87f2e0e29a54399497c9fa6c8ba5a0ce03c0f1ad9300de1c5e94` |
+| `colab_fold2_exam/p4_gate_v2_fold2_colab.py` | `0d8cd346869af9bc3f1f4809efa5f7ca93442d4d21c460034aa5d7ff417e3831` |
