@@ -198,3 +198,13 @@ In simulations of the test, it passed 97 % of the time with no machine effect, a
 | `colab_fold2_exam/p4_fold2_tiles.py` | `307cd8214eee6498ae98fc3e77f00d235456da9cf757011deb7b4010fd6a448d` |
 | `colab_fold2_exam/p4_fold_hash.py` | `099e0116e69f87f2e0e29a54399497c9fa6c8ba5a0ce03c0f1ad9300de1c5e94` |
 | `colab_fold2_exam/p4_gate_v2_fold2_colab.py` | `0d8cd346869af9bc3f1f4809efa5f7ca93442d4d21c460034aa5d7ff417e3831` |
+
+**Second amendment, 2026-12-28 (author's decision): how the report is started.** Made after the search (389 of 389 stars, no failure), the second fit test and the step `evaluate` (14 fits), and before any statistic or verdict of fold 2 was computed or seen. The second fit test passed in all five parts: rms shift between the machines 0.0607 sigma, between seeds 0.0669, added scatter 0.0000, largest mean shift 0.0065, no fit without convergence.
+
+- **What happened:** the step `report` stopped with `OverflowError: cannot convert float infinity to integer` in `propagated_t0`. To find the cause, the following was looked at and nothing else: the object list, which of the 14 fits have non-finite numbers, and for that one fit its kind, the kind in the scored table and the period error of its detection.
+- **Cause:** one periodic fit has an infinite mid-time and period, because the search gave its detection an infinite period error and the period prior is set from it (fault b1).
+- **What it touches:** section 6 reports periodic fits and does not score them, so this fit enters neither coverage, bias nor the convergence count.
+- **What is done:** the report is run through `scripts/colab_fold2_exam/p4_gate_v2_fold2_report.py`, which gives that fit z = NaN ("no value") for the mid-time and the period. If a single or duo fit had no finite mid-time or period, the script would still stop. No rule, threshold, seed or gate code changes, and the fault itself is reported, not fixed. This departs from the letter of "A bug found after that is reported, not fixed" (section 7) only in how the report is started.
+- **Check:** on made-up data, the verdict and every scored statistic were identical with NaN, 0 and 1,000,000 as the z of a periodic fit.
+- **Injected duos:** the step `duos` may be run before the report instead of after its exit code 6. The injected duos use their own fixed seed, and the report uses them only if fewer than 10 real duo cases count, as section 4 says.
+- **sha256 of the script:** `0961fdc6f30c127160d33d9a3ef7fb34aa2bfb3b056a502e75fc2835cfcf472a`.
