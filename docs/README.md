@@ -10,7 +10,8 @@
 | [mast-bulk-access-notes.md](mast-bulk-access-notes.md) | Fetching many TESS light curves from MAST: what was fast and what was slow |
 | [RELEASE.md](RELEASE.md) | The steps of a release, Zenodo included |
 | [decisions/](decisions/) | Architecture decision records (ADR 0001 to 0007) |
-| [reports/](reports/) | Phase reports, in order: `p1b-*` data coverage, `p2-*` pilot search and false alarms, `p3-*` validation gate, campaigns, triage, second look, vetting |
+| [reports/](reports/) | Phase reports, in order: `p1b-*` data coverage, `p2-*` pilot search and false alarms, `p3-*` validation gate, campaigns, triage, second look, vetting, `p4-*` second stage |
+| [reports/p4-gate-v2-proposal.md](reports/p4-gate-v2-proposal.md) | The validation gate's version 2: rules, amendments and, in Part B, the result on fold 2: passed on 2026-12-28, with limits. Campaigns 1 to 20 and the paper stay exploratory |
 | [reports/supervision-log.md](reports/supervision-log.md) | The dated journal of every run and decision |
 | [tr/](tr/) | The operator's notes in Turkish (TIKE kit instructions) |
 

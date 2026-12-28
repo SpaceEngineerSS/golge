@@ -1,5 +1,7 @@
 # Validation gate, version 2: a proposal
 
+**Result, 2026-12-28: passed on fold 2, with limits.** See Part B at the end. The text up to there is the proposal and its amendments as they stood before the result.
+
 **Label: exploratory, validation incomplete.** Approved by the author on 2026-12-20, section 6 included. It proposes a corrected gate design from the [fold-1 post-mortem](p3-gate-fold1-postmortem.md), to be run once on gate fold 2, which is sealed: never drawn on, searched or read. Once approved, the parts marked **fixed** go into `configs/validation.toml` and the code. They are committed before fold 2 is unsealed, and its row goes into [preregistrations.md](../preregistrations.md).
 
 ## 1. Where the gate stands
@@ -208,3 +210,98 @@ In simulations of the test, it passed 97 % of the time with no machine effect, a
 - **Check:** on made-up data, the verdict and every scored statistic were identical with NaN, 0 and 1,000,000 as the z of a periodic fit.
 - **Injected duos:** the step `duos` may be run before the report instead of after its exit code 6. The injected duos use their own fixed seed, and the report uses them only if fewer than 10 real duo cases count, as section 4 says.
 - **sha256 of the script:** `0961fdc6f30c127160d33d9a3ef7fb34aa2bfb3b056a502e75fc2835cfcf472a`.
+
+## Part B. Result on fold 2 (2026-12-28)
+
+**Verdict: passed.** Version 2 of the gate, run once on fold 2 (attempt 3), passed detection, duo containment, coverage and bias, with no fit without convergence. The limits below belong to the verdict and are to be quoted with it.
+
+The numbers come from `gate_fold2_report.json` (sha256 `e195125b75d339ad1780032d3d081715ce94f07c7d22212f2a43574a713a0f89`) and from the run's logs.
+
+### The tests
+
+| Test | Requirement | Result | |
+|---|---|---|---|
+| Detection | at least 0.80 of the expected-detectable objects | 48 of 52: 92.3 % (95 % interval 81.5 to 97.9 %) | passed |
+| Duo containment, on injected duos | true period among the aliases in at least 0.90 of the recovered ones | 183 of 183 (98.0 to 100 %) | passed |
+| Coverage and bias | every test of T0, radius ratio and T14, each at 0.00427 | see the next table; the period is not applicable (section 6) | passed |
+| Convergence | at most 0.2 of the scored fits without convergence | 0 of 11 | passed |
+
+| Parameter | n | \|z\| < 1 (0.683) | p | \|z\| < 2 (0.954) | p | Mean z | Bias, standard errors (limit 2.86) |
+|---|---|---|---|---|---|---|---|
+| T0 | 7 | 57 % | 0.69 | 100 % | 1.0 | 0.20 | 0.52 |
+| Radius ratio | 11 | 36 % | 0.044 | 73 % | 0.012 | −0.07 | 0.22 |
+| T14 | 11 | 45 % | 0.11 | 73 % | 0.012 | −0.38 | 1.26 |
+
+**Counts.**
+- Fold 2 has 404 objects on 389 stars. 58 objects on hosts shared with an earlier fold are excluded, which leaves 346.
+- Their routes: 51 single, 1 duo, 230 periodic only, 44 below threshold, 20 not covered. The first two make the 52 expected-detectable objects.
+- By covered epochs, 3 of 3 objects with one epoch were found, 3 of 3 with two, and 42 of 46 with three or more.
+- 14 fits: 11 scored, 1 periodic and not scored, 2 of excluded objects.
+- 22 objects were drawn as duo cases, and none counts under section 4. The fallback was used: 700 duos injected on 350 stars, 183 recovered, no search failure.
+
+### The limits
+
+- **Coverage rests on 7 to 11 fits, so it can only find large faults.** For the radius ratio 36 % of the fits lie within 1 sigma and 73 % within 2; for T14 45 % and 73 %. Those errors may be too small. At an ordinary level of 0.05, three of these four tests would have failed.
+- **All 11 scored fits are of single events.** No duo fit was scored.
+- **No real duo was tested, only injected ones.** The test is on the 183 recovered of 700. It says that the period survives when a duo is found, not how often a duo is found.
+- **Detection depends on the frozen definition of "expected detectable".** With information factor 1 (the uncalibrated model) it is 48 of 61, 78.7 % (66.3 to 88.1 %), which is below 0.80; with 0.69 it is 47 of 51, 92.2 %. Both are reported for information, as section 3 says.
+- **Most detected objects gave the search several chances:** 46 of the 52 have three or more covered epochs. Only 6 have one or two, which is what the survey looks for.
+- **One periodic fit had an infinite period (fault b1).** It is TOI-5120 b. Its radius ratio and T14 (z = 0.24 and 0.05 in the report) come from the same fit and are not to be used either.
+- **The first fit test between the machines failed, the second one passed.** Both are given below and in the first amendment of 2026-12-28.
+
+### What it means
+
+- Candidates from campaigns after this point come from a validated search, within the limits above.
+- Campaigns 1 to 20 and the published paper stay "exploratory, validation incomplete". This result changes none of their numbers or verdicts.
+- Periods from the periodic fitter stay "not validated" (section 6).
+- Nothing is a planet, and nothing is a planet candidate because of this result.
+- The gate record holds for one state: configuration `ff947efc`, source tree `5b7424bb`, configuration tree `58d86d5d`. The export compares all three. Adding campaigns 21 to 28 to `configs/` changes the configuration tree, so the export would refuse them until it is decided how the record carries over. That is not decided here.
+
+### How it ran
+
+All times are UTC, 2026-12-28. Everything from the bases on ran on a Google Colab CPU machine (8 cores, 50 GB). The code there was `2a1da66`, with the scripts of `scripts/colab_fold2_exam/`; `src` and `configs` are as in `77da38f`, as the tree hashes in the gate record confirm. The data packed on the development machine arrived with the same sha256 (`f3c70fed…`).
+
+| Step | Where | Time | Result |
+|---|---|---|---|
+| Fetch | Colab; star list and target lists from the development machine | until 12:21 | 333 stars, 6,743 files; the other 56 stars were there already |
+| Light-curve tables, frozen list of bases | Colab | 13:57 to 14:02 | 389 stars, 0 left to fetch |
+| Bases | Colab | 14:08 to 16:05 | 26 CCD-sectors decided |
+| Amendment public (`19e4fc1`) | | 17:51:37 | |
+| Search | Colab | 17:51 to 18:11 | 389 of 389 stars, no failure |
+| Second fit test | Colab | ended 19:00 | passed |
+| Evaluation and fits | Colab | 19:03 to 19:08 | 14 of 14 fitted |
+| Report, first try | Colab | after 19:08 | stopped before any statistic (second amendment) |
+| Injected duos | Colab | 19:16 to 19:52 | 700 searched, 183 recovered |
+| Second amendment public (`bd4883f`) | | 19:37:41 | |
+| Report | Colab | 19:52:40 | passed |
+
+The injected duos were started 21 minutes before the amendment that allows running them ahead of the report was public. They use their own fixed seed, and section 4 needed them in any case, because no real duo case counts.
+
+**Back on the development machine.** The results (7,826 files, archive sha256 `9650c69a…`) were copied into the data directory and each was checked by sha256. Nothing in the gate, injection and cotrending folders had changed since the data were packed; the sealed files of earlier folds were not opened for this. The 183 files that differed are kept in `stages/before_fold2_import`. **The fold 2 light-curve tables are not in the archive** and so not on the development machine; the raw files they are made from are in Google Drive, `GOLGE/golge-fold2`.
+
+### What the first amendment left open
+
+**Second fit test** (`fitcheck.log`): passed, all five parts. 87 injections, each fitted with two seeds.
+
+| Shift, in sigma | T0 | Radius ratio | T14 | Together | Limit |
+|---|---|---|---|---|---|
+| Mean between machines | −0.0016 | +0.0039 | +0.0065 | | 0.05 |
+| rms between machines | 0.0501 | 0.0578 | 0.0722 | 0.0607 | 0.2 |
+| rms between seeds | 0.0532 | 0.0851 | 0.0581 | 0.0669 | |
+| Added by the machine | | | | 0.0000 | 0.1 |
+
+The inputs were the same for all 87, every fit converged, and the median ratio of the error bars is 1.0000 for each parameter. The largest single shift between the machines is 0.427 sigma (T14).
+
+**Bases.** 12 of the 26 CCD-sectors got a basis and 14 did not. Before, 75 of 99 got one. The 99 are only CCD-sectors whose retention could be measured; in 2 of fold 2's 26 it could not, so the like-for-like count is 12 of 24. Why the share is lower is not known. The other machine is not the reason as far as it was tested: `p4_fold2_bases_check.py` rebuilt 5 earlier CCD-sectors, chosen by rule (3 with a basis, 2 without), with the same decisions, identical basis vectors and retention losses equal within 1e-14 (`basescheck.log`). Sectors without a basis are searched uncotrended, with the higher thresholds.
+
+**Star lists from the queue.** The check of the queued query went through the stored tiles in the same order as the check of the direct query, which had compared 6.
+- The first try compared one tile, equal, and got no answer for the next within 30 min (`tilecheck.log`).
+- A second try, with a limit of 4 min for each request, went on until 19:50. It compared 4 tiles, that one included, each with the same rows, order and values; the next had no answer (`tilecheck2.log`).
+- The last two fields (sector 41, camera 1, CCD 1 and sector 52, camera 4, CCD 2) were asked in boxes of 1 deg, which answered in 11 to 29 s (`tiles3.log`), after the queue had not answered whole fields for up to 30 min (`tiles2.log`).
+
+**Two more files that ran,** added unchanged to `scripts/colab_fold2_exam/`. sha256:
+
+| File | sha256 |
+|---|---|
+| `auto.sh` | `54b752e7929bbb5ebb86f0f84ddc1063a71b809e15abd14864fb0821ba0e3781` |
+| `p4_fold2_bases_check.py` | `693ff252c4190b5dc01d8e797b737c1bc50e10bc16fa63809d04406f9ad407db` |

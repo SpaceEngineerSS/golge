@@ -1,6 +1,6 @@
 # Notes on fetching many TESS light curves from MAST
 
-What made our downloads fast or slow, with the numbers we measured. All of it was seen on 28 December 2026, from a Google Colab machine and on a day when MAST was slow, mostly once per case. Measure again before relying on a number. Written with the help of an AI assistant (Claude); the scripts are in `scripts/colab_fold2_exam/` and `scripts/colab_fold2_aws/`.
+What made our downloads fast or slow, with the numbers we measured. All of it was seen on 28 December 2026, from a Google Colab machine and on a day when MAST was slow, mostly once per case. Measure again before relying on a number. Written with the help of an AI assistant; the scripts are in `scripts/colab_fold2_exam/` and `scripts/colab_fold2_aws/`.
 
 ## Short version
 
@@ -23,6 +23,8 @@ The question: all QLP observations of some sectors within 2 deg of a position. T
 
 - MAST cuts a direct query off after 60 s. A queued one is not cut off: send it with `PHASE=RUN`, read `<job>/phase` until it says `COMPLETED`, then read `<job>/results/result`.
 - The queue is not always fast. Four other fields sent at the same time had no answer after 10 minutes, so keep working on the fields you have.
+- The queue cuts an answer at 100,000 rows. One field asked for 10 sectors at once came back with exactly that number.
+- When whole fields hung in the queue (no answer after 30 minutes), boxes of 1 deg, also sent to the queue, answered in 10 to 30 s each.
 - Many direct queries at once made things worse. We sent up to six and got almost nothing back.
 - `sequence_number IN (a, b, c)` took 5 s where `sequence_number = a` took 29 s for the same box. Asking for three sectors and dropping two can be faster than asking for one.
 - The answer always carried an `OVERFLOW` status, also when it was complete. Do not trust the status; compare the number of rows with a separate `COUNT(*)`.
@@ -56,4 +58,4 @@ List that directory and take the one `_llc.fits` file. If there is not exactly o
 
 ## What did not work
 
-Cutting the area into ever smaller boxes, short timeouts with quick repeats, more parallel direct queries, and a `CONTAINS(POINT, CIRCLE)` direct query. They cost us about 40 minutes. We should have looked for the 60 s limit and the queue first.
+Cutting the area into ever smaller boxes for direct queries, short timeouts with quick repeats, more parallel direct queries, and a `CONTAINS(POINT, CIRCLE)` direct query. They cost us about 40 minutes. We should have looked for the 60 s limit and the queue first.

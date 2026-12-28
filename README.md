@@ -7,7 +7,9 @@ Searches TESS full-frame-image light curves of faint, never-targeted stars for l
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](pyproject.toml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25426525.svg)](https://doi.org/10.5281/zenodo.25426525)
 
-> **Status: exploratory, validation incomplete.** The project's validation gate has not passed (fold 1 failed; [report](docs/reports/p3-gate-fold1.md)). Nothing found here is a vetted candidate, and nothing is called a planet.
+> **Status: every result published so far is exploratory, validation incomplete.** That covers campaigns 1 to 20 and the survey paper. Nothing found here is a vetted candidate, and nothing is called a planet.
+>
+> Version 2 of the validation gate passed on 28 December 2026 on its last fresh fold ([report, Part B](docs/reports/p4-gate-v2-proposal.md)), after version 1 had failed on fold 1 ([report](docs/reports/p3-gate-fold1.md)). It applies to campaigns run after that date, not to earlier results. Its limits: 48 of 52 expected-detectable objects were found, but the fitted errors were tested on only 7 to 11 single-event fits and may be too small for the radius ratio and the duration; duos were tested only with injected signals; periods from the periodic fitter are not validated.
 
 ## The question
 

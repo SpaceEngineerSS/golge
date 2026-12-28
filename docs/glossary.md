@@ -14,7 +14,7 @@
 
 **Edge rule.** A triage rule that sets aside an event too close to the start or end of an orbit, where scattered light and ramps are common.
 
-**Exploratory.** The label of every result of this survey: "exploratory, validation incomplete". The validation gate has not passed.
+**Exploratory.** The label of every result of campaigns 1 to 20 and of the survey paper: "exploratory, validation incomplete". The validation gate passed only afterwards, on 2026-12-28, and with limits ([Part B](reports/p4-gate-v2-proposal.md)).
 
 **FAR.** False-alarm rate: how often the search finds an event of a given strength in null realisations of the same star's data.
 

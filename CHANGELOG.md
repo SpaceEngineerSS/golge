@@ -4,6 +4,13 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Validation
+
+- Version 2 of the validation gate passed on fold 2, its last fresh fold, on 2026-12-28 ([report, Part B](docs/reports/p4-gate-v2-proposal.md)): 48 of 52 expected-detectable objects detected (92.3 %), the true period among the aliases of all 183 recovered injected duos, coverage and bias passed for T0, radius ratio and T14.
+- Its limits: coverage rests on 7 to 11 single-event fits, and the errors of the radius ratio and T14 may be too small; no real duo was tested; detection would be 48 of 61 (78.7 %) under the uncalibrated model; periods from the periodic fitter stay not validated (fault b1).
+- It applies to campaigns run after that date. Campaigns 1 to 20 and the published paper stay "exploratory, validation incomplete".
+- The code that ran fold 2 on Google Colab is in `scripts/colab_fold2_aws/` and `scripts/colab_fold2_exam/`.
+
 ### Fixed
 
 - The README and the research note (`paper/rnaas.tex`) no longer call TIC 28245562 a single-transit candidate. Both follow version 2 of the survey paper: a 95.0-day spectroscopic binary in Gaia DR4, whose event is most likely an eclipse of it. The note cites version 2 (`paper/refs.bib`).
