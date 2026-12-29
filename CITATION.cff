@@ -28,8 +28,10 @@ abstract: >-
   and for duo transits whose two events lie years apart. It detrends and
   cotrends the light curves, searches them, triages the events with
   pre-registered rules, measures its sensitivity by injection and recovery,
-  and vets the survivors at the pixel level. Its outputs are exploratory:
-  the project's validation gate has not passed.
+  and vets the survivors at the pixel level. The published results
+  (campaigns 1 to 20) are exploratory. Version 2 of the project's validation
+  gate passed afterwards, on 2026-12-28, with limits, and applies only to
+  later campaigns.
 authors:
   - family-names: "Gümüş"
     given-names: "Mehmet"
