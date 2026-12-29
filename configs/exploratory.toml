@@ -110,6 +110,14 @@ earlier_campaigns = [
     "campaign-18",
     "campaign-19",
     "campaign-20",
+    "campaign-21",
+    "campaign-22",
+    "campaign-23",
+    "campaign-24",
+    "campaign-25",
+    "campaign-26",
+    "campaign-27",
+    "campaign-28",
 ]
 # Cost terms (operator rule of 2026-12-09; scripts/p3_campaign_requeue.py).
 # The rule above ranks by the most sectors: campaign 3 has 18 sectors and 24
@@ -515,6 +523,159 @@ radius_deg = 2.5
 ring = 8
 flag = ""
 
+[fields.campaign-21]
+# Place 1 of the ranking of 2026-12-18 ([field_rule] on the 15 x 7.5 deg grid,
+# with the novelty test on the ring; scripts/p3_campaign_requeue.py on the
+# candidate table of 2026-12-18; docs/reports/p3-campaign-queue-fields.md),
+# approved on 2026-12-20 (docs/reports/p4-campaign-plan.md, section 2):
+# galactic latitude +25.8 deg, ecliptic latitude +60.9 deg; QLP sectors at the
+# centre 25, 26, 40, 52, 53, 79, 80 (4 seasons); with the ring of the field
+# (TESScut, 2026-12-18) 9 sectors, adding 54, 74; 2 of the 9 at 30 min; none
+# Hawthorn-used at the centre or on the ring; expected share of the centre's
+# CCD-sectors without a basis 0.364. Not drawn yet.
+ra = 270.0
+dec = 37.5
+# 2140 TIC stars of the target magnitudes within 1.5 deg; the radius is the
+# smallest multiple of 0.5 deg expected to hold the target number (2794
+# eligible expected at 47 % eligible, as in campaign 2), at most 4 deg.
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-22]
+# Place 2 of the ranking of 2026-12-18 ([field_rule] on the 15 x 7.5 deg grid,
+# with the novelty test on the ring; scripts/p3_campaign_requeue.py on the
+# candidate table of 2026-12-18; docs/reports/p3-campaign-queue-fields.md),
+# approved on 2026-12-20 (docs/reports/p4-campaign-plan.md, section 2):
+# galactic latitude +46.3 deg, ecliptic latitude +53.9 deg; QLP sectors at the
+# centre 14, 21, 41, 47, 48, 74, 75 (5 seasons); with the ring of the field
+# (TESScut, 2026-12-18) 11 sectors, adding 15, 20, 40, 60; 4 of the 11 at 30
+# min; none Hawthorn-used at the centre or on the ring; expected share of the
+# centre's CCD-sectors without a basis 0.364. Not drawn yet.
+ra = 165.0
+dec = 67.5
+# 833 TIC stars of the target magnitudes within 1.5 deg; the radius is the
+# smallest multiple of 0.5 deg expected to hold the target number (2132
+# eligible expected at 47 % eligible, as in campaign 2), at most 4 deg.
+radius_deg = 3.5
+ring = 8
+flag = ""
+
+[fields.campaign-23]
+# Place 3 of the ranking of 2026-12-18 ([field_rule] on the 15 x 7.5 deg grid,
+# with the novelty test on the ring; scripts/p3_campaign_requeue.py on the
+# candidate table of 2026-12-18; docs/reports/p3-campaign-queue-fields.md),
+# approved on 2026-12-20 (docs/reports/p4-campaign-plan.md, section 2):
+# galactic latitude +57.1 deg, ecliptic latitude +57.8 deg; QLP sectors at the
+# centre 21, 22, 41, 48, 49, 75, 76 (4 seasons); with the ring of the field
+# (TESScut, 2026-12-18) 10 sectors, adding 14, 15, 16; 5 of the 10 at 30 min;
+# none Hawthorn-used at the centre or on the ring; expected share of the
+# centre's CCD-sectors without a basis 0.364. Not drawn yet.
+ra = 195.0
+dec = 60.0
+# 681 TIC stars of the target magnitudes within 1.5 deg; the radius is the
+# smallest multiple of 0.5 deg expected to hold the target number (2276
+# eligible expected at 47 % eligible, as in campaign 2), at most 4 deg.
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-24]
+# Place 4 of the ranking of 2026-12-18 ([field_rule] on the 15 x 7.5 deg grid,
+# with the novelty test on the ring; scripts/p3_campaign_requeue.py on the
+# candidate table of 2026-12-18; docs/reports/p3-campaign-queue-fields.md),
+# approved on 2026-12-20 (docs/reports/p4-campaign-plan.md, section 2):
+# galactic latitude +37.0 deg, ecliptic latitude +47.7 deg; QLP sectors at the
+# centre 14, 20, 40, 47, 60, 74 (6 seasons); with the ring of the field
+# (TESScut, 2026-12-18) 10 sectors, adding 21, 26, 41, 53; 4 of the 10 at 30
+# min; none Hawthorn-used at the centre or on the ring; expected share of the
+# centre's CCD-sectors without a basis 0.39. Not drawn yet.
+ra = 135.0
+dec = 67.5
+# 977 TIC stars of the target magnitudes within 1.5 deg; the radius is the
+# smallest multiple of 0.5 deg expected to hold the target number (2500
+# eligible expected at 47 % eligible, as in campaign 2), at most 4 deg.
+radius_deg = 3.5
+ring = 8
+flag = ""
+
+[fields.campaign-25]
+# Place 5 of the ranking of 2026-12-18 ([field_rule] on the 15 x 7.5 deg grid,
+# with the novelty test on the ring; scripts/p3_campaign_requeue.py on the
+# candidate table of 2026-12-18; docs/reports/p3-campaign-queue-fields.md),
+# approved on 2026-12-20 (docs/reports/p4-campaign-plan.md, section 2):
+# galactic latitude +20.9 deg, ecliptic latitude +45.9 deg; QLP sectors at the
+# centre 26, 40, 53, 79, 80 (4 seasons); with the ring of the field (TESScut,
+# 2026-12-18) 6 sectors, adding 52; 1 of the 6 at 30 min; none Hawthorn-used
+# at the centre or on the ring; expected share of the centre's CCD-sectors
+# without a basis 0.318. Not drawn yet.
+ra = 270.0
+dec = 22.5
+# 2998 TIC stars of the target magnitudes within 1.5 deg; the radius is the
+# smallest multiple of 0.5 deg expected to hold the target number (2505
+# eligible expected at 47 % eligible, as in campaign 2), at most 4 deg.
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-26]
+# Place 6 of the ranking of 2026-12-18 ([field_rule] on the 15 x 7.5 deg grid,
+# with the novelty test on the ring; scripts/p3_campaign_requeue.py on the
+# candidate table of 2026-12-18; docs/reports/p3-campaign-queue-fields.md),
+# approved on 2026-12-20 (docs/reports/p4-campaign-plan.md, section 2):
+# galactic latitude +37.4 deg, ecliptic latitude +59.7 deg; QLP sectors at the
+# centre 25, 51, 52, 78, 79 (3 seasons); with the ring of the field (TESScut,
+# 2026-12-18) 8 sectors, adding 24, 26, 53; 3 of the 8 at 30 min; none
+# Hawthorn-used at the centre or on the ring; expected share of the centre's
+# CCD-sectors without a basis 0.318. Not drawn yet.
+ra = 255.0
+dec = 37.5
+# 1296 TIC stars of the target magnitudes within 1.5 deg; the radius is the
+# smallest multiple of 0.5 deg expected to hold the target number (2436
+# eligible expected at 47 % eligible, as in campaign 2), at most 4 deg.
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-27]
+# Place 7 of the ranking of 2026-12-18 ([field_rule] on the 15 x 7.5 deg grid,
+# with the novelty test on the ring; scripts/p3_campaign_requeue.py on the
+# candidate table of 2026-12-18; docs/reports/p3-campaign-queue-fields.md),
+# approved on 2026-12-20 (docs/reports/p4-campaign-plan.md, section 2):
+# galactic latitude +61.7 deg, ecliptic latitude +44.6 deg; QLP sectors at the
+# centre 24, 50, 51, 77, 78 (3 seasons); with the ring of the field (TESScut,
+# 2026-12-18) 6 sectors, adding 23; 2 of the 6 at 30 min; none Hawthorn-used
+# at the centre or on the ring; expected share of the centre's CCD-sectors
+# without a basis 0.318. Not drawn yet.
+ra = 225.0
+dec = 30.0
+# 700 TIC stars of the target magnitudes within 1.5 deg; the radius is the
+# smallest multiple of 0.5 deg expected to hold the target number (2340
+# eligible expected at 47 % eligible, as in campaign 2), at most 4 deg.
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-28]
+# Place 8 of the ranking of 2026-12-18 ([field_rule] on the 15 x 7.5 deg grid,
+# with the novelty test on the ring; scripts/p3_campaign_requeue.py on the
+# candidate table of 2026-12-18; docs/reports/p3-campaign-queue-fields.md),
+# approved on 2026-12-20 (docs/reports/p4-campaign-plan.md, section 2; the
+# reserve, in case a field comes out short): galactic latitude -15.2 deg,
+# ecliptic latitude +37.7 deg; QLP sectors at the centre 15, 41, 55, 82 (4
+# seasons); with the ring of the field (TESScut, 2026-12-18) 5 sectors, adding
+# 14; 2 of the 5 at 30 min; none Hawthorn-used at the centre or on the ring;
+# expected share of the centre's CCD-sectors without a basis 0.345. Not drawn
+# yet.
+ra = 315.0
+dec = 22.5
+# 4040 TIC stars of the target magnitudes within 1.5 deg; the radius is the
+# smallest multiple of 0.5 deg expected to hold the target number (3376
+# eligible expected at 47 % eligible, as in campaign 2), at most 4 deg.
+radius_deg = 2.0
+ring = 8
+flag = ""
+
 # The queue of campaigns after campaign 2 (operator instruction of
 # 2026-12-06; scripts/p3_campaign_chain.sh). Operational: not read by the
 # search.
@@ -536,8 +697,10 @@ enabled = false
 # help desk asks that no server sits idle after a job). It starts nothing by
 # itself. 12 to 20: the nine fields that pass the field rule
 # (docs/reports/p3-campaign-queue-fields.md, 2026-12-17); the operator asked
-# for fifteen, and no more pass.
-series = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+# for fifteen, and no more pass. 21 to 28: the second stage, seven fields and
+# one reserve of the denser grid (docs/reports/p4-campaign-plan.md, approved
+# on 2026-12-20); campaigns 7 to 20 are finished and left the list.
+series = [21, 22, 23, 24, 25, 26, 27, 28]
 batch = 5
 # A campaign that has not begun does not start after this time: 09:00 local
 # time (UTC+3) of 2026-12-06, the operator's limit for that night. A new

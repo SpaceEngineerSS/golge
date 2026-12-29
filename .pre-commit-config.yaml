@@ -20,7 +20,9 @@ repos:
         name: ruff format
         entry: uv run --no-sync ruff format
         language: system
-        types: [python]
+        # Markdown too: CI runs "ruff format --check .", which reads the
+        # Python examples in Markdown files.
+        types_or: [python, markdown]
       - id: mypy
         name: mypy
         entry: uv run --no-sync mypy

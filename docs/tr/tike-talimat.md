@@ -1,5 +1,7 @@
 # TIKE kiti (Linux taşıması): ne yapılacak
 
+> **Not (2026-12-29).** Aşağıdaki bölümler kampanya 4-20 içindir ve yazıldıkları günün kaydıdır; kampanya 21-28 için talimat değildir. `<veri klasörü>/tike-kit/` klasörü artık yok. Kampanya 21-28 `configs/exploratory.toml` içinde tanımlı ama hiçbir yıldız çekilmedi. Nerede çalışacakları (TIKE ya da Google Colab) küçük bir denemeden sonra kararlaştırılacak; yeni talimat o zaman yazılacak ([kampanya planı](../reports/p4-campaign-plan.md)).
+
 **Hiçbir kampanya siz söylemeden başlamaz.** Aşağıdaki 1. ve 2. adımlar yalnızca kurar ve eşdeğerliği denetler. Kampanya 4'ü başlatan komut 4. adımdadır; onu MAST yardım masasının yanıtından ve eşdeğerlik denetimi geçtikten sonra siz çalıştırırsınız.
 
 Bu klasördeki dosyalar (`<veri klasörü>/tike-kit/`):

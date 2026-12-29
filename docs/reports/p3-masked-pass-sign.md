@@ -98,9 +98,18 @@ def test_refine_returns_none_when_the_masked_flux_has_no_dip() -> None:
     half = 0.5 * float(masked_cfg["width_factor"]) * trial
     flux[np.abs(time - t0) < half] += 1.5e-3
     event = single.SingleEvent(
-        t0_btjd=t0, duration_days=trial, depth=2e-3, depth_err=2e-4, snr=12.0,
-        coverage=1.0, n_points=180, sector=30, product="TESS-SPOC",
-        sigma_w=1e-3, sigma_r=0.0, window_days=3.4,
+        t0_btjd=t0,
+        duration_days=trial,
+        depth=2e-3,
+        depth_err=2e-4,
+        snr=12.0,
+        coverage=1.0,
+        n_points=180,
+        sector=30,
+        product="TESS-SPOC",
+        sigma_w=1e-3,
+        sigma_r=0.0,
+        window_days=3.4,
     )
     found = single.refine((time, flux, 600 / 86400), event, durations, (cfg, masked_cfg))
     assert found is None

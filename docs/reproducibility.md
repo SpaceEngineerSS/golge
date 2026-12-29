@@ -28,7 +28,7 @@ Nothing has to be downloaded by hand. Each stage fetches what it needs from publ
 | Second look | `bash scripts/p3_second_look.sh <N>` | `<data>/previews/campaign-<N>@<commit>/second_look/` |
 | Eclipsing-binary candidates | `bash scripts/p3_eb_candidates.sh <N>` | `<data>/previews/campaign-<N>@<commit>/eb_candidates/` |
 | Triage recovery (injection and recovery; synthetic) | `bash scripts/p3_triage_recovery.sh plan run measure report` | `<data>/triage_recovery/` |
-| Validation gate on its sealed fold | `bash scripts/p3_gate_run_chain.sh` | `<data>/campaigns/validation/` |
+| Validation gate, for the record only: every fold is used or sealed, so no step of it is run again ([how fold 2 ran](reports/p4-gate-v2-proposal.md)) | fold 2: `scripts/p4_gate_v2_fold2.py`, `scripts/colab_fold2_exam/exam.sh` | `<data>/campaigns/gate/` |
 | Vetting of survivors | `bash scripts/p3_vetting.sh <TIC> [<TIC>...]` | `<data>/previews/vetting@<commit>/<TIC>/` |
 | Follow-up of one single event | `bash scripts/p3_followup.sh <TIC>` | `<data>/previews/followup@<commit>/<TIC>/` |
 | The paper | `make -C paper` | `paper/build/` |

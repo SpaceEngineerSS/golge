@@ -30,7 +30,7 @@ flowchart TD
     F --> H["Vetting T1-T6<br/>pixels, neighbours, fit,<br/>periods, catalogues"]
     H --> I["Follow-up F1-F6<br/>all TESS data, period limits,<br/>archives, PRF fit"]
     J["Injection and recovery<br/>(synthetic)"] -.-> F
-    K["Validation gate<br/>(literature objects, sealed folds)"] -.-> L["Export<br/>refused until the gate passes"]
+    K["Validation gate<br/>(literature objects, sealed folds)"] -.-> L["Export<br/>refused unless the gate<br/>record holds"]
     I -.-> L
 ```
 

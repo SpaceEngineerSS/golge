@@ -2,6 +2,13 @@
 
 **Label: exploratory, validation incomplete.** Approved by the author as a plan on 2026-12-20; nothing here has been run. The TIKE kit is built and installed only after gate fold 2 has passed. It plans the second stage of the survey: about 50,000 searched stars, under [pre-registration 2](../preregistration-2.md), after gate version 2 ([proposal](p4-gate-v2-proposal.md)).
 
+**Note, 2026-12-29.** The text below is the plan as approved on 2026-12-20. Since then:
+- Gate version 2 passed on fold 2 on 2026-12-28, with limits ([Part B](p4-gate-v2-proposal.md)). Its record carries over to these campaigns only under the rule of [ADR 0001](../decisions/0001-scope.md), amendment of 2026-12-28.
+- The eight fields of section 2 are in `configs/exploratory.toml`, with `[queue] enabled = false`. Their values were checked against the queue file, and none overlaps an earlier campaign or another of the eight. No star has been drawn, so the data archive of the kit holds no selections of campaigns 21 to 28 yet (section 4).
+- Where the campaigns run, on TIKE or on Google Colab, is decided after a small trial. Section 6 is to be rewritten then; until then it is not an instruction.
+- The known-object tables were refreshed on 2026-12-29 (ExoFOP TOIs and CTOIs, NASA Exoplanet Archive, TESS EBs, Hawthorn et al. 2024). Stage 1 used the set of 2026-11-02, kept in `<data>/known-stage1-20261102/`.
+- The retention step of section 3 is not built.
+
 ## 1. How many campaigns
 
 Stage 1 searched 37,666 stars in 19 campaigns (2,000 drawn per campaign; campaign 14's field held only 1,667 eligible stars). Reaching 50,000 needs about 12,334 more stars: **7 campaigns of 2,000 (21 to 27), plus one reserve (28)** in case a field comes out short, as campaign 14 did. That gives 51,666 with 7 full campaigns, or 53,666 with all 8.

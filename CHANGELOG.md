@@ -12,6 +12,7 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 - The gate record of fold 2 carries over to campaigns 21 to 28 only under a rule written after its result was known ([ADR 0001](docs/decisions/0001-scope.md), amendment of 2026-12-28). `golge.validation.carryover` checks the rule: it lists every difference in `configs/` (by parsed value) and `src/` from the state the gate tested, and refuses all but the few the rule names. `uv.lock` must be the file the gate run was installed from (addition of 2026-12-29). `scripts/` is not covered, so the verdict says nothing about triage and vetting.
 - `golge export-candidates` tries the exact match first, then the carry-over rule, and says which one held. It now reads the gate record where `gate-report` writes it, and compares the hash that `gate-report` records; before, it looked in another folder and could not have accepted any record.
 - The code that ran fold 2 on Google Colab is in `scripts/colab_fold2_aws/` and `scripts/colab_fold2_exam/`.
+- The fields of campaigns 21 to 28 are in `configs/exploratory.toml`, as approved in the [campaign plan](docs/reports/p4-campaign-plan.md). The queue stays disabled and nothing has been drawn.
 
 ### Fixed
 
