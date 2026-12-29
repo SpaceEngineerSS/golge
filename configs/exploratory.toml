@@ -1,6 +1,8 @@
-# The exploratory campaign (operator instructions of 2026-12-02; plan in
-# docs/reports/p3-gate-fold1-postmortem.md, section 5). The gate has not
-# passed: nothing of this campaign is a validated result.
+# The exploratory campaigns (operator instructions of 2026-12-02; plan in
+# docs/reports/p3-gate-fold1-postmortem.md, section 5). The published results
+# (campaigns 1 to 20) are exploratory. Version 2 of the project's validation
+# gate passed afterwards, on 2026-12-28, with limits, and applies only to
+# later campaigns.
 
 [campaign]
 # The campaign a command works on is named by the environment variable
@@ -118,6 +120,42 @@ earlier_campaigns = [
     "campaign-26",
     "campaign-27",
     "campaign-28",
+    "campaign-29",
+    "campaign-30",
+    "campaign-31",
+    "campaign-32",
+    "campaign-33",
+    "campaign-34",
+    "campaign-35",
+    "campaign-36",
+    "campaign-37",
+    "campaign-38",
+    "campaign-39",
+    "campaign-40",
+    "campaign-41",
+    "campaign-42",
+    "campaign-43",
+    "campaign-44",
+    "campaign-45",
+    "campaign-46",
+    "campaign-47",
+    "campaign-48",
+    "campaign-49",
+    "campaign-50",
+    "campaign-51",
+    "campaign-52",
+    "campaign-53",
+    "campaign-54",
+    "campaign-55",
+    "campaign-56",
+    "campaign-57",
+    "campaign-58",
+    "campaign-59",
+    "campaign-60",
+    "campaign-61",
+    "campaign-62",
+    "campaign-63",
+    "campaign-64",
 ]
 # Cost terms (operator rule of 2026-12-09; scripts/p3_campaign_requeue.py).
 # The rule above ranks by the most sectors: campaign 3 has 18 sectors and 24
@@ -676,6 +714,379 @@ radius_deg = 2.0
 ring = 8
 flag = ""
 
+# Campaigns 29 to 64: places 9 to 44 of the ranking of 2026-12-18, in its
+# order and with none left out (p3_campaign_requeue_20261218_b.json;
+# docs/reports/p3-campaign-queue-fields.md, "44 fields pass"). Decided by the
+# author on 2026-12-29, after the stage-1 triage of campaigns 21 to 27 had
+# been read (docs/reports/p4-campaign-plan.md, note of 2026-12-29). Every
+# table is written from that file, and
+# tests/unit/test_campaign_fields_29_to_64.py compares them; each field was
+# checked against every one before it, as scripts/p3_campaign_requeue.py does.
+# No sector at a centre or on a ring was used by Hawthorn et al. (2024). The
+# radius is the smallest multiple of 0.5 deg expected to hold the target
+# number at 47 % eligible, as in campaign 2, at most 4 deg. Campaigns 49 to 64
+# lie in the ecliptic band ([field_rule] min_abs_ecl_lat_deg).
+
+[fields.campaign-29]
+# Place 9: galactic latitude +15.2 deg, ecliptic latitude +44.5 deg; QLP
+# sectors at the centre 19, 59, 73, 86; with the ring 19, 25, 52, 53, 59, 73,
+# 86; 2451 eligible stars expected.
+ra = 75.0
+dec = 67.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-30]
+# Place 10: galactic latitude -20.3 deg, ecliptic latitude +39.8 deg; QLP
+# sectors at the centre 16, 56, 83, 84; with the ring 16, 56, 57, 83, 84; 2106
+# eligible stars expected.
+ra = 345.0
+dec = 37.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-31]
+# Place 11: galactic latitude +22.5 deg, ecliptic latitude +29.6 deg; QLP
+# sectors at the centre 20, 47, 60, 73; with the ring 20, 47, 60, 73; 2546
+# eligible stars expected.
+ra = 105.0
+dec = 52.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-32]
+# Place 12: galactic latitude +24.3 deg, ecliptic latitude +37.0 deg; QLP
+# sectors at the centre 20, 47, 60, 73; with the ring 20, 47, 60, 73, 74; 2362
+# eligible stars expected.
+ra = 105.0
+dec = 60.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-33]
+# Place 13: galactic latitude +25.7 deg, ecliptic latitude +44.5 deg; QLP
+# sectors at the centre 20, 47, 60, 73; with the ring 19, 20, 26, 40, 47, 53,
+# 60, 73, 74; 2225 eligible stars expected.
+ra = 105.0
+dec = 67.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-34]
+# Place 14: galactic latitude -25.4 deg, ecliptic latitude +32.3 deg; QLP
+# sectors at the centre 56, 82, 83; with the ring 55, 56, 82, 83; 2829
+# eligible stars expected.
+ra = 330.0
+dec = 22.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-35]
+# Place 15: galactic latitude +20.2 deg, ecliptic latitude +22.2 deg; QLP
+# sectors at the centre 20, 47, 60; with the ring 20, 47, 60, 73; 2871
+# eligible stars expected.
+ra = 105.0
+dec = 45.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-36]
+# Place 16: galactic latitude -23.4 deg, ecliptic latitude +23.6 deg; QLP
+# sectors at the centre 18, 58, 85; with the ring 17, 18, 58, 85; 2766
+# eligible stars expected.
+ra = 30.0
+dec = 37.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-37]
+# Place 17: galactic latitude -25.3 deg, ecliptic latitude +28.5 deg; QLP
+# sectors at the centre 17, 57, 84; with the ring 17, 57, 84; 2499 eligible
+# stars expected.
+ra = 15.0
+dec = 37.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-38]
+# Place 18: galactic latitude +31.3 deg, ecliptic latitude +37.5 deg; QLP
+# sectors at the centre 25, 52, 79; with the ring 25, 52, 79; 2205 eligible
+# stars expected.
+ra = 255.0
+dec = 15.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-39]
+# Place 19: galactic latitude +34.0 deg, ecliptic latitude +44.9 deg; QLP
+# sectors at the centre 25, 52, 79; with the ring 25, 26, 52, 79; 2777
+# eligible stars expected.
+ra = 255.0
+dec = 22.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-40]
+# Place 20: galactic latitude +36.0 deg, ecliptic latitude +52.3 deg; QLP
+# sectors at the centre 25, 52, 79; with the ring 25, 26, 51, 52, 78, 79; 2589
+# eligible stars expected.
+ra = 255.0
+dec = 30.0
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-41]
+# Place 21: galactic latitude -32.8 deg, ecliptic latitude +21.7 deg; QLP
+# sectors at the centre 17, 57, 84; with the ring 17, 57, 84; 2523 eligible
+# stars expected.
+ra = 15.0
+dec = 30.0
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-42]
+# Place 22: galactic latitude +31.4 deg, ecliptic latitude +31.2 deg; QLP
+# sectors at the centre 20, 47, 60; with the ring 20, 47, 60; 2384 eligible
+# stars expected.
+ra = 120.0
+dec = 52.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-43]
+# Place 23: galactic latitude -19.8 deg, ecliptic latitude +30.6 deg; QLP
+# sectors at the centre 55, 82; with the ring 55, 82; 2700 eligible stars
+# expected.
+ra = 315.0
+dec = 15.0
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-44]
+# Place 24: galactic latitude -24.2 deg, ecliptic latitude +23.5 deg; QLP
+# sectors at the centre 55, 82; with the ring 55, 81, 82; 2111 eligible stars
+# expected.
+ra = 315.0
+dec = 7.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-45]
+# Place 25: galactic latitude -27.0 deg, ecliptic latitude +33.2 deg; QLP
+# sectors at the centre 56, 83; with the ring 56, 83; 2499 eligible stars
+# expected.
+ra = 345.0
+dec = 30.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-46]
+# Place 26: galactic latitude -33.5 deg, ecliptic latitude +26.5 deg; QLP
+# sectors at the centre 56, 83; with the ring 56, 83; 2568 eligible stars
+# expected.
+ra = 345.0
+dec = 22.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-47]
+# Place 27: galactic latitude +57.2 deg, ecliptic latitude +41.7 deg; QLP
+# sectors at the centre 48, 75; with the ring 21, 48, 75; 2306 eligible stars
+# expected.
+ra = 165.0
+dec = 52.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-48]
+# Place 28: galactic latitude -17.8 deg, ecliptic latitude +35.2 deg; QLP
+# sectors at the centre 17, 57, 84, 85; with the ring 17, 57, 58, 84, 85; 2272
+# eligible stars expected.
+ra = 15.0
+dec = 45.0
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-49]
+# Place 29: galactic latitude +61.4 deg, ecliptic latitude +7.9 deg; QLP
+# sectors at the centre 22, 45, 46, 49, 72; with the ring 22, 45, 46, 49, 72;
+# 2353 eligible stars expected.
+ra = 165.0
+dec = 15.0
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-50]
+# Place 30: galactic latitude +51.0 deg, ecliptic latitude +9.6 deg; QLP
+# sectors at the centre 21, 45, 46, 48, 72; with the ring 21, 45, 46, 48, 72;
+# 2350 eligible stars expected.
+ra = 150.0
+dec = 22.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-51]
+# Place 31: galactic latitude +35.1 deg, ecliptic latitude -2.0 deg; QLP
+# sectors at the centre 44, 45, 46, 72; with the ring 44, 45, 46, 72; 2132
+# eligible stars expected.
+ra = 135.0
+dec = 15.0
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-52]
+# Place 32: galactic latitude +37.7 deg, ecliptic latitude +5.2 deg; QLP
+# sectors at the centre 44, 45, 46, 72; with the ring 21, 44, 45, 46, 48, 72;
+# 2718 eligible stars expected.
+ra = 135.0
+dec = 22.5
+radius_deg = 3.5
+ring = 8
+flag = ""
+
+[fields.campaign-53]
+# Place 33: galactic latitude +39.6 deg, ecliptic latitude +12.4 deg; QLP
+# sectors at the centre 21, 44, 45, 46; with the ring 21, 44, 45, 46, 47, 48,
+# 71, 72; 2444 eligible stars expected.
+ra = 135.0
+dec = 30.0
+radius_deg = 3.5
+ring = 8
+flag = ""
+
+[fields.campaign-54]
+# Place 34: galactic latitude -18.6 deg, ecliptic latitude +12.8 deg; QLP
+# sectors at the centre 54, 81, 92; with the ring 54, 81, 92; 3322 eligible
+# stars expected.
+ra = 300.0
+dec = -7.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-55]
+# Place 35: galactic latitude -28.3 deg, ecliptic latitude +16.3 deg; QLP
+# sectors at the centre 55, 81, 82; with the ring 55, 81, 82; 2795 eligible
+# stars expected.
+ra = 315.0
+dec = 0.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-56]
+# Place 36: galactic latitude -31.9 deg, ecliptic latitude +9.2 deg; QLP
+# sectors at the centre 55, 81, 92; with the ring 55, 81, 92; 2538 eligible
+# stars expected.
+ra = 315.0
+dec = -7.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-57]
+# Place 37: galactic latitude +66.9 deg, ecliptic latitude +6.9 deg; QLP
+# sectors at the centre 46, 49, 72; with the ring 22, 23, 45, 46, 49, 72; 2102
+# eligible stars expected.
+ra = 180.0
+dec = 7.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-58]
+# Place 38: galactic latitude +17.7 deg, ecliptic latitude +14.7 deg; QLP
+# sectors at the centre 20, 47, 60; with the ring 20, 44, 47, 60, 73; 2066
+# eligible stars expected.
+ra = 105.0
+dec = 37.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-59]
+# Place 39: galactic latitude +29.1 deg, ecliptic latitude +16.6 deg; QLP
+# sectors at the centre 20, 47, 60; with the ring 20, 47, 60; 2638 eligible
+# stars expected.
+ra = 120.0
+dec = 37.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-60]
+# Place 40: galactic latitude +70.3 deg, ecliptic latitude +12.8 deg; QLP
+# sectors at the centre 23, 46, 50; with the ring 23, 46, 50, 91; 2092
+# eligible stars expected.
+ra = 195.0
+dec = 7.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-61]
+# Place 41: galactic latitude -36.0 deg, ecliptic latitude +18.5 deg; QLP
+# sectors at the centre 55, 82; with the ring 55, 82; 2788 eligible stars
+# expected.
+ra = 330.0
+dec = 7.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-62]
+# Place 42: galactic latitude -39.9 deg, ecliptic latitude +19.7 deg; QLP
+# sectors at the centre 56, 83; with the ring 56, 83; 2260 eligible stars
+# expected.
+ra = 345.0
+dec = 15.0
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-63]
+# Place 43: galactic latitude +43.4 deg, ecliptic latitude +9.2 deg; QLP
+# sectors at the centre 51, 91; with the ring 51, 91; 2091 eligible stars
+# expected.
+ra = 225.0
+dec = -7.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-64]
+# Place 44: galactic latitude +55.3 deg, ecliptic latitude -1.0 deg; QLP
+# sectors at the centre 46, 91; with the ring 46, 91; 2547 eligible stars
+# expected.
+ra = 195.0
+dec = -7.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
 # The queue of campaigns after campaign 2 (operator instruction of
 # 2026-12-06; scripts/p3_campaign_chain.sh). Operational: not read by the
 # search.
@@ -700,7 +1111,13 @@ enabled = false
 # for fifteen, and no more pass. 21 to 28: the second stage, seven fields and
 # one reserve of the denser grid (docs/reports/p4-campaign-plan.md, approved
 # on 2026-12-20); campaigns 7 to 20 are finished and left the list.
-series = [21, 22, 23, 24, 25, 26, 27, 28]
+# 21 to 27 are finished (docs/reports/p4-campaign-21-27-run.md) and left the
+# list; 28 to 64 are the author's decision of 2026-12-29 (the campaign plan).
+series = [
+    28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+    41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53,
+    54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64,
+]
 batch = 5
 # A campaign that has not begun does not start after this time: 09:00 local
 # time (UTC+3) of 2026-12-06, the operator's limit for that night. A new

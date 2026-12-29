@@ -5,9 +5,17 @@
 **Note, 2026-12-29.** The text below is the plan as approved on 2026-12-20. Since then:
 - Gate version 2 passed on fold 2 on 2026-12-28, with limits ([Part B](p4-gate-v2-proposal.md)). Its record carries over to these campaigns only under the rule of [ADR 0001](../decisions/0001-scope.md), amendment of 2026-12-28.
 - The eight fields of section 2 are in `configs/exploratory.toml`, with `[queue] enabled = false`. Their values were checked against the queue file, and none overlaps an earlier campaign or another of the eight. No star has been drawn, so the data archive of the kit holds no selections of campaigns 21 to 28 yet (section 4).
-- Where the campaigns run, on TIKE or on Google Colab, is decided after a small trial. Section 6 is to be rewritten then; until then it is not an instruction.
+- Where the campaigns run, on TIKE or on Google Colab, is decided after a small trial (decided the same day: Colab, section 6).
 - The known-object tables were refreshed on 2026-12-29 (ExoFOP TOIs and CTOIs, NASA Exoplanet Archive, TESS EBs, Hawthorn et al. 2024). Stage 1 used the set of 2026-11-02, kept in `<data>/known-stage1-20261102/`.
 - The retention step of section 3 is not built.
+
+**Second note, 2026-12-29: campaigns 28 to 64.** The author's decision of this day, **made after the stage-1 triage of campaigns 21 to 27 had been read** ([the run](p4-campaign-21-27-run.md)), and committed before any data of campaign 28 on were read. The aim is as many stars as possible.
+- **Campaign 28 is no longer a reserve; it runs.** All 36 remaining fields that pass the field rule ([field queue report](p3-campaign-queue-fields.md), "44 fields pass", places 9 to 44) become campaigns 29 to 64, 2,000 stars each, in the order of the queue. They were checked in that order against every earlier field, as the requeue script does: none overlaps, so none was skipped.
+- **No field is picked or dropped by hand, and none because of a result.** The run stops early only for a technical reason, for a service that stays down, or when the compute budget ends. It then stops after a whole campaign, and a note here says which campaigns ran.
+- **The survey's rate limit uses all campaigns that ran,** whatever they show, because the decision was made with the stage-1 triage of campaigns 21 to 27 known.
+- **Places 29 to 44 (campaigns 49 to 64) lie inside the ecliptic band** (|β| < 20°), where asteroids and scattered light are more frequent. They run last and are also reported separately.
+- The expected eligible stars per field are 2,066 to 2,871, or 3,322 in one; the report calls these upper estimates, so some fields may hold fewer than 2,000. A short field is searched with the stars it has.
+- Where this note and sections 1, 2 and 5 differ, the note holds. Section 6 is rewritten for Colab.
 
 ## 1. How many campaigns
 
@@ -74,18 +82,14 @@ Fields 21 to 24 have more sectors and more 30-minute data than most of stage 1, 
 
 Campaigns start only after step 2, whatever the gate's result: a failed gate keeps the label "exploratory", as now, but does not stop the survey.
 
-## 6. What you need to do on TIKE, and when
+## 6. Where the campaigns run: Google Colab
 
-Nothing until step 3 is done; I will say when the kit is ready. Then:
+*Rewritten 2026-12-29. Campaign 21 was the trial, on Colab instead of TIKE; the TIKE steps that stood here are in this file's history (`df49066`).*
 
-1. **Disk: checked (2026-12-20, no quota, shared file system).** Before session 1, check whether MAST's announced credit model has started for your account; the help desk (INC0228902) named Fornax as the alternative.
-2. **Session 1 (about 17 to 22 h):**
-   - upload `golge-code.tar.gz` and `golge-data.tar.gz` (both change for stage 2) through JupyterLab;
-   - install with the command in `docs/tr/tike-talimat.md` while nothing runs, with the data archive this time;
-   - run the equivalence check (`scripts/p3_platform_equivalence.sh`, about 10 min);
-   - open `notebooks/tike_run.ipynb` and run its cell. It offers campaigns 21 to 25; press Enter.
-   - Keep a browser tab active: the server stops about 30 min after the last activity, and jobs die with it. If it stops, re-run the cell; finished steps are skipped.
-3. **After session 1:** run `scripts/tike_pack_back.sh` and download `~/golge-geri.tar.gz`. I unpack it on the development machine and start the triage while session 2 runs.
-4. **Session 2 (about 8 to 11 h):** run the cell again for campaigns 26 to 28, then pack and download as above.
+1. **A kit of the commit that holds the fields** (`scripts/make_kit.sh`), copied to Google Drive. `scripts/colab_campaigns/camp.sh` names the kit's folder, sha256 values and commit; they are changed for each kit.
+2. **Install and check the machine:** `camp.sh setup`, then `camp.sh equiv`. No campaign starts on a machine that has not passed the platform check ([ADR 0001](../decisions/0001-scope.md), amendment of 2026-12-28, part d).
+3. **Run:** `sup.sh 28 29 ...` in the order of the queue, with `camp.sh saver` beside it. A restarted machine continues from Drive (`camp.sh setup`, `camp.sh restore`); finished steps are skipped.
+4. **Settings:** only values the carry-over rule names may differ from the repository's. They include `[mast] tic_box_budget_s` since the second addition of 2026-12-29.
+5. **Triage and vetting,** also on Colab, where the light curves are: `scripts/p4_campaign_triage.sh <N>`, then `scripts/p4_vetting.sh <TIC>...`, under [pre-registration 2](../preregistration-2.md).
 
-If the quota or credits rule out TIKE, the same kit runs on any Linux machine with 4 cores and 16 GB of memory; the time scales with the cores.
+**Time.** Campaigns 21 to 27 took 6 h 16 min in all on 8 cores and 50 GB, overlapping: 54 min per campaign on average. At that rate 37 campaigns take about 33 h. Fields 29 to 64 have mostly fewer sectors, which shortens the search; a service that is down lengthens it.
