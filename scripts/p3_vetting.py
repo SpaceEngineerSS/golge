@@ -730,7 +730,8 @@ def figure_periods(path: Path, tic: int, periods: pd.DataFrame) -> None:
     bottom.set_xscale("log")
     bottom.set_xlabel("period (days)")
     fig.suptitle(
-        f"TIC {tic}: T4 periods 680.80 / n and the secondary at phase 0.5; {LABEL}", fontsize=10
+        f"TIC {tic}: T4 periods {periods['period_days'].max():.2f} / n and the secondary at phase 0.5; {LABEL}",
+        fontsize=10,
     )
     fig.tight_layout()
     fig.savefig(path, dpi=110)

@@ -26,6 +26,8 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 
 ### Added
 
+- The scripts that apply [pre-registration 2](docs/preregistration-2.md) to campaigns from 21 on: `scripts/p4_campaign_triage.py` (A1 to A3, into `triage2/`, with a table of every TCE that differs from stage 1) and `scripts/p4_vetting.py` (A4 to A6: T3 v2, T7, and T6 against a catalogue snapshot, fail-closed). The rules and values are unchanged; the scripts were written after the stage-1 triage of campaigns 21 to 27 had been read ([note of 2026-12-29](docs/preregistrations.md)).
+- `scripts/p3_vetting.py`: the title of a duo's period figure names the duo's own separation; it always said 680.80 d, the first target's.
 - After the final checks before the paper's second Zenodo version ([report](docs/reports/p3-review-5-2026-12-20.md)), the survey paper adds:
   - TIC 207363637 (CTOI 207363637.01, Salinas et al. 2025), a community candidate in the limit's range that the triage set aside as a known object: three events found by the search, a period of 69.509 d derived from their separations (not validated), and why the limits stand; with the lesson that the repeating rule removes three-transit candidates;
   - in Figure 3's caption, that periodic injections above 200 d are recovered only by single and duo TCEs at an injected epoch (0 of 332 by a periodic TCE);
