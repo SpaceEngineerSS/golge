@@ -382,3 +382,22 @@ Author's decision, 2026-12-28. **Written after the fold 2 result was known** ([P
   - **e) Libraries.** `uv.lock` must be the same git blob as in commit `77da38f` (`23150d6b30237211e29648d707b74b756b7cce2f`), the file the fold 2 run installed from with `uv sync --frozen`. Any change refuses and needs its own dated amendment, with a test on development data whose limits are fixed first.
   - Every machine that searches a new campaign installs with `--frozen`.
 - **What the check does not cover (2026-12-29).** `scripts/` is not compared, because the gate tested the search and the fits, not triage and vetting, which follow [pre-registration 2](../preregistration-2.md). The verdict must therefore not be quoted for triage or vetting. Each new campaign records the commit it was run, triaged and vetted with.
+- **Addition (author's decision, 2026-12-29): one more wait.** Written after the fold 2 result was known, and after campaigns 21 to 27 had been searched and their stage-1 survivors read.
+  - **Rule.** `[mast] tic_box_budget_s` in `runtime.toml` joins the waits of part a. `[mast] tic_cone_tile_deg` does not: it stays fixed.
+  - **Why.** It is a wait: how long MAST's TIC box query may go without an answer before the field's rows are read from small cones instead. It was left out of the list by oversight.
+  - **What had happened.** On the Google Colab copy the value was changed from 900 to 1 at 09:37Z on 2026-12-29, **before this addition; the rule did not allow it then.** Two steps read it, `explore-select` and `explore-bases`. It was in force for campaign 23's bases step and for campaigns 24 to 27.
+  - **It had no effect there.** The logs of those steps hold no "TIC box query failed" warning: MAST answered at the first try, so the wait was never used. Only the bases step of campaign 22 and the selection of campaign 23 fell back to the cones, and both had started before the change, with 900. No campaign is repeated.
+  - **The test** (`scripts/colab_campaigns/ticcheck.py` on that machine, with the unchanged 900 s, 2026-12-29, 15:16Z to 15:33Z). The box query answered for all six fields, so each row compares the box with the cones:
+
+    | Campaign | TIC rows, unchanged 900 s | Answer of the box query | Rows from the cones | Stars tested in the stored selection |
+    |---|---|---|---|---|
+    | 22 | 4,715 | second try (first: read timeout, 300 s) | 4,716: 1 more | 4,715, the same stars |
+    | 23 | 4,962 | first try | identical | 4,962, the same stars |
+    | 24 | 5,547 | first try | 5,550: 3 more | 5,547, the same stars |
+    | 25 | 5,311 | second try | identical | 5,311, the same stars |
+    | 26 | 5,170 | first try | identical | 5,170, the same stars |
+    | 27 | 5,043 | second try | identical | 5,043, the same stars |
+
+  - **Known limitation: the two routes can differ by a few stars.** The configuration's comment that the rows do not depend on the setting is not exact. Checked for campaign 24: the box is radius / cos(dec) wide in right ascension, which at high declination is a little narrower than the circle (9.146 deg against 9.179 deg at declination +67.5 deg and radius 3.5 deg), so the box misses stars at the circle's extreme edges in right ascension and the cones do not.
+  - **What such a difference does.** The stars of a campaign, and those of a basis, are drawn from the shuffled list with a fixed seed. One more eligible star in the list therefore gives another random draw, not the same draw with one star more (in a synthetic list of 3,660, one star more left 1,255 to 1,837 of the 2,000 drawn the same). It is as random as the first and favours no star, and the stars drawn are stored with the campaign. The cones are also used with 900 when MAST does not answer; a shorter wait only makes them more likely. `src/` is not changed for it.
+  - **It covers** campaigns 28 to 64 too. For campaigns 21 to 27 it comes after the fact and rests on the test: the change was made before the rule allowed it, and it had no effect.

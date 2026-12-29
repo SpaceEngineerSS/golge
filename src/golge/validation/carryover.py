@@ -1,7 +1,7 @@
 """Whether the gate record of fold 2 carries over to a later state of the repository.
 
 The rule is the amendment of 2026-12-28 in docs/decisions/0001-scope.md, with
-its addition of 2026-12-29. The baseline is the state in the gate record, and
+its additions of 2026-12-29. The baseline is the state in the gate record, and
 the ``uv.lock`` that run was installed from. ``configs/`` is compared by parsed
 value and ``src/`` by file, each with the baseline's git tree, and every
 difference is listed with the reason why it is allowed or refused. The record
@@ -63,6 +63,7 @@ RUNTIME_KEYS = frozenset(
         ("campaign", "mast_min_interval_s"),
         ("campaign", "manifest_open_wait_s"),
         ("mast", "slot_poll_s"),
+        ("mast", "tic_box_budget_s"),
     }
 )
 THIS_MODULE = "golge/validation/carryover.py"

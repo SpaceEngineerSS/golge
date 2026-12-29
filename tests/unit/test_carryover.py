@@ -36,6 +36,7 @@ FILES = {
     "configs/validation.toml": f'[folds]\nfold_sha256 = ["a", "b", "{FOLD}"]\n[gate]\nlevel = 0.8\n',
     "configs/runtime.toml": (
         "[campaign]\nworkers = 2\nmast_min_interval_s = 1.0\n[disk]\nraw_budget_gb = 20.0\n"
+        "[mast]\ntic_box_budget_s = 900.0\ntic_cone_tile_deg = 0.4\n"
     ),
     "configs/exploratory.toml": (
         f"[field_rule]\nmin_seasons = 2\nearlier_campaigns = {json.dumps(OLD)}\n"
@@ -130,6 +131,7 @@ def test_adding_campaigns_21_to_28_carries_over(copy: Copy) -> None:
         ("configs/exploratory.toml", "batch = 5", "batch = 3"),
         ("configs/runtime.toml", "workers = 2", "workers = 4"),
         ("configs/runtime.toml", "mast_min_interval_s = 1.0", "mast_min_interval_s = 0.5"),
+        ("configs/runtime.toml", "tic_box_budget_s = 900.0", "tic_box_budget_s = 1.0"),
         ("src/golge/cli.py", "    print(LIMIT)", "    print(LIMIT + 1)"),
     ],
 )
@@ -176,6 +178,9 @@ REFUSED: dict[str, Callable[[Copy], None]] = {
         EXPLORATORY, "min_seasons = 2", "min_seasons = 1"
     ),
     "the disk budget in runtime.toml": lambda c: c.edit("configs/runtime.toml", "20.0", "40.0"),
+    "the size of the TIC cones": lambda c: c.edit(
+        "configs/runtime.toml", "tic_cone_tile_deg = 0.4", "tic_cone_tile_deg = 0.2"
+    ),
     "a removed worker count": lambda c: c.edit("configs/runtime.toml", "workers = 2\n", ""),
     "a file that is not TOML": lambda c: c.add("configs/search.toml", "= broken\n"),
     "a new configuration file": lambda c: (
