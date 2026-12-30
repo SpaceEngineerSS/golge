@@ -61,3 +61,11 @@ What pre-registration 2 leaves to the code, fixed before any stage-2 result of c
 - **A5.** For a duo, the worst verdict over its two events. A star without a DR4 match is judged on DR3 alone, and the output says so.
 - **A6.** The snapshot also holds the TIC and Gaia DR3 answers that T1 to T3 read. While it is incomplete, T7 is NOT RUN as well as T6, and the verdict is withheld even when another test fails. T1 to T5 are run and kept, so that a later run needs only a complete snapshot; it asks for the catalogues still missing and keeps the complete ones, each with its own retrieval time.
 - **T5** stays with the stars of `[vetting] aperture_test_tics`, which holds none from campaign 21 on.
+
+**Note, 2026-12-30: a second VizieR mirror for VSX (A6).** A6 asks VSX "through VizieR" and names no server. The vetting used one, the mirror at CfA (`configs/endpoints.toml`, `[vizier]`). On 2026-12-30 that mirror stopped answering at 13:58 UTC (from 15:11 UTC on it was seen to redirect every query to itself), and VizieR in Strasbourg answered 404, so no further verdict could be written. The author decided on the same day:
+
+- `scripts/p4_vetting.py` asks the CfA mirror first, with the retries of A6. Only when they fail does it ask the mirror at IDIA (South Africa), which VizieR's own list of mirrors names, the same question with the same retries. The round after one hour does the same.
+- The snapshot records, for each star, which server answered and the version line of the table it served.
+- If neither answers, the verdict is withheld as before. The table (`B/vsx/vsx`), the columns, the radius, the eclipsing types and every threshold are unchanged. `configs/` and `src/` are unchanged; the address stands in the script because the carry-over rule (ADR 0001) fixes `configs/endpoints.toml`.
+- **What was known when this was written:** the verdicts written until then, all with VSX answers from CfA, and the results of T1 to T4 of one star of campaign 41 whose verdict was withheld. No VSX answer for a star without a verdict had been read. The star's verdict rests on the unchanged rules.
+- Verdicts written before this note stay as they are, under the code `2eb3109`. Later ones are written under the commit that adds this note.

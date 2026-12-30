@@ -71,7 +71,7 @@ def _taken(
             "match": {"100": 200},
             "tables": {n: r for n, r in tables.items() if n.startswith("dr4")},
         },
-        "vsx": {key: []},
+        "vsx": {key: {"rows": [], "source_url": "synthetic", "table": ""}},
         "simbad": {key: {"objects": [], "paths": {}, "source_url": "synthetic"}},
         "known_tables": {"matches": {key: []}, "tables": [], "sha256": {}},
     }
@@ -463,7 +463,7 @@ def test_t6_makes_the_same_entries_as_stage_1(monkeypatch: pytest.MonkeyPatch) -
     paths = {"EB?": "* > ** > EB*", "*": "*"}
     known = ["tess_ebs (within 42 arcsec)", "exofop_toi (TIC)"]
     taken = _taken(
-        vsx={key: vsx},
+        vsx={key: {"rows": vsx, "source_url": "x", "table": ""}},
         gaia_dr3_vari_summary={key: vari},
         simbad={key: {"objects": objects, "paths": paths, "source_url": "x"}},
         known_tables={"matches": {key: known}, "tables": [], "sha256": {}},
@@ -565,9 +565,43 @@ def test_vsx_answers_are_read_and_an_error_page_is_not_an_empty_cone(
     for name, expected in (("rows", ["V* A"]), ("empty", [])):
         body = answers[name].encode()
         monkeypatch.setattr(vetting, "get", lambda *_a, _b=body, **_k: _b)
-        assert [r["Name"] for r in vetting.ask_vsx(row, 42.0)] == expected
+        answer = vetting.ask_vsx(row, 42.0)
+        assert [r["Name"] for r in answer["rows"]] == expected
+        assert answer["source_url"] == vetting.endpoint("vizier", "asu_tsv")
     monkeypatch.setattr(vetting, "get", lambda *_a, **_k: answers["error"].encode())
     with pytest.raises(ValueError, match="not the VSX table"):
+        vetting.ask_vsx(row, 42.0)
+
+
+def test_the_second_vsx_mirror_is_asked_only_when_the_first_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    row, first = {"ra": 10.0, "dec": -1.0}, vetting.endpoint("vizier", "asu_tsv")
+    asked: list[tuple[str, dict[str, str]]] = []
+
+    def served(broken: set[str]) -> Callable[..., bytes]:
+        def get(url: str, *, params: dict[str, str], **_k: object) -> bytes:
+            asked.append((url, params))
+            if url in broken:
+                raise EndpointError(url, None, "Exceeded 30 redirects.")
+            return b"#\n#Name: B/vsx/vsx\n#Title: Variable stars (Version 2026-10-18)\n"
+
+        return get
+
+    monkeypatch.setattr(vetting, "get", served(set()))
+    assert vetting.ask_vsx(row, 42.0)["source_url"] == first
+    assert [url for url, _ in asked] == [first]
+
+    asked.clear()
+    monkeypatch.setattr(vetting, "get", served({first}))
+    answer = vetting.ask_vsx(row, 42.0)
+    assert answer["source_url"] == vetting.VSX_SECOND_MIRROR
+    assert answer["table"] == "Title: Variable stars (Version 2026-10-18)"
+    assert [url for url, _ in asked] == [first, vetting.VSX_SECOND_MIRROR]
+    assert asked[0][1] == asked[1][1]
+
+    monkeypatch.setattr(vetting, "get", served({first, vetting.VSX_SECOND_MIRROR}))
+    with pytest.raises(EndpointError):
         vetting.ask_vsx(row, 42.0)
 
 

@@ -19,6 +19,8 @@ T1, T2, T4 and T5 are those of stage 1, by its own code
   T6 and T7 are judged against the snapshot only. While it is incomplete, T6
   and T7 of every star are NOT RUN and the verdict is withheld, whatever the
   other tests say; a later run on the same stars asks for what is missing.
+  VSX has a second VizieR mirror (``VSX_SECOND_MIRROR``), asked when the first
+  one fails.
 
 Writes under ``<data>/previews/vetting2[@<tag>]/``:
 
@@ -67,7 +69,7 @@ from golge.catalog.tic import tic_from_config
 from golge.config import load_config, search_config_hash
 from golge.data.atomic import write_text
 from golge.endpoints import endpoint
-from golge.net import RetryPolicy, get
+from golge.net import EndpointError, RetryPolicy, get
 from golge.search.stitch import choose_products
 from golge.vetting import catalogues, neighbours, shape
 from p4_campaign_triage import READ_BEFORE
@@ -81,6 +83,11 @@ PASS, FAIL, NOT_RUN = prereg2.PASS, prereg2.FAIL, prereg2.NOT_RUN
 WORST_FIRST = {FAIL: 0, prereg2.INCONCLUSIVE: 1, PASS: 2}
 # The catalogues every test reads; without them a star cannot be tested at all.
 BASE = ("tic", "gaia_dr3_sources")
+# VizieR's mirror at IDIA (South Africa), asked for VSX only when the mirror of
+# configs/endpoints.toml [vizier] does not answer (the author's decision of
+# 2026-12-30, docs/preregistrations.md). It stands here and not in the
+# configuration, because the carry-over rule (ADR 0001) fixes that file.
+VSX_SECOND_MIRROR = "https://vizier.idia.ac.za/viz-bin/asu-tsv"
 _LOG = logging.getLogger("p4_vetting")
 
 
@@ -186,22 +193,8 @@ def ask_simbad(row: Mapping[str, Any], radius: float) -> dict[str, Any]:
     }
 
 
-def ask_vsx(row: Mapping[str, Any], radius: float) -> list[dict[str, Any]]:
-    """Return the VSX stars around a star: ``p3_vetting.vsx_cone`` with A6's retries."""
-    params = {
-        "-source": str(eb_config()["vsx_table"]),
-        "-c": f"{float(row['ra']):.6f} {float(row['dec']):+.6f}",
-        "-c.rs": f"{radius:.1f}",
-        "-out": eb_script.VSX_COLUMNS,
-        "-out.max": "unlimited",
-    }
-    http = load_config("runtime")["http"]
-    body = get(
-        endpoint("vizier", "asu_tsv"),
-        params=params,
-        timeout_s=300.0,
-        retry=RetryPolicy.from_config(http),
-    )
+def vsx_rows(body: bytes) -> list[dict[str, Any]]:
+    """Return the rows of a VizieR answer on VSX, or raise when it is not one."""
     lines = [
         line
         for line in body.decode("utf-8", errors="replace").splitlines()
@@ -223,6 +216,36 @@ def ask_vsx(row: Mapping[str, Any], radius: float) -> list[dict[str, Any]]:
     return [
         {k: None if v is None else str(v).strip() for k, v in r.items()} for r in records(frame)
     ]
+
+
+def ask_vsx(row: Mapping[str, Any], radius: float) -> dict[str, Any]:
+    """Return the VSX stars around a star: ``p3_vetting.vsx_cone`` with A6's retries.
+
+    The mirror of ``configs/endpoints.toml`` is asked first; only when its
+    attempts fail is ``VSX_SECOND_MIRROR`` asked the same question. The answer
+    names the server and the version line of the table it served.
+    """
+    params = {
+        "-source": str(eb_config()["vsx_table"]),
+        "-c": f"{float(row['ra']):.6f} {float(row['dec']):+.6f}",
+        "-c.rs": f"{radius:.1f}",
+        "-out": eb_script.VSX_COLUMNS,
+        "-out.max": "unlimited",
+    }
+    retry = RetryPolicy.from_config(load_config("runtime")["http"])
+    first = endpoint("vizier", "asu_tsv")
+    for url in (first, VSX_SECOND_MIRROR):
+        try:
+            body = get(url, params=params, timeout_s=300.0, retry=retry)
+            rows = vsx_rows(body)
+        except (EndpointError, ValueError) as error:
+            if url != first:
+                raise
+            _LOG.warning("VSX: %s failed (%s); asking %s", first, error, VSX_SECOND_MIRROR)
+            continue
+        title = [t for t in body.decode("utf-8", errors="replace").splitlines() if "Title" in t[:8]]
+        return {"rows": rows, "source_url": url, "table": title[0].lstrip("# ") if title else ""}
+    raise AssertionError  # the loop returns or raises
 
 
 def ask_known(rows: Mapping[int, Mapping[str, Any]], radius: float) -> dict[str, Any]:
@@ -379,7 +402,7 @@ def take_snapshot(
         ),
         "vsx": (
             f"{eb_config()['vsx_table']} {cone}",
-            endpoint("vizier", "asu_tsv"),
+            f"{endpoint('vizier', 'asu_tsv')}, then {VSX_SECOND_MIRROR}; each answer names its own",
             ("tic",),
             each(lambda t: ask_vsx(row(t), radius)),
         ),
@@ -520,7 +543,7 @@ def snapshot_entries(
             )
 
     eclipsing = eb_config()["vsx_eclipsing_types"]
-    for r in taken["vsx"]["answer"][key]:
+    for r in taken["vsx"]["answer"][key]["rows"]:
         kind = catalogues.vsx_kind(str(r["Type"]), eclipsing)
         detail = f"type {r['Type']}, period {r['Period']}"
         placed("VSX", str(r["Name"]), kind, (r["RAJ2000"], r["DEJ2000"]), detail)
