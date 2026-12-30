@@ -14,7 +14,8 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 - The code that ran fold 2 on Google Colab is in `scripts/colab_fold2_aws/` and `scripts/colab_fold2_exam/`.
 - The fields of campaigns 21 to 28 are in `configs/exploratory.toml`, as approved in the [campaign plan](docs/reports/p4-campaign-plan.md).
 - Campaigns 21 to 27 were searched on Google Colab on 2026-12-29 ([report](docs/reports/p4-campaign-21-27-run.md)): 14,000 stars, triaged with the stage-1 rules only.
-- Campaigns 29 to 64, the other 36 fields that pass the field rule, are in `configs/exploratory.toml` ([plan](docs/reports/p4-campaign-plan.md), second note of 2026-12-29). No star of campaigns 28 to 64 has been drawn. The queue stays disabled.
+- Campaigns 29 to 64, the other 36 fields that pass the field rule, are in `configs/exploratory.toml` ([plan](docs/reports/p4-campaign-plan.md), second note of 2026-12-29). The queue stays disabled. Campaigns 28 to 36 and 38 to 64 were searched on Google Colab on 2026-12-29 and 2026-12-30 (72,000 stars).
+- Campaigns 65 to 108 search the rest of the same fields, 29,646 stars that were not drawn and that no cotrending basis used ([plan](docs/reports/p4-campaign-plan.md), third note of 2026-12-31). `scripts/p4_rest_select.py` selects them.
 
 ### Fixed
 

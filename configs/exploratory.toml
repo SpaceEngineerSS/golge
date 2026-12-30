@@ -1087,6 +1087,307 @@ radius_deg = 4.0
 ring = 8
 flag = ""
 
+# Campaigns 65 to 108: the rest of the fields of campaigns 21 to 64 (author's
+# decision of 2026-12-31; docs/reports/p4-campaign-plan.md, note of that day).
+# Campaign N + 44 has the field of campaign N and searches the eligible stars
+# that N did not draw and no basis used (scripts/p4_rest_select.py). There is
+# no campaign 81 (37 waits for a broken file of the archive) and no campaign
+# 82 (38 has no star left). These fields are not new, so they do not join
+# [field_rule] earlier_campaigns.
+[fields.campaign-65]
+ra = 270.0
+dec = 37.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-66]
+ra = 165.0
+dec = 67.5
+radius_deg = 3.5
+ring = 8
+flag = ""
+
+[fields.campaign-67]
+ra = 195.0
+dec = 60.0
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-68]
+ra = 135.0
+dec = 67.5
+radius_deg = 3.5
+ring = 8
+flag = ""
+
+[fields.campaign-69]
+ra = 270.0
+dec = 22.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-70]
+ra = 255.0
+dec = 37.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-71]
+ra = 225.0
+dec = 30.0
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-72]
+ra = 315.0
+dec = 22.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-73]
+ra = 75.0
+dec = 67.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-74]
+ra = 345.0
+dec = 37.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-75]
+ra = 105.0
+dec = 52.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-76]
+ra = 105.0
+dec = 60.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-77]
+ra = 105.0
+dec = 67.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-78]
+ra = 330.0
+dec = 22.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-79]
+ra = 105.0
+dec = 45.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-80]
+ra = 30.0
+dec = 37.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-83]
+ra = 255.0
+dec = 22.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-84]
+ra = 255.0
+dec = 30.0
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-85]
+ra = 15.0
+dec = 30.0
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-86]
+ra = 120.0
+dec = 52.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-87]
+ra = 315.0
+dec = 15.0
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-88]
+ra = 315.0
+dec = 7.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-89]
+ra = 345.0
+dec = 30.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-90]
+ra = 345.0
+dec = 22.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-91]
+ra = 165.0
+dec = 52.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-92]
+ra = 15.0
+dec = 45.0
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-93]
+ra = 165.0
+dec = 15.0
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-94]
+ra = 150.0
+dec = 22.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-95]
+ra = 135.0
+dec = 15.0
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-96]
+ra = 135.0
+dec = 22.5
+radius_deg = 3.5
+ring = 8
+flag = ""
+
+[fields.campaign-97]
+ra = 135.0
+dec = 30.0
+radius_deg = 3.5
+ring = 8
+flag = ""
+
+[fields.campaign-98]
+ra = 300.0
+dec = -7.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-99]
+ra = 315.0
+dec = 0.0
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-100]
+ra = 315.0
+dec = -7.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-101]
+ra = 180.0
+dec = 7.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-102]
+ra = 105.0
+dec = 37.5
+radius_deg = 2.0
+ring = 8
+flag = ""
+
+[fields.campaign-103]
+ra = 120.0
+dec = 37.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-104]
+ra = 195.0
+dec = 7.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
+[fields.campaign-105]
+ra = 330.0
+dec = 7.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-106]
+ra = 345.0
+dec = 15.0
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-107]
+ra = 225.0
+dec = -7.5
+radius_deg = 3.0
+ring = 8
+flag = ""
+
+[fields.campaign-108]
+ra = 195.0
+dec = -7.5
+radius_deg = 4.0
+ring = 8
+flag = ""
+
 # The queue of campaigns after campaign 2 (operator instruction of
 # 2026-12-06; scripts/p3_campaign_chain.sh). Operational: not read by the
 # search.

@@ -40,7 +40,7 @@ def test_a_field_table_equals_its_row_of_the_ranking(row: dict[str, Any]) -> Non
 def test_every_place_is_a_campaign_and_the_ecliptic_band_runs_last() -> None:
     assert [r["queue"] for r in RANKING["queue"]] == list(range(1, 45))
     names = [f"campaign-{n}" for n in range(1, 65)]
-    assert list(CONFIG["fields"]) == names
+    assert list(CONFIG["fields"])[:64] == names
     assert CONFIG["field_rule"]["earlier_campaigns"] == names
     assert CONFIG["queue"]["series"] == list(range(28, 65))
     assert CONFIG["queue"]["enabled"] is False
@@ -56,7 +56,8 @@ def test_no_field_from_21_on_overlaps_another() -> None:
     assert spec.loader is not None
     requeue = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(requeue)
-    pairs = itertools.combinations(CONFIG["fields"].items(), 2)
+    # From 65 on a campaign has the field of an earlier one (test_p4_rest_select.py).
+    pairs = itertools.combinations(list(CONFIG["fields"].items())[:64], 2)
     clash = [
         (a, b)
         for (a, first), (b, second) in pairs

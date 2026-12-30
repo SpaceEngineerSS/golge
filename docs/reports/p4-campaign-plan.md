@@ -17,6 +17,13 @@
 - The expected eligible stars per field are 2,066 to 2,871, or 3,322 in one; the report calls these upper estimates, so some fields may hold fewer than 2,000. A short field is searched with the stars it has.
 - Where this note and sections 1, 2 and 5 differ, the note holds. Section 6 is rewritten for Colab.
 
+**Third note, 2026-12-31: the rest of the fields, campaigns 65 to 108.** The author's decision of this day, **made after the triage and the first vetting verdicts of campaigns 21 to 64 had been read**, and committed before any light curve of these stars was read. Campaigns 28 to 36 and 38 to 64 were searched on 2026-12-29 and 2026-12-30 (72,000 stars; 86,000 with campaigns 21 to 27); campaign 37 waits for a file that is broken in the archive. No field of the ranking is left. The aim is unchanged: as many stars as possible.
+- **Which stars.** The 44 fields hold 150,341 eligible stars, of which each campaign drew 2,000 at random. Of the 62,477 not drawn, 31,368 have since helped to build a cotrending basis or to test one, and stay held out as before, because a basis can remove part of the transit of a star it was built from. **The other 31,109 are searched, all of them; none is picked or dropped.**
+- **How.** Campaign N + 44 has the field of campaign N. `scripts/p4_rest_select.py` takes its stars from the stored evaluation of campaign N, so no eligibility test is repeated or changed; it stands in for the step `explore-select`. Every later step, rule and threshold is unchanged. There is no campaign 81 (1,463 stars, which wait with campaign 37) and no campaign 82 (campaign 38 left no star), so **42 campaigns search 29,646 stars.**
+- **Order and stop.** In the order of the numbers, with the same reasons to stop as in the second note. A note here says which campaigns ran.
+- **The rate limit uses these campaigns too,** whatever they show, together with campaigns 21 to 64.
+- **Known limitation.** Some of these campaigns are small (the smallest have fewer than 200 stars). A CCD-sector with fewer than `[bases] min_stars` = 100 campaign stars gets no new basis, and the test for events at the same time on other stars has fewer stars to compare with, so more false signals can pass the triage. The number of survivors per star is therefore not compared between the two groups.
+
 ## 1. How many campaigns
 
 Stage 1 searched 37,666 stars in 19 campaigns (2,000 drawn per campaign; campaign 14's field held only 1,667 eligible stars). Reaching 50,000 needs about 12,334 more stars: **7 campaigns of 2,000 (21 to 27), plus one reserve (28)** in case a field comes out short, as campaign 14 did. That gives 51,666 with 7 full campaigns, or 53,666 with all 8.
