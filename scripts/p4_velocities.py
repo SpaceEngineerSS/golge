@@ -1,6 +1,6 @@
 """What the Gaia DR4 epoch velocities say about a companion's mass (docs/reports/p4-velocities.md).
 
-Usage: python scripts/p4_velocities.py fetch|test|stars
+Usage: python scripts/p4_velocities.py fetch|test|stars [<workers>]
 
 The stars are not named in the repository: they stand in
 ``<data>/previews/velocities/stars.json``, a list of objects with ``tic_id``,
@@ -19,6 +19,7 @@ import json
 import math
 import sys
 from collections.abc import Mapping
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -228,29 +229,39 @@ def summary(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
-def test() -> None:
+def judged(task: tuple[Epochs, float, float, tuple[float, float], int]) -> dict[str, Any]:
+    """Run ``judge`` on one task of a pool."""
+    return judge(*task)
+
+
+def test(workers: int) -> None:
     """Run V4."""
     quiet = [(s, read_epochs(int(s["tic_id"]))) for s in listed() if s["quiet"]]
     quiet = [(s, q) for s, q in quiet if len(q.rv) >= MIN_EPOCHS]
     rng = np.random.default_rng(SEED)
-    rows: list[Mapping[str, Any]] = []
+    masses, tasks = [], []
     for n in range(2 * EACH):
         star, own = quiet[int(rng.integers(len(quiet)))]
-        mass = float(
-            rng.uniform(0.5, PLANET_MASS) if n % 2 == 0 else rng.uniform(STAR_MASS, MAX_MASS)
-        )
+        planet = n % 2 == 0
+        mass = float(rng.uniform(*((0.5, PLANET_MASS) if planet else (STAR_MASS, MAX_MASS))))
         host = float(star["mass"])
         epochs, t0, period = made_up(own, host, mass, rng)
-        found = judge(epochs, t0, period, (host, float(star["mass_error"] or 0.1 * host)), SEED + n)
-        rows.append({"true_mass": mass, **found})
-        if (n + 1) % 25 == 0:
-            print(n + 1, "of", 2 * EACH, flush=True)
+        masses.append(mass)
+        tasks.append(
+            (epochs, t0, period, (host, float(star["mass_error"] or 0.1 * host)), SEED + n)
+        )
+    rows: list[Mapping[str, Any]] = []
+    with ProcessPoolExecutor(workers) as pool:
+        for mass, found in zip(masses, pool.map(judged, tasks), strict=True):
+            rows.append({"true_mass": mass, **found})
+            if len(rows) % 25 == 0:
+                print(len(rows), "of", 2 * EACH, flush=True)
     result = {**summary(rows), "rows": rows}
     write_text(preview_dir("velocities") / "test.json", json.dumps(result, indent=1))
     print(json.dumps({k: v for k, v in result.items() if k != "rows"}, indent=1))
 
 
-def one_star(star: Mapping[str, Any]) -> dict[str, Any]:
+def one_star(star: Mapping[str, Any], pool: ProcessPoolExecutor) -> dict[str, Any]:
     """Run V1 to V3 on a star of the list."""
     tic = int(star["tic_id"])
     out: dict[str, Any] = {"tic_id": tic}
@@ -267,7 +278,8 @@ def one_star(star: Mapping[str, Any]) -> dict[str, Any]:
     host = (float(star["mass"]), float(star["mass_error"] or 0.1 * float(star["mass"])))
     if star["period"]:
         return out | judge(epochs, float(star["t0_btjd"]), float(star["period"]), host, SEED)
-    grid = [judge(epochs, float(star["t0_btjd"]), float(p), host, SEED) for p in PERIODS]
+    t0 = float(star["t0_btjd"])
+    grid = list(pool.map(judged, [(epochs, t0, float(p), host, SEED) for p in PERIODS]))
     upto = 0.0
     for row in grid:
         if row["says"] not in {NOT_A_STAR, PLANET}:
@@ -276,29 +288,35 @@ def one_star(star: Mapping[str, Any]) -> dict[str, Any]:
     return out | {"says": "unknown period", "not_a_star_up_to_days": upto, "grid": grid}
 
 
-def stars() -> None:
+def stars(workers: int) -> None:
     """Run every star of the list."""
     test_file = preview_dir("velocities") / "test.json"
     if not (test_file.is_file() and json.loads(test_file.read_text(encoding="utf-8"))["passed"]):
         msg = "the test of V4 has not been passed"
         raise SystemExit(msg)
-    rows = [one_star(s) for s in listed()]
-    write_text(
-        preview_dir("velocities") / "result.json",
-        json.dumps({"label": LABEL, "stars": rows}, indent=1),
-    )
-    for row in rows:
-        print(
-            {k: (round(v, 2) if isinstance(v, float) else v) for k, v in row.items() if k != "grid"}
-        )
+    rows = []
+    with ProcessPoolExecutor(workers) as pool:
+        for star in listed():
+            row = one_star(star, pool)
+            rows.append(row)
+            shown = {k: (round(v, 2) if isinstance(v, float) else v) for k, v in row.items()}
+            print({k: v for k, v in shown.items() if k != "grid"}, flush=True)
+    result = {"label": LABEL, "stars": rows}
+    write_text(preview_dir("velocities") / "result.json", json.dumps(result, indent=1))
 
 
 def main() -> None:
     """Run one step."""
-    steps = {"fetch": fetch, "test": test, "stars": stars}
-    if len(sys.argv) != 2 or sys.argv[1] not in steps:  # noqa: PLR2004 - one step
-        raise SystemExit(__doc__)
-    steps[sys.argv[1]]()
+    workers = int(sys.argv[2]) if len(sys.argv) > 2 else 4  # noqa: PLR2004 - a step and a number
+    match sys.argv[1:2]:
+        case ["fetch"]:
+            fetch()
+        case ["test"]:
+            test(workers)
+        case ["stars"]:
+            stars(workers)
+        case _:
+            raise SystemExit(__doc__)
 
 
 if __name__ == "__main__":
