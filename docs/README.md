@@ -12,6 +12,10 @@
 | [decisions/](decisions/) | Architecture decision records (ADR 0001 to 0007) |
 | [reports/](reports/) | Phase reports, in order: `p1b-*` data coverage, `p2-*` pilot search and false alarms, `p3-*` validation gate, campaigns, triage, second look, vetting, `p4-*` second stage |
 | [reports/p4-gate-v2-proposal.md](reports/p4-gate-v2-proposal.md) | The validation gate's version 2: rules, amendments and, in Part B, the result on fold 2: passed on 2026-12-28, with limits. Campaigns 1 to 20 and the paper stay exploratory |
+| [reports/p4-campaign-plan.md](reports/p4-campaign-plan.md) | Campaigns 21 to 108: which fields, in what order, and the final count of stars |
+| [reports/p4-planet-recovery.md](reports/p4-planet-recovery.md) | How many planets the search of campaigns 21 to 108 finds and keeps, and the limits that follow |
+| [reports/p4-joint-fit.md](reports/p4-joint-fit.md), [p4-repeating-stars.md](reports/p4-repeating-stars.md), [p4-velocities.md](reports/p4-velocities.md) | The rules added after the search: repeating dips, the stars the repeating rule removed, a mass limit from Gaia velocities |
+| [reports/p2-pilot-search.md](reports/p2-pilot-search.md) | The pilot search |
 | [reports/supervision-log.md](reports/supervision-log.md) | The dated journal of every run and decision |
 | [tr/](tr/) | The operator's notes in Turkish (TIKE kit instructions) |
 
