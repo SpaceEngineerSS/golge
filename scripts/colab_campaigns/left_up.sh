@@ -15,8 +15,9 @@ st() { echo $D/runs/p3_campaign$1_chain; }
 fin() { grep -aq "CHAIN DONE campaign-$1 searched" $D/runs/p3_campaign$1_chain.log 2>/dev/null && [ -f $(st $1)/watch_launched/done ]; }
 for n in 37 81 100; do w=$(st $n)/watch_launched; [ -d $w ] && [ ! -f $w/done ] && mv $w $w.interrupted-$(date -u +%Y%m%dT%H%M%S); done
 # Campaign 100 had used its six rounds, and its reports were written without the one star: both are kept aside.
-if ! fin 100 && [ ! -d $(st 100)/rounds-a14e00a ]; then mkdir $(st 100)/rounds-a14e00a; mv $(st 100)/round_*_search.log $(st 100)/rounds-a14e00a/
-  [ -d $D/previews/campaign-100 ] && mv $D/previews/campaign-100 $D/previews/before-the-correction-campaign-100; fi
+A=$D/runs/p3_campaign100_rounds-a14e00a # beside the step folder: the chain counts the rounds below it
+if ! fin 100 && [ ! -d $A ]; then mkdir $A; find $(st 100) -name "round_*_search.log" -exec mv {} $A/ \;
+  [ -d $D/previews/campaign-100 ] && [ ! -d $D/previews/before-the-correction-campaign-100 ] && mv $D/previews/campaign-100 $D/previews/before-the-correction-campaign-100; fi
 export HOME=/root GOLGE_DATA_DIR=$D GOLGE_VENV=$R/golge/.venv; unset MPLBACKEND PYTHONPATH
 export GOLGE_SERIES_NEW_CODE=1 # 37 and 100 were begun with earlier code; the addition of 2026-12-31 says so, and the series log records it
 for n in 100 37 81; do fin $n || bash $R/sup6.sh $n; fin $n || { say "campaign $n not finished"; continue; }
