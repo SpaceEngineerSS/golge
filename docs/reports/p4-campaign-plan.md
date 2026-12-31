@@ -29,6 +29,7 @@
 - **Left: 3,464 stars**, behind two faults of the code: campaign 37 (2,000), the rest of its field (up to 1,463) and that one star. The author's decision of this day is to correct both faults under the addition of 2026-12-31 in [ADR 0001](../decisions/0001-scope.md) and, if its test passes, to search them all.
 - **Campaign 81** is the rest of campaign 37's field, by the rule of the third note. It is selected after campaign 37's bases are built, so stars of those bases are held out and it may hold fewer than 1,463.
 - Every rule and threshold is unchanged. The rate limit uses these campaigns too, whatever they show.
+- **Done the same day (13:58 UTC), with the code `bd58a1d`:** the star of campaign 100, 1,998 of the 2,000 stars of campaign 37 (the light-curve files of two stayed incomplete) and all 1,463 of campaign 81. No star of campaign 81 had to be held out for the bases of 37. **All fields are searched: 156,773 stars** (37,666 in stage 1, 119,107 in campaigns 21 to 108).
 
 ## 1. How many campaigns
 
