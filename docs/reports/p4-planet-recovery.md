@@ -1,6 +1,6 @@
 # How many planets the search of campaigns 21 to 108 would find
 
-**Label: exploratory, validation incomplete; synthetic (made-up planets).** Approved by the author on 2026-12-31 (21:37, Istanbul). Part A is written before any made-up planet was put into a star of these campaigns. Part B will hold the results.
+**Label: exploratory, validation incomplete; synthetic (made-up planets).** Approved by the author on 2026-12-31 (21:37, Istanbul). Part A is written before any made-up planet was put into a star of these campaigns. Part B holds the results.
 
 **What was known when this was written:** the survivors of campaigns 21 to 108 and their vetting so far. The radius bins and the lower end of the periods below were chosen with that knowledge. No star is named here; the stars are reported with the paper. The result decides nothing about any star.
 
@@ -34,3 +34,52 @@
 - **Upper limits** (95 %, Poisson, as in `paper/scripts/rate_limit.py`) on the number of planets per star, for 0.3 to 0.6, 0.6 to 1.2, 1.2 to 2.0 and 0.6 to 2.0 RJ, each for 10 to 500 d and for 50 to 500 d. Two counts are used for each: every star called a candidate by any rule, and these plus every star left "vetting inconclusive". A star counts in the bin of its fitted median radius; one of unknown period counts in both period ranges.
 - These limits are the main ones for campaigns 21 to 108. The one by the earlier method is given beside them, as the campaign plan says.
 - There is no pass or fail, and no rule of the search, the triage or the vetting is changed by what comes out.
+
+## Part B. The results (2026-12-31, 20:25 UTC)
+
+Code `e8de9e9`, Colab; `previews/planet_recovery/result.json`, sha256 `d098a36067bb2483…`.
+
+- **R5 passed:** 39 of the 40 stars were searched again (one has no radius or mass); all 64 TCEs are the same as in the finished search.
+- Pool 118,895 stars; 6,000 drawn; none failed. 355 took no part: 339 without radius or mass, 10 with other bases today, 4 without limb darkening, 2 with a search over 600 s. So **5,645 planets**. Ten of them fell on an event that the finished search already had, and count as not found.
+
+### B1. Found and kept
+
+| | Planets | Found | Kept (95 % interval) |
+|---|---|---|---|
+| **All** | 5,645 | 21.9 % | **11.1 %** (10.2 to 11.9) |
+| Radius 0.3 to 0.6 RJ | 2,098 | 2.3 % | 1.3 % (0.9 to 1.9) |
+| 0.6 to 1.2 RJ | 2,061 | 24.1 % | 13.4 % (12.0 to 15.0) |
+| 1.2 to 2.0 RJ | 1,486 | 46.5 % | 21.5 % (19.4 to 23.6) |
+| Period 10 to 20 d | 1,647 | 23.8 % | 5.2 % (4.1 to 6.3) |
+| 20 to 50 d | 1,980 | 21.7 % | 11.3 % (10.0 to 12.8) |
+| 50 to 150 d | 1,410 | 20.6 % | 15.4 % (13.5 to 17.4) |
+| 150 to 500 d | 608 | 20.2 % | 16.1 % (13.3 to 19.3) |
+| 1 covered transit | 2,334 | 16.4 % | 12.9 % (11.6 to 14.4) |
+| 2 | 1,378 | 22.5 % | 17.0 % (15.0 to 19.1) |
+| 3 or more | 1,933 | 28.1 % | 4.6 % (3.7 to 5.6) |
+| Tmag 10 to 11 | 293 | 51.9 % | 26.3 % (21.3 to 31.7) |
+| 11 to 12 | 929 | 39.8 % | 20.5 % (17.9 to 23.2) |
+| 12 to 13 | 2,320 | 22.8 % | 11.7 % (10.4 to 13.1) |
+| 13 and fainter | 2,103 | 8.8 % | 4.0 % (3.2 to 5.0) |
+
+- **The triage removes about half of the planets that the search finds** (612 of 1,236). The rules set most often on them: repeating events 493, edge 339, same time on other stars 196, same-time excess 116 (a planet can have several).
+- The repeating rule is the largest loss: of the planets with three or more covered transits it leaves about one in six. That is what it was made for (this search is for one or two transits), and A2 lists only 39 of the removed planets for reading.
+- These shares are over every star and size of the pool. They are not to be compared with the recovery of the earlier limit, which was for radius ratios of 0.1 to 0.2 and for single transits in TESS-SPOC sectors.
+
+### B2. The number of stars the search is worth, and the limits
+
+| Radius | Period | `N_eff` (95 % interval) | Upper limit if no star is counted |
+|---|---|---|---|
+| 0.3 to 0.6 RJ | 10 to 500 d | 17.5 (10.5 to 25.8) | 17.1 % |
+| | 50 to 500 d | 6.5 (2.8 to 11.3) | 46.1 % |
+| 0.6 to 1.2 RJ | 10 to 500 d | 201.7 (174.7 to 230.6) | 1.49 % |
+| | 50 to 500 d | 100.9 (83.1 to 118.9) | 2.97 % |
+| 1.2 to 2.0 RJ | 10 to 500 d | 354.9 (309.9 to 402.7) | 0.84 % |
+| | 50 to 500 d | 177.0 (147.9 to 206.9) | 1.69 % |
+| 0.6 to 2.0 RJ | 10 to 500 d | 266.7 (242.3 to 292.4) | 1.12 % |
+| | 50 to 500 d | 133.2 (117.2 to 149.3) | 2.25 % |
+
+- The last column is the best the search could say. The limits with the two counts of R6 are given with the stars, in the paper.
+- **Known planets are not in these numbers.** A star on a known object is never kept, so the limits are for planets that no table listed yet, and are too low as limits on all planets. The known planets of these campaigns have to be counted beside them before the limit is compared with other work.
+- The other limits of the method: circular orbits only; the losses at the pixels and in the vetting are not measured (R4), so the true limits are somewhat higher.
+
