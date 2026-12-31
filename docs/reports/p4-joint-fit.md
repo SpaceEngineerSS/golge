@@ -75,3 +75,13 @@ Run with the code `a4eb17e` on Google Colab; output `<data>/previews/joint_fit/t
 - **Why.** Ten systems were never fitted, because fewer than three of their dips have flux on both sides (J3). They have no interval and count as misses under the text of the rule. Of the 110 that were fitted, 104 hold the truth (94.5 %, for a nominal 95 %). The draw should have left out systems that J3 cannot fit; J6 as written did not.
 - **The rule is not rewritten after its result.** Counting only the fitted systems would pass it, but that choice would be made with the answer known. This was seen after 23 systems and left as it was. A second version would need a new text, new made-up systems and its own commit, and would have to state this result.
 
+## J6b. A second and last test (approved by the author on 2026-12-31, 17:07, Istanbul)
+
+**Written after the result above was known**, and before any system of this test was drawn. J1 to J5 and both limits of J6 are unchanged. The first test stays on record as not passed, and every report of T3J names both tests.
+- **What was wrong with the first one.** J6 meant to make systems "that could reach the test", but it also kept systems that J3 refuses to fit. For a real star that refusal gives INCONCLUSIVE and no radius; it is not a wrong radius.
+- **The only change of the draw:** a system is refused when fewer than three of its dips have flux on both sides, by the same function that J3 uses. The number of such refusals is reported.
+- **Everything is new:** seed 20270101 in place of 20261231, 60 planets and 60 stellar companions, and none of the 120 stars of the first test.
+- **T3J is used only if both hold, as before:** the 95 % radius interval holds the true radius in at least 90 % of the 120, and at most 3 of the 60 stellar companions PASS. A system that is not fitted for any other reason still counts as a miss.
+- **There is no third test.** If this one is not passed, T3J is dropped.
+- **What it can change:** of the stars known now only TIC 63816784 meets J1. A PASS makes it a "candidate (joint fit, post hoc)", and nothing more.
+
