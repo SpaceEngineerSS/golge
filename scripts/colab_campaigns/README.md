@@ -12,6 +12,7 @@ What ran on 2026-12-29 ([report](../../docs/reports/p4-campaign-21-27-run.md)), 
 | `corrections.sh` | The identity test of ADR 0001, addition of 2026-12-31: the development stars searched before and after the two corrections. |
 | `left_up.sh` | The stars left (campaigns 37 and 81, one star of 100), started only when that test has passed. |
 | `masttest.py` | Times five kinds of TIC query, to see which of them MAST answers. |
+| `planets.sh` | The planet recovery of campaigns 21 to 108 ([rule](../../docs/reports/p4-planet-recovery.md)): `planets.sh <commit>`. Goes on where it stopped. |
 | `ticcheck.py` | Tests whether `[mast] tic_box_budget_s` changes a campaign's stars (`ticcheck.py N...`): with the unchanged 900 s, a field's TIC rows against those from the small cones and against the stored selection. The comparison with the cones says something only when the box query was answered; the log warns when it was not. Result: [ADR 0001](../../docs/decisions/0001-scope.md), second addition of 2026-12-29. |
 
 **Run times** (8 cores, 50 GB): campaign 21 took 16 min to fetch, 30 min for the bases, 30 min to search and 21 min for the first look and the triage. Seven campaigns took 6 h 16 min in all, overlapping.
