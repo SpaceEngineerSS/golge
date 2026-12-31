@@ -1,6 +1,6 @@
 # What the Gaia velocities say about a companion's mass
 
-**Label: exploratory, validation incomplete.** Approved by the author on 2027-01-01 (00:41, Istanbul). Part A is written before the calculation below was run on any star. Part B will hold the results. No star is named here; the stars are reported with the paper.
+**Label: exploratory, validation incomplete.** Approved by the author on 2027-01-01 (00:41, Istanbul). Part A is written before the calculation below was run on any star. Part B holds the results. No star is named here; the stars are reported with the paper.
 
 **What was known when this was written:** a first look had been taken at the epoch velocities of the candidates, of the stars left "vetting inconclusive", and of a few repeating stars, with a circular orbit and the period and transit time fixed. Its results were known: some stars showed no motion and one showed the motion of a small star. **So this check is post hoc for those stars.** It is written down so that it treats every star alike, allows for eccentric orbits, and is tested on made-up companions first.
 
@@ -29,3 +29,13 @@
 - at most 3 of the 150 stars are called "not a star".
 
 If one fails, the check is not used, and the first look is reported as what it is.
+
+## Part B. The results (2026-12-31, 22:06 UTC)
+
+Code `59d3761`, Colab; `previews/velocities/test.json` and `result.json`.
+
+- **V4 passed.** The 95 % limit is above the true mass in 283 of 300 (94.3 %, 270 needed). None of the 150 planets is called "a star", and none of the 150 stars "not a star".
+- What it can say about the made-up systems: of the planets, 97 "not a star", 23 "mass of a planet", 30 open; of the stars, 135 "a star", 15 open.
+- Eccentric orbits matter: with them allowed, the limits are clearly weaker than those of the first look, which held the orbit circular. **The limits of this rule replace those of the first look.**
+- The rule was run on 13 stars: every candidate, every star left "vetting inconclusive", and three stars with a stellar or probably stellar companion as a cross-check. With a known period (4): one "a star" (Gaia lists its orbit with the same period), one "mass of a planet", two open. With an unknown period (9): for one star a stellar companion is excluded at every period from 10 to 1,000 d. The stars are reported with the paper.
+
