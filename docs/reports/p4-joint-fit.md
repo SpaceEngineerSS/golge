@@ -22,7 +22,7 @@ A star whose surviving event (or pair) has been vetted, with T1, T6 and T7 PASS 
    - every added dip is at least 4 sigma, and the added ones together at least 7 sigma;
    - no covered epoch is shallower than the vetted event's depth by more than 3 of its errors (`alias_sigma`);
    - every dip's depth agrees with the weighted mean within 3 combined errors (`agree_sigma`).
-5. The longest accepted period is taken. If the dips also allow a period that is neither it nor a whole fraction of it, the test is INCONCLUSIVE.
+5. The accepted period with the most dips is taken, and the longest of those with equally many. If another period with as many dips is not a whole fraction of it, the test is INCONCLUSIVE. (**Corrected on 2026-12-31, before the rule was run on any star, real or made up.** The first version, commit `b9c327b`, took the longest accepted period outright. A unit test showed the mistake: twice the true period is accepted too, with every other dip left unexplained.)
 6. T1 is run on every added dip, with its own rule. A FAIL on any of them fails the star. A dip whose T1 is INCONCLUSIVE is left out of the fit.
 
 ## J3. The fit
