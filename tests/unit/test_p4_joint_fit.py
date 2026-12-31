@@ -164,3 +164,15 @@ def test_the_test_passes_only_at_its_levels(missed: int, slipped: int, *, passed
     out = joint.summarise(systems, [{"kind": "planet", "refused": ""}])
     assert out["passed"] is passed
     assert not joint.summarise(systems[1:], [])["passed"]
+
+
+def test_a_dip_without_flux_on_one_side_is_not_fitted() -> None:
+    points, _ = light_curve(theta())
+    found, _ = joint.find_period(joint.box_depths(points, T14), [4.0], T14)
+    assert found is not None
+    assert len(joint.usable_dips(points, found, T14, found.cycles)[0]) == len(found.cycles)
+    at = found.t0 + found.cycles[0] * found.period
+    cut = points[~points["time_btjd"].between(at + 0.6 * T14, at + 10 * T14)]
+    dips, _, left = joint.usable_dips(cut, found, T14, found.cycles)
+    assert left == [found.cycles[0]]
+    assert len(dips) == len(found.cycles) - 1

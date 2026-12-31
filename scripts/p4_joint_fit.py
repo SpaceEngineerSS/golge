@@ -4,10 +4,12 @@
 Usage: python scripts/p4_joint_fit.py test [<workers>]
        python scripts/p4_joint_fit.py star <TIC>
 
-``test`` runs J6: 120 made-up systems in real light curves, fitted and judged
-by the same functions as a real star. It writes
-``<data>/previews/joint_fit/test/`` (``draws.jsonl``, ``systems.jsonl``,
-``result.json``) and goes on where it stopped. ``star`` refuses to run until
+``test`` runs J6b, the second and last test: 120 made-up systems in real light
+curves, fitted and judged by the same functions as a real star. It writes
+``<data>/previews/joint_fit/test2/`` (``draws.jsonl``, ``systems.jsonl``,
+``result.json``) and goes on where it stopped. The first test (J6, not passed)
+was run with this file at commit ``a4eb17e``; its results stay in ``test/`` and
+its 120 stars are left out here. ``star`` refuses to run until
 ``result.json`` says that the test was passed; it reads the star's vetting
 under ``previews/vetting2@<tag>/`` and writes ``previews/joint_fit/<TIC>/``.
 
@@ -66,8 +68,9 @@ MAX_ERROR_OF_DEPTH = 1.0 / 3.0
 # J3: the eccentricity prior of Kipping (2013)
 ECC_BETA = (0.867, 3.03)
 NAMES = ("t0", "period", "k", "b", "rho", "u1", "u2", "ecc", "omega")
-# J6
-SEED = 20261231
+# J6b: the first test (J6) had the seed 20261231 and the folder "test"
+SEED = 20270101
+FIRST_TEST, TEST = "test", "test2"
 EACH_KIND = 60
 RADII_RJUP = {"planet": (0.5, 1.5), "companion": (2.5, 6.0)}
 PERIODS_DAYS = (10.0, 60.0)
@@ -496,16 +499,10 @@ def dip_data(
     return (data if cover["coverage_ok"] and sigma > 0 else None), cover
 
 
-def fit_and_judge(  # noqa: PLR0913, PLR0917 - a star's data and its dips
-    points: pd.DataFrame,
-    boxes: Boxes,
-    found: Ephemeris,
-    star: shape.Star,
-    t14: float,
-    use: Sequence[int],
-) -> dict[str, Any]:
-    """Run J3 to J5 on the dips whose cycles are in ``use``."""
-    signs = binary_signs(boxes, found)
+def usable_dips(
+    points: pd.DataFrame, found: Ephemeris, t14: float, use: Sequence[int]
+) -> tuple[list[shape.Data], list[int], list[int]]:
+    """Return the dips that J3 can fit, their cycles, and the cycles left out."""
     dips, fitted, left = [], [], []
     for n, t in zip(found.cycles, found.times, strict=True):
         near = (points["time_btjd"] - t).abs()
@@ -520,6 +517,20 @@ def fit_and_judge(  # noqa: PLR0913, PLR0917 - a star's data and its dips
         else:
             dips.append(data)
             fitted.append(n)
+    return dips, fitted, left
+
+
+def fit_and_judge(  # noqa: PLR0913, PLR0917 - a star's data and its dips
+    points: pd.DataFrame,
+    boxes: Boxes,
+    found: Ephemeris,
+    star: shape.Star,
+    t14: float,
+    use: Sequence[int],
+) -> dict[str, Any]:
+    """Run J3 to J5 on the dips whose cycles are in ``use``."""
+    signs = binary_signs(boxes, found)
+    dips, fitted, left = usable_dips(points, found, t14, use)
     out: dict[str, Any] = {"signs": signs, "fitted_cycles": fitted, "left_out": left}
     if len(dips) < MIN_DIPS:
         return out | {
@@ -677,6 +688,8 @@ def draw(job: tuple[int, str, int]) -> dict[str, Any]:  # noqa: C901, PLR0911, P
     span = max(found.times) - min(found.times)
     if abs(found.period - period) * span / period > 0.5 * t14:
         return out | {"refused": "J2: another period", "taken_period": found.period}
+    if len(usable_dips(changed, found, given, found.cycles)[0]) < MIN_DIPS:
+        return out | {"refused": "fewer than three dips with flux on both sides"}
     return out | {"given": {"t0": vetted, "t14": given}, "found": asdict(found)}
 
 
@@ -755,14 +768,18 @@ def _lines(path: Path) -> list[dict[str, Any]]:
 
 
 def run_test(workers: int) -> dict[str, Any]:
-    """Run J6, going on where an earlier run stopped."""
-    out = preview_dir("joint_fit") / "test"
+    """Run J6b, going on where an earlier run stopped."""
+    out = preview_dir("joint_fit") / TEST
     out.mkdir(parents=True, exist_ok=True)
     listing = out / "hosts.csv"
     if not listing.is_file():
-        write_text(
-            listing, pd.DataFrame(hosts(), columns=["campaign", "tic_id"]).to_csv(index=False)
-        )
+        used = _lines(preview_dir("joint_fit") / FIRST_TEST / "systems.jsonl")
+        if len(used) != 2 * EACH_KIND:
+            msg = f"the first test's systems are needed to leave their stars out: {len(used)} found"
+            raise SystemExit(msg)
+        first = {int(s["tic_id"]) for s in used}
+        rest = [h for h in hosts() if h[1] not in first]
+        write_text(listing, pd.DataFrame(rest, columns=["campaign", "tic_id"]).to_csv(index=False))
     stars = [(str(c), int(t)) for c, t in pd.read_csv(listing).itertuples(index=False)]
     order = np.random.default_rng(SEED).permutation(len(stars))
     draws = _lines(out / "draws.jsonl")
@@ -823,9 +840,9 @@ def run_star(tic: int) -> dict[str, Any]:  # noqa: PLR0915 - J1 to J5 in their o
     import p3_vetting as stage1  # noqa: PLC0415 - only this step needs the vetting
     import p4_vetting as stage2  # noqa: PLC0415
 
-    test = preview_dir("joint_fit") / "test" / "result.json"
+    test = preview_dir("joint_fit") / TEST / "result.json"
     if not (test.is_file() and json.loads(test.read_text(encoding="utf-8"))["passed"]):
-        msg = "the test of J6 has not been passed: T3J is not used"
+        msg = "the test of J6b has not been passed: T3J is not used"
         raise SystemExit(msg)
     pages = sorted(
         preview_dir("joint_fit").parent.glob(f"vetting2*/{tic}/vetting.json"),
@@ -854,6 +871,7 @@ def run_star(tic: int) -> dict[str, Any]:  # noqa: PLR0915 - J1 to J5 in their o
     summary: dict[str, Any] = {
         "label": LABEL,
         "tic_id": tic,
+        "tests_of_T3J": "first test (J6) not passed; second and last test (J6b) passed",
         "verdict_of_the_original_rules": before["verdict"],
         "original_results": before["results"],
         "t14_days": t14,
