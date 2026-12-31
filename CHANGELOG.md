@@ -16,7 +16,7 @@ All notable changes to GÖLGE are recorded here. The format follows [Keep a Chan
 - Campaigns 21 to 27 were searched on Google Colab on 2026-12-29 ([report](docs/reports/p4-campaign-21-27-run.md)): 14,000 stars, triaged with the stage-1 rules only.
 - Campaigns 29 to 64, the other 36 fields that pass the field rule, are in `configs/exploratory.toml` ([plan](docs/reports/p4-campaign-plan.md), second note of 2026-12-29). The queue stays disabled. Campaigns 28 to 36 and 38 to 64 were searched on Google Colab on 2026-12-29 and 2026-12-30 (72,000 stars).
 - Campaigns 65 to 108 search the rest of the same fields, 29,646 stars that were not drawn and that no cotrending basis used ([plan](docs/reports/p4-campaign-plan.md), third note of 2026-12-31). `scripts/p4_rest_select.py` selects them.
-- A joint shape test for stars whose dips share one period is pre-registered ([T3J](docs/reports/p4-joint-fit.md)), after two such stars had been seen and before any joint fit. It must pass a test on made-up systems before it is used. `scripts/p4_joint_fit.py` runs both. The first version of the rule took the longest period that fits, which can be twice the true one; corrected before any run.
+- A joint shape test for stars whose dips share one period is pre-registered ([T3J](docs/reports/p4-joint-fit.md)), after two such stars had been seen and before any joint fit. It must pass a test on made-up systems before it is used. `scripts/p4_joint_fit.py` runs both. The first version of the rule took the longest period that fits, which can be twice the true one; corrected before any run. The test was not passed (104 of 120 intervals hold the true radius, 108 needed), so T3J is not used.
 
 ### Fixed
 

@@ -57,3 +57,21 @@ A star whose surviving event (or pair) has been vetted, with T1, T6 and T7 PASS 
 - A PASS bounds the size, not the mass. A brown dwarf has the size of Jupiter.
 - The stellar radius is the TIC's.
 - For the two stars the period was first seen by hand, so J2 confirms it; it does not discover it.
+
+## Result of the test of J6 (2026-12-31): not passed, T3J is not used
+
+Run with the code `a4eb17e` on Google Colab; output `<data>/previews/joint_fit/test/` (`draws.jsonl`, `systems.jsonl`, `result.json`). 13,918 systems were drawn to reach 60 of each kind.
+
+| | Made up | PASS | INCONCLUSIVE | FAIL | Fitted | 95 % interval holds the true radius |
+|---|---|---|---|---|---|---|
+| Planets | 60 | 43 | 17 | 0 | 54 | 52 |
+| of them not grazing | 55 | 43 | 12 | 0 | 49 | 48 |
+| Stellar companions (all grazing) | 60 | 0 | 39 | 21 | 56 | 52 |
+| All | 120 | 43 | 56 | 21 | 110 | 104 |
+
+- **Limit 1, the interval holds the true radius in at least 90 % of the 120: 104 of 120, 86.7 %. Not met.**
+- Limit 2, at most 3 of the 60 stellar companions PASS: 0 of 60. Met.
+- **So T3J is not used, as J6 says. TIC 63816784 and TIC 205825550 keep their verdicts, "TCE, vetting inconclusive".** No joint fit of either star has been run.
+- **Why.** Ten systems were never fitted, because fewer than three of their dips have flux on both sides (J3). They have no interval and count as misses under the text of the rule. Of the 110 that were fitted, 104 hold the truth (94.5 %, for a nominal 95 %). The draw should have left out systems that J3 cannot fit; J6 as written did not.
+- **The rule is not rewritten after its result.** Counting only the fitted systems would pass it, but that choice would be made with the answer known. This was seen after 23 systems and left as it was. A second version would need a new text, new made-up systems and its own commit, and would have to state this result.
+
