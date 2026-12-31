@@ -1,7 +1,7 @@
 """Whether the gate record of fold 2 carries over to a later state of the repository.
 
 The rule is the amendment of 2026-12-28 in docs/decisions/0001-scope.md, with
-its additions of 2026-12-29. The baseline is the state in the gate record, and
+its additions of 2026-12-29 and 2026-12-31. The baseline is the state in the gate record, and
 the ``uv.lock`` that run was installed from. ``configs/`` is compared by parsed
 value and ``src/`` by file, each with the baseline's git tree, and every
 difference is listed with the reason why it is allowed or refused. The record
@@ -68,6 +68,50 @@ RUNTIME_KEYS = frozenset(
 )
 THIS_MODULE = "golge/validation/carryover.py"
 CLI, COMMAND = "golge/cli.py", "export_candidates_command"
+# The corrections of the addition of 2026-12-31, by file: each text of the
+# baseline (it must occur once) and what stands there now. Nothing beside them.
+CORRECTIONS: Mapping[str, Sequence[tuple[str, str]]] = {
+    "golge/search/periodic.py": (
+        (
+            """            show_progress_bar=False,
+        )
+""",
+            """            show_progress_bar=False,
+        )
+    # No transit fitted at any period (ADR 0001, addition of 2026-12-31).
+    if not np.isfinite(result.distinct_transit_count):
+        return None
+""",
+        ),
+    ),
+    CLI: (
+        (
+            """@app.command("explore-bases")
+""",
+            """# QLP files that are short at MAST and in the AWS copy, so never whole (ADR 0001,
+# addition of 2026-12-31): no candidates for a cotrending basis.
+UNREADABLE_QLP_FILES = ("hlsp_qlp_tess_ffi_s0057-0000000352319869_tess_v01_llc.fits",)
+
+
+def _readable(rows: pd.DataFrame) -> pd.DataFrame:
+    \"\"\"Return index rows (``url``) without the files the archive holds only in part.\"\"\"
+    names = rows["url"].astype(str).str.rsplit("/", n=1).str[-1]
+    return rows[~names.isin(UNREADABLE_QLP_FILES)]
+
+
+@app.command("explore-bases")
+""",
+        ),
+        (
+            """        rows = bulk_index.lookup("QLP", [key[0]], [int(t) for t in tic["ID"]])
+        rows = rows[~rows["tic_id"].astype(int).isin(exclude)]
+""",
+            """        rows = bulk_index.lookup("QLP", [key[0]], [int(t) for t in tic["ID"]])
+        rows = _readable(rows[~rows["tic_id"].astype(int).isin(exclude)])
+""",
+        ),
+    ),
+}
 
 type Key = tuple[str, ...]
 
@@ -316,6 +360,12 @@ def _source(repo: Path, tree: str) -> list[Finding]:
             reason = "the module of this check"
         elif path == CLI and old is not None and new is not None and _only_command(old, new):
             reason = f"only the body of {COMMAND} differs"
+        elif path in CORRECTIONS and old is not None and new is not None:
+            corrected = _corrected(old, CORRECTIONS[path])
+            if corrected == new:
+                reason = "the correction of 2026-12-31"
+            elif corrected is not None and path == CLI and _only_command(corrected, new):
+                reason = f"the correction of 2026-12-31 and the body of {COMMAND}"
         findings.append(
             Finding(
                 f"src/{path}",
@@ -325,6 +375,15 @@ def _source(repo: Path, tree: str) -> list[Finding]:
             )
         )
     return findings
+
+
+def _corrected(text: str, changes: Sequence[tuple[str, str]]) -> str | None:
+    """Return a baseline file with its corrections, None when a text does not occur once."""
+    for old, new in changes:
+        if text.count(old) != 1:
+            return None
+        text = text.replace(old, new)
+    return text
 
 
 def _only_command(old: str, new: str) -> bool:

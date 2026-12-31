@@ -24,6 +24,12 @@
 - **The rate limit uses these campaigns too,** whatever they show, together with campaigns 21 to 64.
 - **Known limitation.** Some of these campaigns are small (the smallest have fewer than 200 stars). A CCD-sector with fewer than `[bases] min_stars` = 100 campaign stars gets no new basis, and the test for events at the same time on other stars has fewer stars to compare with, so more false signals can pass the triage. The number of survivors per star is therefore not compared between the two groups.
 
+**Fourth note, 2026-12-31: which campaigns ran, and the stars still left.** Written after the triage of campaigns 65 to 108 had been read.
+- **Campaigns 65 to 80 and 83 to 108 were searched on 2026-12-31** with the code `a14e00a`: 29,645 of 29,646 stars. One star of campaign 100 (TIC 248781013) stops the search every time. The rounds of that campaign therefore ended as failed, and its first look and triage were run by hand on the other 795 stars. Campaign 107 (139 stars) has no promoted event, so there was nothing to triage. With stage 1 and campaigns 21 to 64 that makes **153,311 searched stars.**
+- **Left: 3,464 stars**, behind two faults of the code: campaign 37 (2,000), the rest of its field (up to 1,463) and that one star. The author's decision of this day is to correct both faults under the addition of 2026-12-31 in [ADR 0001](../decisions/0001-scope.md) and, if its test passes, to search them all.
+- **Campaign 81** is the rest of campaign 37's field, by the rule of the third note. It is selected after campaign 37's bases are built, so stars of those bases are held out and it may hold fewer than 1,463.
+- Every rule and threshold is unchanged. The rate limit uses these campaigns too, whatever they show.
+
 ## 1. How many campaigns
 
 Stage 1 searched 37,666 stars in 19 campaigns (2,000 drawn per campaign; campaign 14's field held only 1,667 eligible stars). Reaching 50,000 needs about 12,334 more stars: **7 campaigns of 2,000 (21 to 27), plus one reserve (28)** in case a field comes out short, as campaign 14 did. That gives 51,666 with 7 full campaigns, or 53,666 with all 8.

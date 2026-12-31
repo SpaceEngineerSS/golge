@@ -100,6 +100,9 @@ def search_season(
             use_threads=int(cfg["use_threads"]),
             show_progress_bar=False,
         )
+    # No transit fitted at any period (ADR 0001, addition of 2026-12-31).
+    if not np.isfinite(result.distinct_transit_count):
+        return None
     bls = BoxLeastSquares(t, f, dy=err)
     durations = np.array([d for d in (0.05, 0.1, 0.2, 0.4) if d < period_min])
     bls_result = bls.power(np.asarray(result.periods), durations)

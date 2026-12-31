@@ -10,7 +10,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = tomllib.loads((REPO / "configs" / "exploratory.toml").read_text(encoding="utf-8"))
-NOT_RUN = {37, 38}
+NOTHING_LEFT = {38}
 
 
 def _script() -> ModuleType:
@@ -26,7 +26,7 @@ def _script() -> ModuleType:
 
 def test_campaign_n_plus_44_has_the_field_of_campaign_n() -> None:
     fields = CONFIG["fields"]
-    pairs = {f"campaign-{n + 44}": f"campaign-{n}" for n in range(21, 65) if n not in NOT_RUN}
+    pairs = {f"campaign-{n + 44}": f"campaign-{n}" for n in range(21, 65) if n not in NOTHING_LEFT}
     assert list(fields)[64:] == list(pairs)
     source_of = _script().source_of
     for name, source in pairs.items():

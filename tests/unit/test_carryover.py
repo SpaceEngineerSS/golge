@@ -273,3 +273,22 @@ def test_the_export_says_which_check_held(tmp_path: Path, monkeypatch: pytest.Mo
     assert code == 3
     assert "refusing to export" in text
     assert "a threshold" in text
+
+
+def test_the_corrections_of_31_december_are_the_only_other_change_of_the_code() -> None:
+    root = Path(__file__).resolve().parents[2]
+    found = carryover._source(root, carryover.BASELINE["src_tree"])  # noqa: SLF001 - part b of the rule
+    assert {f.where for f in found if "correction" in f.reason} == {
+        "src/golge/cli.py",
+        "src/golge/search/periodic.py",
+    }
+    assert carryover.holds(found)
+
+
+def test_a_change_beside_a_correction_is_refused() -> None:
+    path = "golge/search/periodic.py"
+    old = "".join(before for before, _ in carryover.CORRECTIONS[path])
+    new = carryover._corrected(old, carryover.CORRECTIONS[path])  # noqa: SLF001 - the comparison itself
+    assert new is not None
+    assert "isfinite" in new
+    assert carryover._corrected(old + old, carryover.CORRECTIONS[path]) is None  # noqa: SLF001 - the text must occur once

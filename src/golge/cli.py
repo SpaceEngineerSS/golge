@@ -4004,6 +4004,17 @@ def explore_fetch_command(
     selection.to_parquet(path, index=False)
 
 
+# QLP files that are short at MAST and in the AWS copy, so never whole (ADR 0001,
+# addition of 2026-12-31): no candidates for a cotrending basis.
+UNREADABLE_QLP_FILES = ("hlsp_qlp_tess_ffi_s0057-0000000352319869_tess_v01_llc.fits",)
+
+
+def _readable(rows: pd.DataFrame) -> pd.DataFrame:
+    """Return index rows (``url``) without the files the archive holds only in part."""
+    names = rows["url"].astype(str).str.rsplit("/", n=1).str[-1]
+    return rows[~names.isin(UNREADABLE_QLP_FILES)]
+
+
 @app.command("explore-bases")
 @locked(_gate_bases_root)
 def explore_bases_command() -> None:  # noqa: PLR0915 - one command: the plan, then each CCD-sector
@@ -4088,7 +4099,7 @@ def explore_bases_command() -> None:  # noqa: PLR0915 - one command: the plan, t
     def draw(key: tuple[int, int, int]) -> pd.DataFrame:
         exclude = _bases_exclusions(cotrend)[0] | {int(t) for t in selected["tic_id"]}
         rows = bulk_index.lookup("QLP", [key[0]], [int(t) for t in tic["ID"]])
-        rows = rows[~rows["tic_id"].astype(int).isin(exclude)]
+        rows = _readable(rows[~rows["tic_id"].astype(int).isin(exclude)])
         ids = rows["tic_id"].astype(int).to_numpy()
         candidates = pd.DataFrame(
             {

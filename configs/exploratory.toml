@@ -1091,9 +1091,9 @@ flag = ""
 # decision of 2026-12-31; docs/reports/p4-campaign-plan.md, note of that day).
 # Campaign N + 44 has the field of campaign N and searches the eligible stars
 # that N did not draw and no basis used (scripts/p4_rest_select.py). There is
-# no campaign 81 (37 waits for a broken file of the archive) and no campaign
-# 82 (38 has no star left). These fields are not new, so they do not join
-# [field_rule] earlier_campaigns.
+# no campaign 82 (38 has no star left). Campaign 81 was added later that day,
+# with the corrections that let 37 run (fourth note of the plan). These fields
+# are not new, so they do not join [field_rule] earlier_campaigns.
 [fields.campaign-65]
 ra = 270.0
 dec = 37.5
@@ -1201,6 +1201,13 @@ flag = ""
 
 [fields.campaign-80]
 ra = 30.0
+dec = 37.5
+radius_deg = 2.5
+ring = 8
+flag = ""
+
+[fields.campaign-81]
+ra = 15.0
 dec = 37.5
 radius_deg = 2.5
 ring = 8
