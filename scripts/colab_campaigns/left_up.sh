@@ -18,6 +18,7 @@ for n in 37 81 100; do w=$(st $n)/watch_launched; [ -d $w ] && [ ! -f $w/done ] 
 if ! fin 100 && [ ! -d $(st 100)/rounds-a14e00a ]; then mkdir $(st 100)/rounds-a14e00a; mv $(st 100)/round_*_search.log $(st 100)/rounds-a14e00a/
   [ -d $D/previews/campaign-100 ] && mv $D/previews/campaign-100 $D/previews/before-the-correction-campaign-100; fi
 export HOME=/root GOLGE_DATA_DIR=$D GOLGE_VENV=$R/golge/.venv; unset MPLBACKEND PYTHONPATH
+export GOLGE_SERIES_NEW_CODE=1 # 37 and 100 were begun with earlier code; the addition of 2026-12-31 says so, and the series log records it
 for n in 100 37 81; do fin $n || bash $R/sup6.sh $n; fin $n || { say "campaign $n not finished"; continue; }
   grep -aq "campaign-$n: exit 0: .*code\|LEFT $n" $S/left_triage.log 2>/dev/null || { (cd $R/golge-$C && bash scripts/p4_campaign_triage.sh $n) && echo "LEFT $n" >> $S/left_triage.log; }
   say "campaign $n searched and triaged: $(grep -a "campaign-$n: exit" $D/runs/p4_campaign_triage.log | tail -1 | cut -c1-260)"; done
