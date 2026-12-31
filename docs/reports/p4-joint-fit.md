@@ -85,3 +85,15 @@ Run with the code `a4eb17e` on Google Colab; output `<data>/previews/joint_fit/t
 - **There is no third test.** If this one is not passed, T3J is dropped.
 - **What it can change:** of the stars known now only TIC 63816784 meets J1. A PASS makes it a "candidate (joint fit, post hoc)", and nothing more.
 
+### Result of the second test (2026-12-31, 18:20 UTC): passed
+
+Code `9ba25a2`, Colab; `previews/joint_fit/test2/result.json`, sha256 `aae5655202bcfcdf…`. 11,118 systems drawn; 58 of the refusals (54 planets, 4 companions) are the new one, fewer than three dips with flux on both sides. All 120 chosen systems were fitted.
+
+| | Limit | Found |
+|---|---|---|
+| 95 % interval holds the true radius | at least 90 % of 120 (108) | **110 (91.7 %)** |
+| Stellar companions that PASS | at most 3 of 60 | **0** |
+
+- Planets: 54 PASS, 6 INCONCLUSIVE, 0 FAIL; 54 of 60 intervals hold the truth. Companions: 0 PASS, 39 INCONCLUSIVE, 21 FAIL; 56 of 60.
+- **T3J may be used** for stars that meet J1, with both tests named. The intervals are a little narrow: 91.7 % hold the truth, not 95 %.
+
