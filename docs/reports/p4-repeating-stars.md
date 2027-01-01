@@ -56,7 +56,7 @@ Code `dfaa702`, Colab; `previews/repeating_stars/result.json`, sha256 `b8f228396
 | Radius | Period | `N_eff` before | with this rule | Upper limit if no star is counted |
 |---|---|---|---|---|
 | 0.3 to 0.6 RJ | 10 to 500 d | 17.5 | 26.5 | 11.3 % |
-| | 50 to 500 d | 6.5 | 7.1 | 42.2 % |
+| | 50 to 500 d | 6.5 | 7.1 | 42.5 % |
 | 0.6 to 1.2 RJ | 10 to 500 d | 201.7 | 305.5 | 0.98 % |
 | | 50 to 500 d | 100.9 | 104.7 | 2.86 % |
 | 1.2 to 2.0 RJ | 10 to 500 d | 354.9 | 650.2 | 0.46 % |
