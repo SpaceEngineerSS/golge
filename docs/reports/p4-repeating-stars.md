@@ -66,3 +66,10 @@ Code `dfaa702`, Colab; `previews/repeating_stars/result.json`, sha256 `b8f228396
 
 - The gain is at periods under 50 d, where a star shows three or more transits; above 50 d it is under 10 %.
 - **Limits of this measurement.** The PASS share comes from 60 fits, so it is known to about 12 percentage points either way, and it is used as one number for every radius and period. T3J was tested for 10 to 60 d only. The losses at the pixels and in T1, T6 and T7 are not measured, as in the recovery.
+
+### B3. The three stars that passed T3J, in the vetting (P5)
+Vetting code `c2773c5`, 2027-01-01. Two of the three have their verdict; the third waits for a table of the Gaia archive.
+
+- **One is "not a candidate (binary)"** (T7): Gaia has a spectroscopic orbit with the period found here and a conjunction at the dip. T3 on its single dips also FAILs (over 3.7 RJ, grazing), while the joint fit gave a small companion and a PASS. So a PASS of T3J alone is not enough, and T7 is needed after it.
+- **One stays "TCE, vetting inconclusive"** (T1). Its difference image is below the significance that T1 asks for, although the dip is 3.7 % deep. A look by hand at the same images, not part of the rules, shows about 3.5 % of the light lost on the star's own pixels and a much larger scatter from a bright source at the edge of the image. The verdict is not changed by this. Its radius is 2.06 RJ (95 %: 1.80 to 2.32), so a very small star is as possible as a planet, and it lies just outside the radius bins of B2.
+- **No star becomes "candidate (repeating, joint fit)" so far.**
