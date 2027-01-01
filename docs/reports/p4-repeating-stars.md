@@ -68,10 +68,11 @@ Code `dfaa702`, Colab; `previews/repeating_stars/result.json`, sha256 `b8f228396
 - **Limits of this measurement.** The PASS share comes from 60 fits, so it is known to about 12 percentage points either way, and it is used as one number for every radius and period. T3J was tested for 10 to 60 d only. The losses at the pixels and in T1, T6 and T7 are not measured, as in the recovery.
 
 ### B3. The three stars that passed T3J, in the vetting (P5)
-Vetting code `c2773c5`, 2027-01-01. Two of the three have their verdict; the third waits for a table of the Gaia archive.
+Vetting code `c2773c5`, 2027-01-01. All three have their verdict.
 
 - **One is "not a candidate (binary)"** (T7): Gaia has a spectroscopic orbit with the period found here and a conjunction at the dip. T3 FAILs as well, but on other dips than those of the joint fit.
   - **This shows a gap in P2, found afterwards.** The star has a second set of dips with the same period, about 6 % deep, at phase 0.13: the two eclipses of a binary on an eccentric orbit. The joint fit had taken the shallow set (0.8 %). P2 stops a star for dips off its period, but it reads clean TCEs only, and the deep dips carry other triage rules. J4 looks for a second eclipse at half a period only.
   - The rule is not changed after its results. What it lacks (every dip of the star, at every phase) was looked at by hand for the candidates and open stars of campaigns 21 to 108: in those with a known period no set of dips at another phase reaches 4 sigma, and no other star shows a second eclipse of this kind. A later version of the rule should include this check.
+- **One is "not a candidate"** (T3, T4). The same gap: besides the dips of the joint fit (3 %) it has eclipses of 32 % with the same period, at phase 0.53, just outside the window that J4 looks at. The light is lost 13 to 16 arcsec from the star, where a brighter neighbour stands.
 - **One stays "TCE, vetting inconclusive"** (T1). Its difference image is below the significance that T1 asks for, although the dip is 3.7 % deep. A look by hand at the same images, not part of the rules, shows about 3.5 % of the light lost on the star's own pixels and a much larger scatter from a bright source at the edge of the image. The verdict is not changed by this. Its radius is 2.06 RJ (95 %: 1.80 to 2.32), so a very small star is as possible as a planet, and it lies just outside the radius bins of B2.
-- **No star becomes "candidate (repeating, joint fit)" so far.**
+- **No star becomes "candidate (repeating, joint fit)".** Two of the three stars that T3J passed are eclipsing binaries whose deeper eclipse the rule did not see. T3J judges the shape of one set of dips; it does not replace a look at every dip of the star.
