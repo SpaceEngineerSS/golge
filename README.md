@@ -47,7 +47,7 @@ All of these are exploratory; each line links to the report that holds its numbe
 **Second stage (campaigns 21 to 108, December 2026).** 119,107 more stars were searched under [pre-registration 2](docs/preregistration-2.md) and the passed gate, 156,773 in all ([campaign plan](docs/reports/p4-campaign-plan.md)). Its candidates are reported with the next paper. What is public already:
 
 - **How many planets this search finds.** One made-up planet in each of 6,000 stars: 47 % of those of 1.2 to 2 Jupiter radii are found and 21 % kept by the triage; 24 % and 13 % for 0.6 to 1.2 ([planet recovery](docs/reports/p4-planet-recovery.md)).
-- **Rules added on the way**, each committed before it was run and with what was known at the time: a joint shape test for repeating dips, which failed its first test and passed the second ([joint fit](docs/reports/p4-joint-fit.md)); the stars that only the repeating rule removed ([report](docs/reports/p4-repeating-stars.md)); a mass limit from Gaia DR4 epoch velocities ([report](docs/reports/p4-velocities.md)).
+- **Rules added on the way**, each committed before it was run and with what was known at the time: a joint shape test for repeating dips, which failed its first test and passed the second ([joint fit](docs/reports/p4-joint-fit.md)); a second reading of the stars that only the repeating rule removed, which brings back about two thirds of the made-up planets lost to that rule ([report](docs/reports/p4-repeating-stars.md)); a mass limit from Gaia DR4 epoch velocities ([report](docs/reports/p4-velocities.md)).
 
 The survey paper (`paper/`) gives every number from the pipeline's own files.
 

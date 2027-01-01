@@ -27,3 +27,42 @@ The figures and pixels are looked at as for every survivor, then the vetting: T1
 - 60 of those that pass, drawn with seed 20270104, are fitted (P4). Reported: the share that PASSes.
 - `N_eff` of the recovery is given again with these planets as kept, weighted by the PASS share of the 60.
 - There is no pass or fail for the rule itself: it can only bring stars back to the vetting, and how T3J treats stellar companions was tested before. The real stars are not held back for this measurement, and nothing of P1 to P5 is changed by it.
+
+## Part B. The results (2026-12-31, 23:50 UTC)
+
+Code `dfaa702`, Colab; `previews/repeating_stars/result.json`, sha256 `b8f22839617ab6e3…`.
+
+### B1. The real stars
+
+| | Stars |
+|---|---|
+| Read (P1) | 73 |
+| Stopped: no period fits (P2) | 36 |
+| Stopped: unexplained dips (P2) | 12 |
+| Stopped: a dip at half a period (P3) | 8 |
+| **Passed P1 to P3** | **17** |
+| T3J FAIL | 3 |
+| T3J INCONCLUSIVE | 11 (7 grazing or V-shaped, 4 without stellar parameters) |
+| **T3J PASS** | **3** |
+
+- Four of the 17 have a period under 10 d; none of them is among the three that passed T3J.
+- The three that passed T3J go to the pixels and the vetting (P5); the result is added in B3.
+
+### B2. What the rule brings back, on made-up planets (P6)
+- All 493 planets were searched again. **336 pass P1 to P3 (68.2 %)**, 310 of them with the right period (62.9 % of the 493). The others: no clean TCE 89, no period 59, unexplained dips 7, a dip at half a period 2.
+- Of the 60 drawn for the fit, **42 PASS (70 %)**, none FAILs, 18 are INCONCLUSIVE: 9 without the stellar parameters the fit needs, 6 with fewer than three dips with flux on both sides, 3 grazing.
+- In all 45 that could be fitted the 95 % interval holds the true radius.
+
+| Radius | Period | `N_eff` before | with this rule | Upper limit if no star is counted |
+|---|---|---|---|---|
+| 0.3 to 0.6 RJ | 10 to 500 d | 17.5 | 26.5 | 11.3 % |
+| | 50 to 500 d | 6.5 | 7.1 | 42.2 % |
+| 0.6 to 1.2 RJ | 10 to 500 d | 201.7 | 305.5 | 0.98 % |
+| | 50 to 500 d | 100.9 | 104.7 | 2.86 % |
+| 1.2 to 2.0 RJ | 10 to 500 d | 354.9 | 650.2 | 0.46 % |
+| | 50 to 500 d | 177.0 | 183.7 | 1.63 % |
+| 0.6 to 2.0 RJ | 10 to 500 d | 266.7 | 451.7 | 0.66 % |
+| | 50 to 500 d | 133.2 | 138.2 | 2.17 % |
+
+- The gain is at periods under 50 d, where a star shows three or more transits; above 50 d it is under 10 %.
+- **Limits of this measurement.** The PASS share comes from 60 fits, so it is known to about 12 percentage points either way, and it is used as one number for every radius and period. T3J was tested for 10 to 60 d only. The losses at the pixels and in T1, T6 and T7 are not measured, as in the recovery.
